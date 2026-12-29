@@ -31,8 +31,8 @@ struct LibrarySafetyTests {
     /// The user can add a folder and also a folder inside it. Then one file has two paths.
     @Test func placesInsideEachOther() async throws {
         try folder.file("Cloud/sub/a.txt", "1")
-        let outer = try await library.addPlace(folder.url.appendingPathComponent("Cloud")).path
-        let inner = try await library.addPlace(folder.url.appendingPathComponent("Cloud/sub")).path
+        let outer = try await library.addPlace(folder.url.appendingPathComponent("Cloud"))
+        let inner = try await library.addPlace(folder.url.appendingPathComponent("Cloud/sub"))
 
         await #expect(throws: StorageError.movesIntoItself("sub")) {
             try await library.move([outer.appending("sub")], to: inner)
@@ -51,7 +51,7 @@ struct LibrarySafetyTests {
     @Test func neverRemovesAWholePlace() async throws {
         try folder.file("Cloud/a.txt", "1")
         try folder.file("Documents/b.txt", "2")
-        let place = try await library.addPlace(folder.url.appendingPathComponent("Cloud")).path
+        let place = try await library.addPlace(folder.url.appendingPathComponent("Cloud"))
         await #expect(throws: StorageError.self) { try await library.moveToTrash([place]) }
         await #expect(throws: StorageError.self) { try await library.move([place], to: FilePath()) }
         await #expect(throws: StorageError.self) { try await library.moveToTrash([FilePath()]) }
@@ -64,17 +64,18 @@ struct LibrarySafetyTests {
     @Test func neverDeletesWhatIsStillInTheCloud() async throws {
         try folder.file("Cloud/x/a.txt", "1")
         try folder.file("Cloud/x/.b.txt.icloud", "stand-in")
-        let place = try await library.addPlace(folder.url.appendingPathComponent("Cloud")).path
+        let place = try await library.addPlace(folder.url.appendingPathComponent("Cloud"))
 
-        await #expect(throws: StorageError.self) { try await library.move([place.appending("x")], to: FilePath()) }
-        await #expect(throws: StorageError.self) { try await library.moveToTrash([place.appending("x")]) }
+        let x = place.appending("x")
+        await #expect(throws: StorageError.incomplete("x")) { try await library.move([x], to: FilePath()) }
+        await #expect(throws: StorageError.incomplete("x")) { try await library.moveToTrash([x]) }
         #expect(try folder.names("Cloud/x") == [".b.txt.icloud", "a.txt"])
         #expect(try folder.names("Documents").isEmpty)
         #expect(try await library.trash().isEmpty)
     }
 
     @Test func aSingleFileFromOutsideReturnsToTheWorkspace() async throws {
-        let file = try await library.addPlace(try folder.file("Mail/a.txt", "1")).path
+        let file = try await library.addPlace(try folder.file("Mail/a.txt", "1"))
         try await library.setFavourite(true, for: [file])
         try await library.moveToTrash([file])
         #expect(try folder.names("Mail").isEmpty)
@@ -98,14 +99,14 @@ struct LibrarySafetyTests {
 
     /// iOS gives access to this one file, not to its folder, so there is no way to rename it.
     @Test func aSingleFileFromOutsideKeepsItsName() async throws {
-        let file = try await library.addPlace(try folder.file("Mail/a.txt", "1")).path
+        let file = try await library.addPlace(try folder.file("Mail/a.txt", "1"))
         await #expect(throws: StorageError.noAccess("a.txt")) { try await library.rename(file, to: "b.txt") }
         #expect(try folder.names("Mail") == ["a.txt"])
     }
 
     @Test func tagsStayWithAFileThatCannotBeRemoved() async throws {
         try folder.file("Cloud/x/a.txt", "1")
-        let place = try await library.addPlace(folder.url.appendingPathComponent("Cloud")).path
+        let place = try await library.addPlace(folder.url.appendingPathComponent("Cloud"))
         let file = place.appending("x").appending("a.txt")
         try await library.setFavourite(true, for: [file])
 

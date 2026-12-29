@@ -254,10 +254,12 @@ struct LibraryTests {
     @Test func remembersAFolderOutside() async throws {
         let outside = try folder.folder("Cloud/Şertnamalar")
         try folder.file("Cloud/Şertnamalar/a.txt", "1")
-        let place = try await library.addPlace(outside)
+        let path = try await library.addPlace(outside)
+        let place = try #require(try await library.places().first)
+        #expect(place.path == path)
         #expect(place.name == "Şertnamalar")
         #expect(place.isFolder)
-        #expect(try await library.addPlace(outside) == place)
+        #expect(try await library.addPlace(outside) == path)
         try await library.setFavourite(true, for: [place.path.appending("a.txt")])
 
         let reopened = try await Self.open(folder)
@@ -274,17 +276,25 @@ struct LibraryTests {
         #expect(try folder.content("Cloud/Şertnamalar/a.txt") == "1")
     }
 
+    @Test func aFolderOfTheAppIsNotAnotherPlace() async throws {
+        #expect(try await library.addPlace(try folder.folder("Documents/문서")) == path("문서"))
+        #expect(try await library.addPlace(folder.url.appendingPathComponent("Documents")) == FilePath())
+        #expect(try await library.places().isEmpty)
+    }
+
     @Test func remembersASingleFileOutside() async throws {
-        let place = try await library.addPlace(try folder.file("Mail/보고서.zip", "1"))
-        #expect(!place.isFolder)
-        #expect(place.path.name == "보고서.zip")
-        try await library.markOpened(place.path)
-        #expect(try await library.items(in: .recents).map(\.path) == [place.path])
-        #expect(try String(contentsOf: await library.url(for: place.path), encoding: .utf8) == "1")
+        let path = try await library.addPlace(try folder.file("Mail/보고서.zip", "1"))
+        #expect(try await library.places().map(\.isFolder) == [false])
+        #expect(path.name == "보고서.zip")
+        try await library.markOpened(path)
+        #expect(try await library.items(in: .recents).map(\.path) == [path])
+        #expect(try String(contentsOf: await library.url(for: path), encoding: .utf8) == "1")
+        try FileManager.default.removeItem(at: folder.url.appendingPathComponent("Mail/보고서.zip"))
+        await #expect(throws: StorageError.notFound("보고서.zip")) { try await library.url(for: path) }
     }
 
     @Test func movesFilesBetweenPlacesWithTheirMarks() async throws {
-        let outside = try await library.addPlace(try folder.folder("Cloud")).path
+        let outside = try await library.addPlace(try folder.folder("Cloud"))
         try folder.file("Documents/x/a.txt", "1")
         try await library.setFavourite(true, for: [path("x/a.txt")])
 

@@ -67,6 +67,24 @@ struct FolderListingTests {
         #expect(scan.totalSize == 3)
     }
 
+    @Test func knowsWhetherACopyIsComplete() throws {
+        for name in ["original", "same"] { try folder.file("\(name)/x/a.txt", "1") }
+        try folder.file("shorter/x/a.txt")
+        try folder.file("empty/x/b.txt", "1")
+        try folder.file("cloud/x/.a.txt.icloud", "1")
+        let original = folder.url.appendingPathComponent("original")
+
+        func isComplete(_ name: String) throws -> Bool {
+            try FolderListing.isComplete(folder.url.appendingPathComponent(name), of: original)
+        }
+        #expect(try isComplete("same"))
+        for name in ["shorter", "empty", "cloud", "original/x/a.txt", "missing"] {
+            #expect(try !isComplete(name), "\(name)")
+        }
+        #expect(try FolderListing.isComplete(folder.file("a.txt", "1"), of: folder.file("b.txt", "2")))
+        #expect(try !FolderListing.isComplete(folder.file("a.txt", "12"), of: folder.file("b.txt", "2")))
+    }
+
     @Test func aFolderItCannotReadMakesTheScanIncomplete() throws {
         try folder.file("a.txt")
         let locked = try folder.folder("locked")

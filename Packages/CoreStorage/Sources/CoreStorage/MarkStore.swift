@@ -51,7 +51,8 @@ struct MarkStore: Sendable {
     }
 
     private static func files(
-        in database: Database, where condition: String, _ arguments: StatementArguments = [], order: String = "file.path"
+        in database: Database, where condition: String, _ arguments: StatementArguments = [],
+        order: String = "file.path"
     ) throws -> [(path: FilePath, marks: FileMarks)] {
         // Both SQL fragments are constants of this file. Values only ever go into `arguments`.
         let rows = try Row.fetchAll(database, sql: """
@@ -181,7 +182,7 @@ struct MarkStore: Sendable {
 
     func apply(_ changes: Reconciliation) throws {
         try database.write { database in
-            for id in changes.gone {
+            for id in changes.displaced.union(changes.missing) {
                 try database.execute(sql: "DELETE FROM file WHERE id = ?", arguments: [id])
             }
             for (id, entry) in changes.replaced {

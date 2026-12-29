@@ -82,7 +82,7 @@ public enum FolderListing {
             modified: attributes[.modificationDate] as? Date,
             created: attributes[.creationDate] as? Date,
             number: integer(attributes[.systemFileNumber]),
-            isDownloaded: cloudName == nil
+            isDownloaded: cloudName == nil && hasContent(url)
         )
     }
 
@@ -103,6 +103,28 @@ public enum FolderListing {
             }
         }
         return Scan(files: files, isComplete: isComplete)
+    }
+
+    /// Compares names and sizes, on every level. False when something is missing, or when only a
+    /// stand-in for a file in the cloud was copied. Asked before an original is deleted.
+    public static func isComplete(_ copy: URL, of original: URL) throws(CancellationError) -> Bool {
+        guard let first = entry(at: original), let second = entry(at: copy), first.isFolder == second.isFolder
+        else { return false }
+        guard first.isFolder else { return second.isDownloaded && first.size == second.size }
+        let originals = try scan(original), copies = try scan(copy)
+        return originals.isComplete && copies.isComplete
+            && originals.files.mapValues(\.size) == copies.files.mapValues(\.size)
+            && copies.files.values.allSatisfy(\.isDownloaded)
+    }
+
+    /// False for a file that a cloud service shows although its content is not on the device.
+    private static func hasContent(_ url: URL) -> Bool {
+        #if canImport(Darwin)
+        var status = stat()
+        return lstat(url.path, &status) != 0 || status.st_flags & UInt32(SF_DATALESS) == 0
+        #else
+        return true
+        #endif
     }
 
     // MARK: iCloud Drive can keep ".report.pdf.icloud" in the place of a file that is not on the device.

@@ -46,6 +46,20 @@ final class PlaceStore: Sendable {
         opened.withLock { $0.removeValue(forKey: id) }?.stopAccessingSecurityScopedResource()
     }
 
+    func isFile(_ place: Place) throws -> Bool {
+        guard case .outside(let id) = place else { return false }
+        return try database.read { database in
+            try Bool.fetchOne(
+                database, sql: "SELECT NOT isFolder FROM place WHERE id = ?", arguments: [id.uuidString]
+            ) ?? false
+        }
+    }
+
+    /// A single file is a place of its own, which ends when the file is gone.
+    func removeFile(_ place: Place) throws {
+        if case .outside(let id) = place, try isFile(place) { try remove(id) }
+    }
+
     /// The picked folder or file itself, with access granted.
     func url(of id: OutsidePlace.ID) throws -> URL {
         if let url = opened.withLock({ $0[id] }) { return url }

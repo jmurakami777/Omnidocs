@@ -58,6 +58,8 @@ public protocol FileLibrary: Sendable {
     func markOpened(_ path: FilePath) async throws
 
     func places() async throws -> [OutsidePlace]
-    func addPlace(_ url: URL) async throws -> OutsidePlace
+    /// Remembers a folder or file outside the app and returns its path. What is in the workspace anyway
+    /// keeps the path it has there.
+    func addPlace(_ url: URL) async throws -> FilePath
     func removePlace(_ id: OutsidePlace.ID) async throws
 }
