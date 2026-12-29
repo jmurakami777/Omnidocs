@@ -27,6 +27,7 @@ public enum FileCollection: Hashable, Sendable {
 public protocol FileLibrary: Sendable {
     func items(in folder: FilePath) async throws -> [FileItem]
     func items(in collection: FileCollection) async throws -> [FileItem]
+    func item(at path: FilePath) async throws -> FileItem
     /// The file on disk, with access already granted. Waits for the download if it is in the cloud.
     func url(for path: FilePath) async throws -> URL
     /// Sends a value whenever files, tags or places may have changed.

@@ -44,6 +44,50 @@ struct HubModelTests {
         #expect(hub.problem == nil)
     }
 
+    /// A large file from an archive or from the cloud can take a while.
+    @Test func showsOnlyWhatTheUserStillWaitsFor() async throws {
+        let log = Log()
+        func tap(_ name: String) -> Task<Void, Never> {
+            Task {
+                await hub.open(name) {
+                    log.started.append(name)
+                    try await Task.sleep(for: .milliseconds(300))
+                    return name
+                } show: {
+                    log.shown.append($0)
+                }
+            }
+        }
+        // Two taps on the same file.
+        for task in [tap("a"), tap("a")] { await task.value }
+        #expect(log.started == ["a"])
+        #expect(log.shown == ["a"])
+        // Then the user prefers another one.
+        for task in [tap("b"), tap("c")] { await task.value }
+        #expect(log.shown == ["a", "c"])
+        // Then the user goes somewhere else.
+        let last = tap("d")
+        #expect(await eventually { log.started.last == "d" })
+        hub.section = .trash
+        hub.path = [.folder(path("x"))]
+        await last.value
+        #expect(log.shown == ["a", "c"])
+        #expect(hub.problem == nil)
+    }
+
+    @MainActor
+    private final class Log {
+        var started: [String] = []
+        var shown: [String] = []
+    }
+
+    @Test func aDoubleTapOpensOneScreen() async throws {
+        try storage.file("x/a.zip")
+        let folder = try await storage.item("x"), archive = try await storage.item("x/a.zip")
+        for item in [folder, folder, archive, archive] { await hub.open(item) }
+        #expect(hub.path.count == 2)
+    }
+
     @Test func opensFilesFromOtherApps() async throws {
         await hub.receive(try storage.folder.file("Mail/보고서.txt", "1"))
         #expect(hub.preview?.lastPathComponent == "보고서.txt")

@@ -28,7 +28,8 @@ extension ArchiveError: LocalizedError {
         case .notAnArchive: "This file is not a ZIP or RAR archive, or its beginning is damaged."
         case .damaged: "This archive is damaged or incomplete."
         case .missingPart(let name?): "\"\(name)\" is missing. All parts of this archive must be in one folder."
-        case .missingPart(nil): "A part of this archive is missing. All parts must be in one folder and keep their names."
+        case .missingPart(nil):
+            "A part of this archive is missing. All parts must be in one folder and keep their names."
         case .passwordRequired: "This archive is protected. Enter the password."
         case .wrongPassword: "The password is wrong, or the archive is damaged."
         case .passwordTooLong: "This password is too long."

@@ -85,6 +85,13 @@ struct ZipFolderTests {
         #expect(entries.map(\.path) == ["note.txt", "note 2.txt", "NOTE 3.txt", "12_30_.txt"])
     }
 
+    /// iOS allows both names. On Windows the second file would overwrite the first.
+    @Test func numbersEqualNamesInsideAFolder() throws {
+        for name in ["1:2.txt", "1_2.txt"] { try source.write(name, to: "a/\(name)") }
+        let list = try PackingList([source.url.appendingPathComponent("a")])
+        #expect(list.items.map(\.path.string) == ["a", "a/1_2.txt", "a/1_2 2.txt"])
+    }
+
     /// A link could point to anything, so it is left out, and the user is told.
     @Test func leavesOutLinks() async throws {
         let secret = try target.write("secret", to: "secret.txt")

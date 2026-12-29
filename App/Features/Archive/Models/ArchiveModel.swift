@@ -35,7 +35,7 @@ final class ArchiveModel {
     /// Where the archive lies. Nil for one that was inside another archive.
     let file: FilePath?
     private(set) var state = State.loading
-    private(set) var tree = ArchiveTree([])
+    private(set) var tree = ArchiveTree()
     /// Grows whenever the tree changes. Comparing two large trees would take too long.
     private(set) var version = 0
     /// Nil when the archive says clearly how its names are written.
@@ -81,16 +81,22 @@ final class ArchiveModel {
     /// For old archives whose names look wrong.
     func show(encoding: NameEncoding?) async throws {
         guard let reader else { throw ArchiveError.cannotOpen }
-        let contents = try await unlocking { try await reader.contents(password: $0, encoding: encoding) }
-        tree = await Self.tree(of: contents.entries)
+        let (contents, tree) = try await unlocking { password in
+            // The names of an archive in many parts can take as long as its files.
+            try await context.jobs.run("Opening \"\(name)\"") { _ in
+                let contents = try await reader.contents(password: password, encoding: encoding)
+                return (contents, try await Self.tree(of: contents.entries))
+            }
+        }
+        self.tree = tree
         nameEncoding = contents.nameEncoding
         packedSize = contents.packedSize
         version += 1
     }
 
     /// Not on the main actor, because an archive can hold very many files.
-    private nonisolated static func tree(of entries: [ArchiveEntry]) async -> ArchiveTree {
-        ArchiveTree(entries)
+    private nonisolated static func tree(of entries: [ArchiveEntry]) async throws -> ArchiveTree {
+        try ArchiveTree(entries)
     }
 
     // MARK: Extracting
@@ -160,7 +166,7 @@ final class ArchiveModel {
                 return try await work(password)
             } catch ArchiveError.passwordRequired {
                 try await askForPassword(isWrong: false)
-            } catch ArchiveError.wrongPassword {
+            } catch ArchiveError.wrongPassword, ArchiveError.passwordTooLong {
                 try await askForPassword(isWrong: true)
             }
         }
