@@ -136,11 +136,12 @@ jobs:
       - name: Publish results
         env:
           GH_TOKEN: ${{ github.token }}
-          # Trial builds replace each other, so that they do not pile up.
-          TAG: ${{ inputs.full && format('build-{0}-{1}-{2}', github.run_number, github.run_attempt, inputs.kind) || inputs.kind }}
+          TAG: ${{ inputs.full && format('build-{0}-{1}-{2}', github.run_number, github.run_attempt, inputs.kind) || '' }}
           TITLE: Build ${{ github.run_number }} on ${{ inputs.kind }} (${{ needs.mac.result }})
           SUMMARY: "Mac: ${{ needs.mac.result }}. App: ${{ needs.mac.outputs.app || 'not run' }}. Tests: ${{ needs.mac.outputs.tests || 'not run' }}."
         run: |
+          # Trial builds of a branch replace each other, so that they do not pile up.
+          TAG="${TAG:-trial-${GITHUB_REF_NAME//\//-}}"
           echo "$SUMMARY" | tee out/summary.txt
           # A release refuses empty files, such as an empty list of warnings.
           find out -type f -empty -exec sh -c 'echo "(empty)" > "$1"' _ {} \;
