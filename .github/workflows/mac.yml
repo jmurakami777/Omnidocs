@@ -137,6 +137,7 @@ jobs:
           echo "$SUMMARY" | tee out/summary.txt
           # A release refuses empty files, such as an empty list of warnings.
           find out -type f -empty -exec sh -c 'echo "(empty)" > "$1"' _ {} \;
+          (cd out && ls > files.txt)
           gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes 2> /dev/null || true
           gh release create "$TAG" out/* --repo "$GITHUB_REPOSITORY" --prerelease \
             --target "$GITHUB_SHA" --title "$TITLE" --notes "Automatic build. $SUMMARY"
