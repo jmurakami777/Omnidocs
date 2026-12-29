@@ -31,7 +31,7 @@ struct ArchiveScreen: View {
             .onChange(of: services.preferences.order, initial: true) { _, order in list.order = order }
             .task(id: archive.version) {
                 await archive.load()
-                list.show(archive.tree.children(of: folder))
+                await list.show(archive.tree.children(of: folder))
             }
     }
 
@@ -92,7 +92,15 @@ struct ArchiveScreen: View {
             } header: {
                 if isWide { ColumnTitles(order: $preferences.order) }
             } footer: {
-                if folder == nil { Text(summary) }
+                VStack(alignment: .leading, spacing: 6) {
+                    if list.hiddenCount > 0 {
+                        Text("""
+                        Only the first \(list.visibleLines.count.formatted()) items are shown. \
+                        Filter by name to find the other \(list.hiddenCount.formatted()).
+                        """)
+                    }
+                    if folder == nil { Text(summary) }
+                }
             }
             .listRowBackground(Theme.paper)
         }

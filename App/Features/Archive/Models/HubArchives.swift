@@ -11,15 +11,14 @@ extension HubModel {
 
     /// Opens something inside an archive: a folder, a file, or another archive.
     func open(_ node: ArchiveTree.Node, in archive: ArchiveModel) async {
-        if node.isFolder {
-            path.append(.archive(archive, folder: node.id))
-            return
-        }
-        await attempt {
-            let copy = try await archive.copy([node])
+        let location = HubLocation.archive(archive, folder: node.id)
+        if node.isFolder { return push(location) }
+        await open(location) {
+            try await archive.copy([node])
+        } show: { copy in
             guard let file = copy.items.first else { return }
-            guard ArchiveFormat.canOpen(fileExtension: file.pathExtension) else { return show(copy, file) }
-            path.append(.archive(ArchiveModel(name: node.name, file: nil, context: archives) {
+            guard ArchiveFormat.canOpen(fileExtension: file.pathExtension) else { return self.show(copy, file) }
+            self.path.append(.archive(ArchiveModel(name: node.name, file: nil, context: self.archives) {
                 withExtendedLifetime(copy) { file }
             }, folder: nil))
         }
@@ -39,14 +38,30 @@ extension HubModel {
                 try await addMissing(parts, to: folder)
                 return await archive.load()
             }
-            // iOS gave access to this part only. So all parts get a folder of their own in the app.
-            let title = ArchiveFormat.title(of: file.name)
-            let folder = try await library.createFolder(named: title, in: FilePath())
-            try await library.copy([file], to: folder)
+            let folder = try await folder(forPartsOf: file)
             try await addMissing(parts, to: folder)
             guard let place = path.firstIndex(of: .archive(archive, folder: nil)) else { return }
             path[place] = .archive(self.archive(folder.appending(file.name)), folder: nil)
         }
+    }
+
+    /// A folder in the app for an archive of which iOS gave access to one part only. That part is in it. The
+    /// folder from an earlier attempt is used again.
+    private func folder(forPartsOf file: FilePath) async throws -> FilePath {
+        let part = try await library.item(at: file)
+        for number in 1...100 {
+            let name = FileName.numbered(ArchiveFormat.title(of: file.name), number, isFolder: true)
+            do {
+                let folder = try await library.createFolder(named: name, in: FilePath())
+                try await library.copy([file], to: folder)
+                return folder
+            } catch StorageError.nameTaken {
+                let folder = FilePath().appending(name)
+                let known = try? await library.item(at: folder.appending(file.name))
+                if known?.size == part.size { return folder }
+            }
+        }
+        throw StorageError.nameTaken(file.name)
     }
 
     private func addMissing(_ parts: [URL], to folder: FilePath) async throws {
@@ -63,7 +78,9 @@ extension HubModel {
             if archive.state != .open { try await archive.open() }
             let files = try await archive.extract(nodes, to: folder)
             guard let first = files.first else { return }
-            let message = files.count == 1 ? "\"\(first.name)\" is ready" : "\(files.count) items are ready"
+            var message = files.count == 1 ? "\"\(first.name)\" is ready" : "\(files.count) items are ready"
+            // Otherwise the user would look for it in vain.
+            if files.count == 1, first.name.hasPrefix(".") { message += ". Files that start with a dot are hidden." }
             notice = Notice(message: message, folder: folder)
         }
     }

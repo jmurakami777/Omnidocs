@@ -26,6 +26,8 @@ public struct ArchiveLimits: Sendable {
 
     /// Beyond this an archive is not even listed.
     public static let maximumEntries = 500_000
+    /// Files and folders together. Without a limit, a small archive with very deep paths would fill the memory.
+    public static let maximumNodes = 1_000_000
 
     public let files: Int
     public let size: Int64

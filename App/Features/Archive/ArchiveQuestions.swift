@@ -65,7 +65,7 @@ private struct PasswordView: View {
                             .textCase(nil)
                     }
                 } footer: {
-                    Text("\"\(archive)\" is protected. OmniDocs remembers the password only while the archive is open.")
+                    Text(explanation)
                 }
             }
             .navigationTitle("Password")
@@ -79,6 +79,12 @@ private struct PasswordView: View {
         }
         .presentationDetents([.medium])
         .interactiveDismissDisabled()
+    }
+
+    private var explanation: String {
+        isWrong
+            ? "If the files in \"\(archive)\" have different passwords, open or extract them one at a time."
+            : "\"\(archive)\" is protected. OmniDocs remembers the password only while the archive is open."
     }
 
     private func confirm() {

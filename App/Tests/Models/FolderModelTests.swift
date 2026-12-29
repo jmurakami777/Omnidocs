@@ -86,6 +86,19 @@ struct FolderModelTests {
         #expect(model.selectedItems.map(\.name) == ["보고서.docx"])
     }
 
+    /// Sorting them would hold up the screen for too long.
+    @Test func sortsLongListsInTheBackground() async throws {
+        for number in 0..<1_200 { try storage.file("many/\(number).txt") }
+        let model = await model(.folder(FilePath(.workspace, ["many"])))
+        #expect(await eventually { model.visibleItems.count == 1_200 })
+        #expect(model.visibleItems.last?.name == "1199.txt")
+        // Only the last word counts.
+        model.filter.text = "119"
+        model.filter.text = "1198"
+        #expect(await eventually { names(model) == ["1198.txt"] })
+        #expect(names(model) == ["1198.txt"])
+    }
+
     @Test func followsChanges() async throws {
         let model = FolderModel(source: .folder(FilePath()), library: storage.library)
         let following = Task { await model.follow() }

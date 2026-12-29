@@ -21,7 +21,9 @@ final class HubModel {
     var section: HubLocation? {
         didSet { if section != oldValue { path = [] } }
     }
-    var path: [HubLocation] = []
+    var path: [HubLocation] = [] {
+        didSet { if path != oldValue { opening?.task.cancel() } }
+    }
     var problem: Problem?
     var notice: Notice?
     /// The file that Quick Look shows.
@@ -30,6 +32,8 @@ final class HubModel {
     }
     /// A file from an archive. It is deleted as soon as nobody looks at it any more.
     @ObservationIgnored private var previewCopy: TemporaryCopy?
+    /// What the user has tapped and is still waiting for.
+    @ObservationIgnored private var opening: (target: AnyHashable, task: Task<Bool, Never>)?
 
     private(set) var tags: [Tag] = []
     private(set) var places: [OutsidePlace] = []
@@ -98,7 +102,7 @@ final class HubModel {
 
     func open(_ item: FileItem) async {
         if item.isFolder {
-            path.append(.folder(item.path))
+            push(.folder(item.path))
         } else {
             await openFile(item.path, isDownloaded: item.isDownloaded)
         }
@@ -113,17 +117,51 @@ final class HubModel {
     }
 
     private func openFile(_ file: FilePath, isDownloaded: Bool) async {
-        await attempt {
-            let library = library
-            if ArchiveFormat.canOpen(fileExtension: FileName.split(file.name).fileExtension) {
-                path.append(.archive(archive(file), folder: nil))
-                return try await library.markOpened(file)
+        let library = library, jobs = jobs
+        if ArchiveFormat.canOpen(fileExtension: FileName.split(file.name).fileExtension) {
+            if case .archive(let open, nil) = path.last, open.file == file { return }
+            path.append(.archive(archive(file), folder: nil))
+        } else {
+            let isShown = await open(file) {
+                try await isDownloaded
+                    ? library.url(for: file)
+                    : jobs.run("Downloading \"\(file.name)\"") { _ in try await library.url(for: file) }
+            } show: { url in
+                self.preview = url
             }
-            preview = try await isDownloaded
-                ? library.url(for: file)
-                : jobs.run("Downloading \"\(file.name)\"") { _ in try await library.url(for: file) }
-            try await library.markOpened(file)
+            if !isShown { return }
         }
+        await attempt { try await library.markOpened(file) }
+    }
+
+    /// A quick second tap must not open the same screen twice.
+    func push(_ location: HubLocation) {
+        if path.last != location { path.append(location) }
+    }
+
+    /// Opens something that can take a while. A second tap on the same thing changes nothing. Once the user has
+    /// tapped something else or gone to another screen, it no longer appears.
+    @discardableResult
+    func open<Value: Sendable>(
+        _ target: AnyHashable, _ prepare: @escaping @MainActor () async throws -> Value,
+        show: @escaping @MainActor (Value) -> Void
+    ) async -> Bool {
+        if let opening, !opening.task.isCancelled {
+            if opening.target == target { return false }
+            opening.task.cancel()
+        }
+        let task = Task {
+            await attempt {
+                let value = try await prepare()
+                try Task.checkCancellation()
+                show(value)
+                return true
+            } ?? false
+        }
+        opening = (target, task)
+        let isShown = await task.value
+        if opening?.task == task { opening = nil }
+        return isShown
     }
 
     /// Quick Look shows a file that exists only for this.

@@ -22,7 +22,12 @@ final class ArchiveFolderModel {
         }
     }
 
+    /// Longer lists make scrolling and selecting slow.
+    static let maximumLines = 10_000
+
     private(set) var visibleLines: [Line] = []
+    /// How many more there are than the screen shows.
+    private(set) var hiddenCount = 0
     private(set) var selection: Set<Line.ID> = []
     private(set) var isSelecting = false
 
@@ -35,17 +40,29 @@ final class ArchiveFolderModel {
     private var lines: [Line]? {
         didSet { arrange() }
     }
+    private let arranger = ListArranger<Line>()
 
     var isLoaded: Bool { lines != nil }
     var isEmpty: Bool { lines?.isEmpty == true }
 
-    func show(_ nodes: [ArchiveTree.Node]) {
-        lines = nodes.map(Line.init)
+    func show(_ nodes: [ArchiveTree.Node]) async {
+        lines = await Self.lines(for: nodes)
         stopSelecting()
     }
 
+    /// Not on the main actor, because a folder can hold very many files.
+    private nonisolated static func lines(for nodes: [ArchiveTree.Node]) async -> [Line] {
+        nodes.map(Line.init)
+    }
+
     private func arrange() {
-        visibleLines = order.sorted(FileFilter(text: text).matching(lines ?? [], by: \.file), by: \.file)
+        let lines = lines ?? [], order = order, filter = FileFilter(text: text)
+        arranger.arrange(lines.count) {
+            order.sorted(filter.matching(lines, by: \.file), by: \.file)
+        } show: { [weak self] in
+            self?.visibleLines = Array($0.prefix(Self.maximumLines))
+            self?.hiddenCount = max(0, $0.count - Self.maximumLines)
+        }
     }
 
     // MARK: Selection

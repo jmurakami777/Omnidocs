@@ -4,15 +4,15 @@ import StorageCore
 
 /// The file storage of the app: files on disk, tags and favourites in a database, deleted files in the trash.
 public final class Library: FileLibrary {
-    private let locations: Locations
+    let locations: Locations
     private let inbox: Inbox
-    private let trashStore: TrashStore
-    private let markStore: MarkStore
+    let trashStore: TrashStore
+    let markStore: MarkStore
     private let tagStore: TagStore
-    private let placeStore: PlaceStore
+    let placeStore: PlaceStore
     private let changes = ChangeBroadcaster()
     /// Lists stay quick while the other worker is busy.
-    private let reader = FileWorker()
+    let reader = FileWorker()
     /// Everything that changes something goes through this one, one after the other.
     private let writer = FileWorker()
 
@@ -54,6 +54,15 @@ public final class Library: FileLibrary {
         }
     }
 
+    public func item(at path: FilePath) async throws -> FileItem {
+        try await reader.run { [self] in
+            guard let item = try items(entries([path]).map { ($0.key, $0.value) }).first else {
+                throw StorageError.notFound(path.name)
+            }
+            return item
+        }
+    }
+
     public func url(for path: FilePath) async throws -> URL {
         // A download can take long, so it gets a worker of its own.
         try await FileWorker().run { [locations] in
@@ -86,7 +95,7 @@ public final class Library: FileLibrary {
 
     /// Comes before anything new gets a name in this folder. Another app may just have moved the file that
     /// had the name. Its tags have to follow it first, or they would be taken for leftovers.
-    private func releaseNames(in folder: FilePath) throws {
+    func releaseNames(in folder: FilePath) throws {
         guard folder.place == .workspace else { return }
         let url = try locations.url(of: folder)
         let names = try Set(markStore.known(in: folder).map { $0.path.components[folder.components.count] })
@@ -218,10 +227,24 @@ public final class Library: FileLibrary {
         let (complete, value) = try await work(workFolder)
         try Task.checkCancellation()
         var added: [FilePath] = []
-        for item in complete {
-            added.append(try await addItem(to: folder) { try FileOperations.move(item, into: $0) })
+        do {
+            for item in complete {
+                added.append(try await addItem(to: folder) { try FileOperations.move(item, into: $0) })
+            }
+        } catch {
+            await takeBack(added)
+            throw error
         }
         return (added, value)
+    }
+
+    /// Removes what was added a moment ago.
+    private func takeBack(_ added: [FilePath]) async {
+        for path in added {
+            try? await change { [locations] in
+                try Coordination.deleting(locations.url(of: path)) { try FileOperations.remove($0) }
+            }
+        }
     }
 
     public func freeSpace(in folder: FilePath) async -> Int64? {
@@ -238,68 +261,6 @@ public final class Library: FileLibrary {
             try markStore.remove(path)
             return path
         }
-    }
-
-    // MARK: Trash
-
-    public func trash() async throws -> [TrashedItem] {
-        try await reader.run { [self] in try trashStore.items() }
-    }
-
-    public func moveToTrash(_ paths: [FilePath]) async throws {
-        try await paths.each { path in
-            guard !path.isRoot else { throw StorageError.invalidName }
-            // A file in the cloud has to be here before it can be kept.
-            let url = try await url(for: path)
-            try await change { [self] in
-                let marks = try markStore.marks(inside: path)
-                try Coordination.deleting(url) { url in
-                    _ = try trashStore.discard(url, origin: path, marks: marks)
-                    if path.place != .workspace { try FileOperations.remove(url) }
-                }
-                try markStore.remove(path)
-                try placeStore.removeFile(path.place)
-            }
-        }
-    }
-
-    public func restore(_ items: [TrashedItem]) async throws {
-        try await items.each { item in
-            try await change { [self] in
-                let folder = originalFolder(of: item)
-                try releaseNames(in: folder)
-                _ = try Coordination.adding(to: locations.url(of: folder)) { target in
-                    try trashStore.restore(item, into: target) { restored in
-                        try restoreMarks(of: item, at: folder.appending(restored.lastPathComponent))
-                    }
-                }
-            }
-        }
-    }
-
-    private func restoreMarks(of item: TrashedItem, at path: FilePath) throws {
-        var marks: [FilePath: FileMarks] = [:]
-        for (old, value) in item.marks {
-            if let new = old.moved(from: item.origin, to: path) { marks[new] = value }
-        }
-        try markStore.remove(path)
-        try markStore.restore(marks, on: entries(marks.keys))
-    }
-
-    public func deleteForever(_ items: [TrashedItem]) async throws {
-        try await items.each { item in
-            try await change { [self] in try trashStore.delete(item) }
-        }
-    }
-
-    /// Creates the folder again if it is gone. If its place is out of reach, the file goes to the workspace.
-    private func originalFolder(of item: TrashedItem) -> FilePath {
-        guard let folder = item.origin.parent, let url = try? locations.url(of: folder) else { return FilePath() }
-        if FileOperations.isFolder(url) { return folder }
-        guard folder.place == .workspace,
-              (try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)) != nil
-        else { return FilePath() }
-        return folder
     }
 
     // MARK: Tags and favourites
@@ -369,7 +330,7 @@ public final class Library: FileLibrary {
     }
 
     /// Files that no longer exist are left out.
-    private func entries(_ paths: some Sequence<FilePath>) throws -> [FilePath: FolderEntry] {
+    func entries(_ paths: some Sequence<FilePath>) throws -> [FilePath: FolderEntry] {
         try paths.reduce(into: [:]) { $0[$1] = try FolderListing.entry(at: locations.url(of: $1)) }
     }
 
@@ -384,7 +345,7 @@ public final class Library: FileLibrary {
         }
     }
 
-    private func change<Value: Sendable>(_ work: @Sendable () throws -> Value) async throws -> Value {
+    func change<Value: Sendable>(_ work: @Sendable () throws -> Value) async throws -> Value {
         defer { changes.send() }
         return try await writer.run(work)
     }

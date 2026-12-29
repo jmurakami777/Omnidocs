@@ -75,6 +75,19 @@ struct FileOperationsTests {
         #expect(throws: StorageError.notFound("missing")) { try WorkFolder(hiddenIn: missing) }
     }
 
+    /// iOS can end the app in the middle of the work.
+    @Test func removesUnfinishedWorkOfEarlierDays() throws {
+        let target = try folder.folder("target")
+        let old = try WorkFolder(hiddenIn: target).url, young = try WorkFolder(hiddenIn: target).url
+        let foreign = try folder.folder("target/.foreign")
+        for url in [old, foreign] {
+            let date = Date.now.addingTimeInterval(-48 * 3_600)
+            try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: url.path)
+        }
+        let new = try WorkFolder(hiddenIn: target).url
+        #expect(try Set(folder.names("target")) == Set([foreign, young, new].map(\.lastPathComponent)))
+    }
+
     @Test(arguments: names)
     func renames(name: String) throws {
         let file = try folder.file("a.txt", "1")

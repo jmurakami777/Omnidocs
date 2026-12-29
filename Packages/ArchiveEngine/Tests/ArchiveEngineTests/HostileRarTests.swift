@@ -23,7 +23,7 @@ struct HostileRarTests {
         for archive in [RawRar.file(raw), RawRar.oldFile(raw)] {
             let reader = try reader(archive)
             let entries = try await reader.contents().entries
-            #expect(ArchiveTree(entries).allEntries.map(\.path) == ["good.txt"])
+            #expect(try ArchiveTree(entries).allEntries.map(\.path) == ["good.txt"])
 
             // Even if somebody forgets the tree, the engine refuses.
             let target = folder.url.appendingPathComponent("a/b", isDirectory: true)

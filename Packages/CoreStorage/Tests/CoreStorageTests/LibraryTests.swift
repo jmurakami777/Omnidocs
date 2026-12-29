@@ -72,6 +72,29 @@ struct LibraryTests {
         #expect(try folder.names("Documents").isEmpty)
     }
 
+    /// Several files come together or not at all.
+    @Test func takesBackWhatIsNotComplete() async throws {
+        try folder.file("Documents/a.txt", "old")
+        await #expect(throws: StorageError.self) {
+            try await library.create(in: FilePath()) { work in
+                let file = work.appendingPathComponent("a.txt")
+                try Data("new".utf8).write(to: file)
+                return [file, work.appendingPathComponent("missing.txt")]
+            }
+        }
+        #expect(try await names() == ["a.txt"])
+        #expect(try folder.content("Documents/a.txt") == "old")
+    }
+
+    @Test func findsASingleItem() async throws {
+        let outside = try await library.receive(folder.file("Mail/보고서.txt", "12345"))
+        #expect(try await library.item(at: outside).size == 5)
+        try folder.file("Documents/x/a.txt")
+        #expect(try await library.item(at: path("x")).kind == .folder)
+        let missing = path("x/b.txt")
+        await #expect(throws: StorageError.notFound("b.txt")) { try await library.item(at: missing) }
+    }
+
     @Test func knowsTheFreeSpace() async throws {
         #expect(try await #require(library.freeSpace(in: FilePath())) > 0)
         #expect(await library.freeSpace(in: FilePath(.outside(UUID()))) == nil)

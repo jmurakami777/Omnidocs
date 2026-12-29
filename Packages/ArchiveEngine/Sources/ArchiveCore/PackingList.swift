@@ -20,16 +20,10 @@ public struct PackingList: Sendable {
     public var size: Int64 { items.reduce(0) { $0 + $1.size } }
 
     public init(_ sources: [URL]) throws {
+        // Files from different folders can have the same name.
         var taken = Set<String>()
         for source in sources {
-            // Files from different folders can have the same name.
-            let name = Self.portable(source.lastPathComponent)
-            var path = try EntryPath(name), number = 1
-            while !taken.insert(path.string.lowercased()).inserted {
-                number += 1
-                path = try EntryPath(EntryPath.numbered(name, number))
-            }
-            try add(source, at: path)
+            try add(source, at: EntryPath(Self.name(source.lastPathComponent, taken: &taken)))
         }
     }
 
@@ -53,14 +47,22 @@ public struct PackingList: Sendable {
         guard let names = try? FileManager.default.contentsOfDirectory(atPath: url.path) else {
             throw ArchiveError.cannotRead(url.lastPathComponent)
         }
+        var taken = Set<String>()
         for name in names.sorted() where !Self.clutter.contains(name) {
-            try add(url.appendingPathComponent(name), at: path.appending(Self.portable(name)))
+            try add(url.appendingPathComponent(name), at: path.appending(Self.name(name, taken: &taken)))
         }
     }
 
-    /// Windows reads both signs as a part of the path, so they cannot stay inside a name.
-    private static func portable(_ name: String) -> String {
-        name.replacingOccurrences(of: "\\", with: "_").replacingOccurrences(of: ":", with: "_")
+    /// The name in the archive. Windows reads "\" and ":" as a part of the path, and for it "A" and "a" are the
+    /// same file.
+    private static func name(_ name: String, taken: inout Set<String>) -> String {
+        let portable = name.replacingOccurrences(of: "\\", with: "_").replacingOccurrences(of: ":", with: "_")
+        var unique = portable, number = 1
+        while !taken.insert(unique.precomposedStringWithCanonicalMapping.lowercased()).inserted {
+            number += 1
+            unique = EntryPath.numbered(portable, number)
+        }
+        return unique
     }
 
     /// Reads a file in pieces, so that it never has to fit into the memory.

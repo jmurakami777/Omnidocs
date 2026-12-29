@@ -23,10 +23,16 @@ public struct ArchiveTree: Sendable {
     private var nodes: [Node] = []
     private var top: [Int] = []
 
-    public init(_ entries: [ArchiveEntry]) {
+    public init() {
+        entries = []
+    }
+
+    public init(_ entries: [ArchiveEntry], limit: Int = ArchiveLimits.maximumNodes) throws {
         self.entries = entries
         var folders: [Folder: Int] = [:]
         for index in entries.indices {
+            try Task.checkCancellation()
+            guard nodes.count < limit else { throw ArchiveError.tooManyFiles }
             let entry = entries[index]
             guard entry.kind != .link, let path = try? EntryPath(entry.path) else {
                 rejected.append(entry)

@@ -9,8 +9,11 @@ struct HubView: View {
     @Environment(\.horizontalSizeClass) private var width
     @State private var hub: HubModel
     @State private var column = NavigationSplitViewColumn.detail
+    /// Files that other apps opened with OmniDocs and that no window has shown yet.
+    @Binding private var received: [URL]
 
-    init(services: AppServices, start: FilePath) {
+    init(services: AppServices, start: FilePath, received: Binding<[URL]>) {
+        _received = received
         _hub = State(initialValue: HubModel(
             library: services.library, tools: services.archives, jobs: services.jobs, start: start
         ))
@@ -21,7 +24,9 @@ struct HubView: View {
             SidebarView(hub: hub, isAlone: width == .compact)
         } detail: {
             NavigationStack(path: $hub.path) {
-                root.navigationDestination(for: HubLocation.self) { screen(for: $0) }
+                // A place in the path can get another folder. Without its own identity the screen would keep
+                // the files of the old one.
+                root.navigationDestination(for: HubLocation.self) { screen(for: $0).id($0) }
             }
         }
         .environment(hub)
@@ -40,7 +45,11 @@ struct HubView: View {
             Text(problem.message)
         }
         .task { await hub.follow() }
-        .onOpenURL { file in Task { await hub.receive(file) } }
+        .onChange(of: received, initial: true) { _, files in
+            if files.isEmpty { return }
+            received = []
+            Task { for file in files { await hub.receive(file) } }
+        }
         .onChange(of: hub.section) { _, section in
             if section != nil { column = .detail }
         }
