@@ -27,6 +27,7 @@ jobs:
         include:
           - {name: ArchiveEngine, path: Packages/ArchiveEngine}
           - {name: CoreStorage, path: Packages/CoreStorage}
+          - {name: OfficeEngine, path: Packages/OfficeEngine}
           - {name: PDFEngine, path: Packages/PDFEngine}
           - {name: TextCore, path: Packages/TextCore}
           # The screen logic, without the screens.
@@ -77,7 +78,10 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           name: linux-${{ matrix.name }}
-          path: ${{ env.LOG }}
+          # The Office files are for a look with the programs of Microsoft.
+          path: |
+            ${{ env.LOG }}
+            samples/office-*
 
   # The compiler in the oldest Xcode we use refuses some code that the newest one accepts. Finding that out
   # on a Mac takes half an hour.
@@ -89,6 +93,7 @@ jobs:
         include:
           - {name: ArchiveEngine, path: Packages/ArchiveEngine}
           - {name: CoreStorage, path: Packages/CoreStorage}
+          - {name: OfficeEngine, path: Packages/OfficeEngine}
           - {name: PDFEngine, path: Packages/PDFEngine}
           - {name: TextCore, path: Packages/TextCore}
           - {name: App, path: .}
