@@ -3,10 +3,10 @@ import StorageCore
 import Testing
 
 struct TagSelectionTests {
-    private let red = Tag(id: 1, name: "Möhüm", color: .red)
-    private let blue = Tag(id: 2, name: "Проект", color: .blue)
+    private let red = StorageCore.Tag(id: 1, name: "Möhüm", color: .red)
+    private let blue = StorageCore.Tag(id: 2, name: "Проект", color: .blue)
 
-    private func item(_ tags: [Tag]) -> FileItem {
+    private func item(_ tags: [StorageCore.Tag]) -> FileItem {
         FileItem(path: FilePath(.workspace, ["a.txt"]), kind: .text, marks: FileMarks(tags: tags))
     }
 

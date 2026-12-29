@@ -8,7 +8,7 @@ struct FileItemTextTests {
         let item = FileItem(
             path: FilePath(.workspace, ["Отчёт.pdf"]), kind: .pdf, size: 2_000_000, modified: .now,
             isDownloaded: false,
-            marks: FileMarks(isFavourite: true, tags: [Tag(id: 1, name: "Möhüm", color: .red)])
+            marks: FileMarks(isFavourite: true, tags: [StorageCore.Tag(id: 1, name: "Möhüm", color: .red)])
         )
         #expect(item.sizeText.contains("2"))
         #expect(item.shortDetail == item.sizeText + " · " + item.dateText)
