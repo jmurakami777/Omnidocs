@@ -129,6 +129,9 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v8
         with:
           name: results-${{ inputs.kind }}
@@ -140,12 +143,14 @@ jobs:
           TITLE: Build ${{ github.run_number }} on ${{ inputs.kind }} (${{ needs.mac.result }})
           SUMMARY: "Mac: ${{ needs.mac.result }}. App: ${{ needs.mac.outputs.app || 'not run' }}. Tests: ${{ needs.mac.outputs.tests || 'not run' }}."
         run: |
-          # Trial builds of a branch replace each other, so that they do not pile up.
-          TAG="${TAG:-trial-${GITHUB_REF_NAME//\//-}}"
           echo "$SUMMARY" | tee out/summary.txt
           # A release refuses empty files, such as an empty list of warnings.
           find out -type f -empty -exec sh -c 'echo "(empty)" > "$1"' _ {} \;
-          (cd out && ls > files.txt)
+          # Trial builds of a branch replace each other, so that they do not pile up.
+          if [ -z "$TAG" ]; then
+            TAG="trial-${GITHUB_REF_NAME//\//-}"
+            .github/scripts/name_by_commit.sh out
+          fi
           gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes 2> /dev/null || true
           gh release create "$TAG" out/* --repo "$GITHUB_REPOSITORY" --prerelease \
             --target "$GITHUB_SHA" --title "$TITLE" --notes "Automatic build. $SUMMARY"

@@ -16,9 +16,9 @@ struct TagSelectionTests {
         #expect(selection.state(of: blue) == .some)
         #expect(TagSelection([]).state(of: red) == .none)
 
-        #expect(selection.toggle(blue))
+        let hasBlue = selection.toggle(blue), hasRed = selection.toggle(red)
+        #expect(hasBlue && !hasRed)
         #expect(selection.state(of: blue) == .all)
-        #expect(!selection.toggle(red))
         #expect(selection.state(of: red) == .none)
     }
 }
