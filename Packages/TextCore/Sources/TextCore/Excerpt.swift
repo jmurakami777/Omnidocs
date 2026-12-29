@@ -25,7 +25,8 @@ public struct Excerpt: Hashable, Sendable {
         let window = Self.window(around: match.lowerBound, in: text)
         let line = Self.oneLine(text[window])
         pieces = Self.pieces(
-            of: (window.lowerBound > text.startIndex ? "…" : "") + line + (window.upperBound < text.endIndex ? "…" : ""),
+            of: (window.lowerBound > text.startIndex ? "…" : "") + line
+                + (window.upperBound < text.endIndex ? "…" : ""),
             words: words
         )
     }

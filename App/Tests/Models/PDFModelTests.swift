@@ -205,6 +205,7 @@ struct PDFModelTests {
         #expect(PDFPreferences.Paper.followsSystem.isInverted(inDarkMode: true))
         #expect(!PDFPreferences.Paper.followsSystem.isInverted(inDarkMode: false))
         #expect(PDFPreferences.Paper.dark.isInverted(inDarkMode: false))
-        #expect(Set(PDFPreferences.Paper.allCases.map(\.title) + PDFPreferences.Layout.allCases.map(\.title)).count == 6)
+        let titles = PDFPreferences.Paper.allCases.map(\.title) + PDFPreferences.Layout.allCases.map(\.title)
+        #expect(Set(titles).count == 6)
     }
 }

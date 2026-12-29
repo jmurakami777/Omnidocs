@@ -1,8 +1,9 @@
-#if canImport(PDFKit)
+#if canImport(UIKit)
 import Dispatch
 import PDFCore
 import PDFKit
 import TextCore
+import UIKit
 
 /// PDF files as iOS reads them.
 public struct PDFKitTools: PDFTools {
@@ -133,7 +134,8 @@ private struct PDFContents {
             let id = count
             count += 1
             let title = (line.label ?? "").split(whereSeparator: \.isWhitespace).joined(separator: " ")
-            entries.append(PDFEntry(id: id, title: title, page: page(of: line), children: children(of: line, depth: depth + 1)))
+            let children = children(of: line, depth: depth + 1)
+            entries.append(PDFEntry(id: id, title: title, page: page(of: line), children: children))
         }
         return entries
     }

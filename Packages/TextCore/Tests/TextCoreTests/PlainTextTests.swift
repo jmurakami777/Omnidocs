@@ -73,7 +73,8 @@ struct PlainTextTests {
         #expect(text.hasPrefix(russian.dropLast(2)))
 
         let korean = data(Self.cases[4].hex)
-        let cut = try #require(PlainText.decode(data(String(repeating: "c8b8c0c7b7cf0a", count: 40)) + korean.prefix(3)))
+        let lines = data(String(repeating: "c8b8c0c7b7cf0a", count: 40))
+        let cut = try #require(PlainText.decode(lines + korean.prefix(3)))
         #expect(cut.hasPrefix("회의록\n회의록\n"))
     }
 

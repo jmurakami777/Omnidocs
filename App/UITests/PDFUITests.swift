@@ -13,10 +13,10 @@ final class PDFUITests: UITestCase {
         let field = app.textFields["search"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: patience))
         field.typeText("sertnama")
-        let status = app.staticTexts["search-status"].firstMatch
-        XCTAssertTrue(waitUntil { status.label == "1 of 3" }, status.label)
+        XCTAssertTrue(waitUntil { self.status(in: app) == "1 of 3" }, status(in: app))
         app.buttons["Next place"].firstMatch.tap()
-        XCTAssertTrue(waitUntil { status.label == "2 of 3" && self.page(in: app) == "Page 5 of 12" }, page(in: app))
+        XCTAssertTrue(waitUntil { self.status(in: app) == "2 of 3" }, status(in: app))
+        XCTAssertTrue(waitUntil { self.page(in: app) == "Page 5 of 12" }, page(in: app))
         try savePicture("pdf-search")
         app.buttons["All places"].firstMatch.tap()
         let last = button(with: "Page 9", in: app)
@@ -84,6 +84,13 @@ final class PDFUITests: UITestCase {
     @MainActor
     private func button(with text: String, in app: XCUIApplication) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+    }
+
+    /// Which of the places that were found is shown.
+    @MainActor
+    private func status(in app: XCUIApplication) -> String {
+        let text = app.staticTexts["search-status"].firstMatch
+        return text.exists ? text.label : "No status"
     }
 
     @MainActor

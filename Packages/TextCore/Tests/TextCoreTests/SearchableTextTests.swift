@@ -38,8 +38,10 @@ struct SearchableTextTests {
     }
 
     @Test func excerptsShowThePlace() throws {
-        let text = String(repeating: "слово ", count: 40) + "Договор о\nсотрудничестве" + String(repeating: ", 가나다", count: 90)
-        let place = try #require(SearchableText(text).ranges(of: SearchableText.Phrase("договор о сотрудничестве")).first)
+        let before = String(repeating: "слово ", count: 40), after = String(repeating: ", 가나다", count: 90)
+        let text = before + "Договор о\nсотрудничестве" + after
+        let phrase = SearchableText.Phrase("договор о сотрудничестве")
+        let place = try #require(SearchableText(text).ranges(of: phrase).first)
         let excerpt = Excerpt(of: text, around: place)
         #expect(excerpt.pieces.count == 3)
         #expect(excerpt.pieces[1] == Excerpt.Piece("Договор о сотрудничестве", isMatch: true))

@@ -25,7 +25,9 @@ struct HubModelTests {
     // MARK: Navigation
 
     @Test func aNewWindowKnowsTheWayBack() {
-        let hub = HubModel(library: storage.library, tools: Archiver(), pdf: TestPDF(), jobs: JobCenter(), start: path("a/b"))
+        let hub = HubModel(
+            library: storage.library, tools: Archiver(), pdf: TestPDF(), jobs: JobCenter(), start: path("a/b")
+        )
         #expect(hub.section == .files)
         #expect(hub.path == [.folder(path("a")), .folder(path("a/b"))])
 

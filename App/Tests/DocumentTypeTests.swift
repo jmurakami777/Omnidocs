@@ -20,10 +20,10 @@ struct DocumentTypeTests {
         #expect(UTType(filenameExtension: fileExtension)?.identifier == identifier)
     }
 
-    @Test func appOffersToOpenArchives() throws {
+    @Test func appOffersToOpenWhatItKnows() throws {
         let list = Bundle.main.object(forInfoDictionaryKey: "CFBundleDocumentTypes")
         let declared = try #require(list as? [[String: Any]])
         let types = declared.compactMap { $0["LSItemContentTypes"] as? [String] }.flatMap(\.self)
-        #expect(Set(types) == ["public.zip-archive", "com.rarlab.rar-archive"])
+        #expect(Set(types) == ["public.zip-archive", "com.rarlab.rar-archive", "com.adobe.pdf"])
     }
 }
