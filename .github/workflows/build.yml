@@ -22,6 +22,8 @@ jobs:
         package: [ArchiveEngine, CoreStorage]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    env:
+      LOG: ${{ matrix.package }}.log
     steps:
       - uses: actions/checkout@v7
         with:
@@ -29,23 +31,70 @@ jobs:
       - name: Test the parts that need no Apple framework
         run: |
           swift --version
-          if ! swift test --package-path "Packages/${{ matrix.package }}" --enable-code-coverage > test.log 2>&1; then
-            cat test.log
-            grep -E "^error:|: error:|recorded an issue" test.log | sort -u | head -40 | python3 .github/scripts/annotate.py
+          if ! swift test --package-path "Packages/${{ matrix.package }}" --enable-code-coverage > "$LOG" 2>&1; then
+            cat "$LOG"
+            grep -E "^error:|: error:|recorded an issue" "$LOG" | sort -u | head -40 | python3 .github/scripts/annotate.py
             exit 1
           fi
-          cat test.log
-          grep -E 'Test run with [0-9]+ tests' test.log | sed 's/^/::notice::/'
+          cat "$LOG"
+          grep -E 'Test run with [0-9]+ tests' "$LOG" | sed 's/^/::notice::/'
       - name: No warnings in our own code
         run: |
-          grep -E "/Packages/${{ matrix.package }}/(Sources|Tests)/.*\.swift:[0-9:]+ warning:" test.log | sort -u > warnings.txt || true
+          grep -E "/Packages/${{ matrix.package }}/(Sources|Tests)/.*\.swift:[0-9:]+ warning:" "$LOG" | sort -u > warnings.txt || true
           cat warnings.txt
           head -10 warnings.txt | python3 .github/scripts/annotate.py
           test ! -s warnings.txt
       - name: Check the test coverage
         run: |
           REPORT=$(swift test --package-path "Packages/${{ matrix.package }}" --show-codecov-path)
-          python3 .github/scripts/check_coverage.py "$REPORT" 80
+          python3 .github/scripts/check_coverage.py "$REPORT" 80 | tee -a "$LOG"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: linux-${{ matrix.package }}
+          path: ${{ env.LOG }}
+
+  # Trial builds publish their complete output, so that it can be read without signing in.
+  trial-logs:
+    needs: core
+    if: ${{ !cancelled() && (startsWith(github.ref, 'refs/heads/try/') || startsWith(github.ref, 'refs/heads/mac/')) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: linux-*
+          path: out
+          merge-multiple: true
+      - name: Publish the output
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: Linux tests of ${{ github.ref_name }} (${{ needs.core.result }})
+          RESULT: ${{ needs.core.result }}
+        run: |
+          TAG="linux-${GITHUB_REF_NAME//\//-}"
+          echo "$RESULT" > out/summary.txt
+          (cd out && ls > files.txt)
+          gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes 2> /dev/null || true
+          gh release create "$TAG" out/* --repo "$GITHUB_REPOSITORY" --prerelease \
+            --target "$GITHUB_SHA" --title "$TITLE" --notes "Automatic. The next build of this branch replaces it."
+
+  # Results of trial builds are of no use once the work is on main.
+  tidy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Remove the results of trial builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --json tagName \
+            --jq '.[].tagName | select(startswith("linux-") or . == "trial")' | while read -r TAG; do
+            gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
+          done
 
   # One Mac, tests only. For work in progress.
   trial:
