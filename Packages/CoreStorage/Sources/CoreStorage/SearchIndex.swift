@@ -13,23 +13,25 @@ struct SearchIndex: Sendable {
     /// Around a match, in characters. Folding can shift the place a little.
     private static let window = 500
 
-    private let database: any DatabaseWriter
+    /// Nil when there can be no index at all. Then only the search fails, everything else works.
+    private let database: (any DatabaseWriter)?
 
-    /// A damaged index is replaced by an empty one. If even that fails, for example because the storage is full,
-    /// the index stays in the memory: the user must be able to delete files in any case.
-    init(in support: URL) throws {
+    init(in support: URL) {
         let folder = support.appendingPathComponent(Self.folderName, isDirectory: true)
-        if let database = try? Self.open(folder) {
-            self.database = database
-            return
-        }
-        try? FileManager.default.removeItem(at: folder)
-        if let database = try? Self.open(folder) {
-            self.database = database
-            return
-        }
-        database = try DatabaseQueue()
-        try Self.migrator.migrate(database)
+        database = (try? Self.open(folder)) ?? (try? Self.openEmpty(folder)) ?? (try? Self.openInMemory())
+    }
+
+    /// Instead of a damaged index.
+    private static func openEmpty(_ folder: URL) throws -> any DatabaseWriter {
+        try FileManager.default.removeItem(at: folder)
+        return try open(folder)
+    }
+
+    /// For example when the storage is full.
+    private static func openInMemory() throws -> any DatabaseWriter {
+        let database = try DatabaseQueue()
+        try migrator.migrate(database)
+        return database
     }
 
     private static func open(_ folder: URL) throws -> any DatabaseWriter {
@@ -239,16 +241,17 @@ struct SearchIndex: Sendable {
     // MARK: Database
 
     private func read<Value>(_ work: (Database) throws -> Value) throws -> Value {
-        try guarded { try database.read(work) }
+        try with { try $0.read(work) }
     }
 
     private func write(_ work: (Database) throws -> Void) throws {
-        try guarded { try database.write(work) }
+        try with { try $0.write(work) }
     }
 
-    private func guarded<Value>(_ work: () throws -> Value) throws -> Value {
+    private func with<Value>(_ work: (any DatabaseWriter) throws -> Value) throws -> Value {
+        guard let database else { throw StorageError.searchUnavailable }
         do {
-            return try work()
+            return try work(database)
         } catch let error as DatabaseError {
             // Damage shows only when a part is read. The next search then starts from the files again.
             if error.isDamage, (try? database.erase()) != nil { try? Self.migrator.migrate(database) }

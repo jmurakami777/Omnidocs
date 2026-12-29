@@ -38,7 +38,7 @@ public final class Library: FileLibrary {
         placeStore = PlaceStore(database: database)
         locations = Locations(workspace: workspace, places: placeStore)
         inbox = Inbox(in: workspace)
-        indexer = SearchIndexer(index: try SearchIndex(in: support), locations: locations, sources: texts)
+        indexer = SearchIndexer(index: SearchIndex(in: support), locations: locations, sources: texts)
     }
 
     // MARK: Lists

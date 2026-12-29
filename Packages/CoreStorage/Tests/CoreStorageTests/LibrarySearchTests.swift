@@ -190,7 +190,7 @@ struct LibrarySearchTests {
 
     /// A full disk must not keep the user away from the files.
     @Test func worksWithoutAPlaceOnTheDisk() throws {
-        let index = try SearchIndex(in: URL(fileURLWithPath: "/dev/null"))
+        let index = SearchIndex(in: URL(fileURLWithPath: "/dev/null"))
         let entry = FolderEntry(name: "보고서.txt", isFolder: false)
         try index.compare(FilePath(), with: Scan(files: [path("보고서.txt"): entry])) { _ in true }
         #expect(try index.matches(SearchQuery("보고"), in: nil, limit: 10).map(\.path) == [path("보고서.txt")])

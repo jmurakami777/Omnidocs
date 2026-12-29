@@ -16,7 +16,7 @@ This is a suite that commercial vendors build with teams. The plan is realistic 
 | The brief says | What I found | Consequence |
 |---|---|---|
 | ZIPFoundation for ZIP | no encryption; the request is still open | used for Office files only, minizip-ng for the archive manager |
-| UnrarKit or libarchive for RAR | libarchive cannot decrypt RAR; Unrar.swift has no multi-part support | UnrarKit |
+| UnrarKit or libarchive for RAR | libarchive cannot decrypt RAR; Unrar.swift has no multi-part support; UnrarKit can block for ever on a missing part and does not build on Linux | the UnRAR source itself, with a small wrapper of our own (since milestone 1.5) |
 | CoreXLSX | read-only, last change March 2024 | not used |
 | SwiftDocX | I found no such library. DocX (shinjukunian) only writes | own Word code |
 | XMLCoder | turns XML into fixed types, so unknown parts would be lost | own small XML tree |
@@ -33,7 +33,7 @@ This is a suite that commercial vendors build with teams. The plan is realistic 
 |---|---|---|---|---|
 | [GRDB](https://github.com/groue/GRDB.swift) | 7.12.1 | MIT | file database, full-text search | low |
 | [minizip-ng](https://github.com/zlib-ng/minizip-ng) | commit `e98091124cc1` (2026-12-25) | zlib | ZIP: list, extract one file, AES-256, levels | medium: C code, our own thin wrapper. Release 4.2.2 does not notice changed AES files and can overflow memory; move to the next release |
-| [UnrarKit](https://github.com/abbeycode/UnrarKit) | commit `20b280e06239` (2.11.0-beta2) | BSD-2 + UnRAR | RAR | medium, see below |
+| [UnRAR](https://www.rarlab.com/rar_add.htm) | 7.30 beta 2 | UnRAR | RAR | medium: C++ code reading untrusted files, see below |
 | [ZIPFoundation](https://github.com/weichsel/ZIPFoundation) | 0.9.21 | MIT | the ZIP container of Office files, also on Linux | low |
 | [qpdf](https://github.com/qpdf/qpdf) | 12.4.4 | Apache-2.0 | PDF AES-256 | medium: C++ build for iOS, needs a JPEG library |
 | [libxls](https://github.com/libxls/libxls) | 1.6.4 | BSD-2 | import of `.xls` | medium: C code reading untrusted files |
@@ -41,7 +41,7 @@ This is a suite that commercial vendors build with teams. The plan is realistic 
 
 Apple frameworks: PDFKit, PencilKit, Vision, WebKit, Quick Look, Swift Charts, UniformTypeIdentifiers.
 
-**UnrarKit:** the last finished release, 2.10, contains UnRAR code from June 2020 and has no Swift package. Only the 2.11 beta is current (UnRAR 7.30 beta 2) and installable as a package. Its package file also runs `git` during the build. Fallback: the UnRAR source in our own package with a small wrapper.
+**UnRAR:** up to milestone 1.4 the app used UnrarKit, which contains the same source. Milestone 1.5 took the fallback planned for this: the unchanged UnRAR source in our own package, with a small wrapper. The reasons: UnrarKit never returned when a part of an archive was missing, its own list function may crash on a name it cannot decode, it ran `git` during the build, and as Objective-C code it could not be tested on Linux. The same code now also runs in the Linux tests.
 
 **Written by us:** XML tree and Office container, Word, Excel and PowerPoint models, formula engine, slide renderer, form builder. This is the largest part of the work, and I found no permissively licensed library that covers it.
 
@@ -63,7 +63,7 @@ Each phase ends with an app that can be installed and used.
 
 | Milestone | Content |
 |---|---|
-| 1.1 GATE, passed | project skeleton, both build jobs, standard Mac images (free for public repositories according to GitHub's documentation); UnrarKit and minizip-ng build for iOS and open one encrypted file each |
+| 1.1 GATE, passed | project skeleton, both build jobs, standard Mac images (free for public repositories according to GitHub's documentation); the libraries for RAR and ZIP build for iOS and open one encrypted file each |
 | 1.2, passed | CoreStorage: workspace, folders, tags, favourites, trash with recovery, bookmarks to outside files |
 | 1.3 | hub screens for iPhone and iPad: sort, filter, multi-select, drag and drop, share, "Open in" |
 | 1.4 | ZIP: browse without unpacking, preview or extract one file, create with levels and AES-256; names without the UTF-8 mark (7-Zip on Windows writes "Türkmençe" in the old Windows encoding and the real name in the extra field 0x7075, Korean tools use CP949) |
@@ -74,10 +74,8 @@ Each phase ends with an app that can be installed and used.
 - **Does not deliver:** creating RAR (the licence forbids it).
 - **Accepted when:** a ZIP made here opens in 7-Zip and shows AES-256; a wrong password gives a clear message; cancelling leaves no partial files; an archive with `../` paths writes nothing outside its folder; Turkmen, Russian and Korean names survive.
 - **Known limit:** when one part of a multi-part RAR is opened from Files, iOS is expected to give access to that part only. The app then asks for the folder or for all parts. Tested in milestone 1.5.
-- **RAR, for milestone 1.5:** found while reading UnrarKit's source.
-  - Extraction never returns when a part of the archive is missing. Our reader lists all parts first, which reports the gap. A part deleted between the two steps can still block it.
-  - In solid and multi-part archives, a file without protection asks for the password if a protected file comes before it.
-  - A crafted name that cannot be decoded may crash UnrarKit's own list function. Our reader does not use that function. A test with such a file is still missing.
+- **RAR, solved in milestone 1.5:** a missing part is reported by name instead of blocking; an open file can be read without the password although a protected one comes before it (not in a solid archive, where everything before it has to be unpacked, too); names from old tools appear in the right letters, or the user chooses the encoding.
+- **Limits of the ZIP tool:** one archive has one password. When its files have different ones, the app says so and opens only those that fit.
 
 ### Phase 2 - PDF
 

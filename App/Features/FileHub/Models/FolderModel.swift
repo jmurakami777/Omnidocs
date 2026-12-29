@@ -126,17 +126,14 @@ final class FolderModel {
     /// Runs until the user types something else. The list grows while texts are being read.
     func search() async {
         searchProblem = nil
-        guard let request else {
-            results = nil
-            return
-        }
+        results = nil
+        guard let request else { return }
         do {
             try await Task.sleep(for: Self.typingPause)
             for try await results in library.search(for: request.text, in: request.folder) { self.results = results }
         } catch is CancellationError {
             return
         } catch {
-            results = nil
             searchProblem = error.localizedDescription
         }
     }
