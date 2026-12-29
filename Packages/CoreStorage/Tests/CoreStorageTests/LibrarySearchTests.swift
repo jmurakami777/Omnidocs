@@ -244,10 +244,8 @@ struct LibrarySearchTests {
         let task = Task { try await search("möhüm") }
         task.cancel()
         _ = await task.result
-        for _ in 0..<100 where library.changes.listeners.withLock({ !$0.isEmpty }) {
-            try await Task.sleep(for: .milliseconds(20))
-        }
-        #expect(library.changes.listeners.withLock(\.isEmpty))
+        for _ in 0..<100 where library.changes.hasListeners { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(!library.changes.hasListeners)
     }
 
     // MARK: Limits

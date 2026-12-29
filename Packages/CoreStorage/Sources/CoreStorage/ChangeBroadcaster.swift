@@ -3,7 +3,9 @@ import Synchronization
 
 /// Tells every open window that files, tags or places may have changed.
 final class ChangeBroadcaster: Sendable {
-    let listeners = Mutex<[UUID: AsyncStream<Void>.Continuation]>([:])
+    private let listeners = Mutex<[UUID: AsyncStream<Void>.Continuation]>([:])
+
+    var hasListeners: Bool { listeners.withLock { !$0.isEmpty } }
 
     func send() {
         for listener in listeners.withLock({ Array($0.values) }) {
