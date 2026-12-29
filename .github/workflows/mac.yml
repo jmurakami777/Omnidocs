@@ -95,15 +95,9 @@ jobs:
         run: |
           xcrun xcresulttool get test-results tests --path result.xcresult > "$OUT/tests.json"
           python3 .github/scripts/check_tests.py "$OUT/tests.json" | tee "$OUT/tests.txt"
-      - name: Open our protected ZIP with 7-Zip
+      - name: Open our ZIP files with other tools
         if: ${{ !cancelled() && steps.test.outcome != 'skipped' }}
-        run: |
-          7z l -slt -ppassword "$OUT/aes256.zip" | tee "$OUT/7zip.txt"
-          test "$(grep -c '^Method = AES-256' "$OUT/7zip.txt")" = 3
-          7z t -ppassword "$OUT/aes256.zip" | tee -a "$OUT/7zip.txt"
-          if 7z t -pwrong "$OUT/aes256.zip" > /dev/null 2>&1; then
-            echo "::error::7-Zip accepted a wrong password"; exit 1
-          fi
+        run: .github/scripts/check_zip.sh "$OUT"
       - name: No warnings in our own code
         if: ${{ !cancelled() }}
         run: |

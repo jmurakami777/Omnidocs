@@ -4,7 +4,6 @@ import Foundation
 
 /// Owns the C objects for one ZIP file that is being written. `ZipWriter` keeps it on its own actor.
 final class ZipWriteHandle {
-    private static let chunkSize = 64 * 1024
     private static let utf8Flag: UInt16 = 1 << 11
     /// "Made on Unix, ZIP version 5.1", needed for AES.
     private static let madeBy: UInt16 = 3 << 8 | 51
@@ -12,7 +11,10 @@ final class ZipWriteHandle {
     private static let aesVersion: UInt16 = 2
     /// An ordinary file that its owner can change and others can read.
     private static let fileAttributes: UInt32 = 0o100644 << 16
+    /// The same for a folder, once for Unix and once for Windows.
+    private static let folderAttributes: UInt32 = 0o040755 << 16 | 0x10
 
+    let isProtected: Bool
     private let password: String?
     private let level: Int16
     private var unfinishedFile: URL?
@@ -23,6 +25,7 @@ final class ZipWriteHandle {
     init(url: URL, password: String?, level: Int16) throws {
         self.password = try ZipPassword.normalized(password)
         self.level = level
+        isProtected = self.password != nil
         file = mz_stream_os_create()
         buffer = mz_stream_buffered_create()
         zip = mz_zip_create()
@@ -42,50 +45,66 @@ final class ZipWriteHandle {
         if let unfinishedFile { try? FileManager.default.removeItem(at: unfinishedFile) }
     }
 
-    func add(_ data: Data, at path: EntryPath, modified: Date) throws {
-        try open(path, modified: modified)
+    /// `fill` passes the content on in pieces. The size has to be right, because the format for files over
+    /// 4 GB is chosen by it.
+    func addFile(
+        _ path: EntryPath, size: Int64, modified: Date,
+        fill: ((UnsafeRawBufferPointer) throws -> Void) throws -> Void
+    ) throws {
+        try open(path.string, size: size, attributes: Self.fileAttributes, modified: modified, password: password)
         var isOpen = true
         defer { if isOpen { mz_zip_entry_close(zip) } }
 
-        var offset = data.startIndex
-        while offset < data.endIndex {
+        var written: Int64 = 0
+        try fill { chunk in
             try Task.checkCancellation()
-            let end = min(offset + Self.chunkSize, data.endIndex)
-            let written = data[offset..<end].withUnsafeBytes {
-                mz_zip_entry_write(zip, $0.baseAddress, Int32($0.count))
+            guard mz_zip_entry_write(zip, chunk.baseAddress, Int32(chunk.count)) == Int32(chunk.count) else {
+                throw errno == ENOSPC ? ArchiveError.noSpace : ArchiveError.cannotWrite
             }
-            guard written == Int32(end - offset) else { throw ArchiveError.cannotWrite }
-            offset = end
+            written += Int64(chunk.count)
         }
+        guard written == size else { throw ArchiveError.cannotRead(path.components[path.components.count - 1]) }
 
         isOpen = false
         guard mz_zip_entry_close(zip) == MZ_OK else { throw ArchiveError.cannotWrite }
     }
 
+    /// Only an empty folder needs an entry of its own, but the date of the others would be lost without it.
+    func addFolder(_ path: EntryPath, modified: Date) throws {
+        try open(path.string + "/", size: 0, attributes: Self.folderAttributes, modified: modified, password: nil)
+        guard mz_zip_entry_close(zip) == MZ_OK else { throw ArchiveError.cannotWrite }
+    }
+
     /// Writes the table of contents. Without it the file is not a valid archive.
     func finish() throws {
-        guard closeAll() else { throw ArchiveError.cannotWrite }
+        guard closeAll() else { throw errno == ENOSPC ? ArchiveError.noSpace : ArchiveError.cannotWrite }
         unfinishedFile = nil
     }
 
-    private func open(_ path: EntryPath, modified: Date) throws {
+    private func open(_ name: String, size: Int64, attributes: UInt32, modified: Date, password: String?) throws {
+        let date = time_t(modified.timeIntervalSince1970)
         var info = mz_zip_file()
         info.version_madeby = Self.madeBy
         info.flag = Self.utf8Flag
         info.compression_method = UInt16(MZ_COMPRESS_METHOD_DEFLATE)
-        info.external_fa = Self.fileAttributes
-        info.modified_date = time_t(modified.timeIntervalSince1970)
+        info.external_fa = attributes
+        info.uncompressed_size = size
+        // The basic format knows only the local time of the person who packs. With all three dates set,
+        // minizip adds the exact time in UTC, which is right in every time zone.
+        info.modified_date = date
+        info.accessed_date = date
+        info.creation_date = date
         if password != nil {
             info.aes_version = Self.aesVersion
             info.aes_strength = UInt8(MZ_AES_STRENGTH_256)
         }
 
         // minizip copies the name while opening the entry.
-        let status = path.string.withCString { name in
+        let status = name.withCString { name in
             info.filename = name
             return ZipPassword.withCString(password) { mz_zip_entry_write_open(zip, &info, level, 0, $0) }
         }
-        guard status == MZ_OK else { throw ArchiveError.cannotWrite }
+        guard status == MZ_OK else { throw errno == ENOSPC ? ArchiveError.noSpace : ArchiveError.cannotWrite }
     }
 
     private func closeAll() -> Bool {

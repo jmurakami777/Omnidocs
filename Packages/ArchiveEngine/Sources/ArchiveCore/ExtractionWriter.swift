@@ -20,7 +20,7 @@ public final class ExtractionWriter {
 
     @discardableResult
     public func createFolder(_ path: EntryPath) throws -> URL {
-        try folder(path.components)
+        try folder(path.components[...])
     }
 
     /// `fill` passes the content on in pieces. It fails when more arrives than the archive announced.
@@ -42,7 +42,7 @@ public final class ExtractionWriter {
         try fill { chunk in
             written += Int64(chunk.count)
             guard written <= size else { throw ArchiveError.damaged }
-            try Self.write(chunk, to: descriptor)
+            try Self.writeAll(chunk, to: descriptor)
         }
         guard written == size else { throw ArchiveError.damaged }
         isComplete = true
@@ -51,11 +51,11 @@ public final class ExtractionWriter {
         try? FileManager.default.setAttributes([.modificationDate: modified], ofItemAtPath: url.path)
     }
 
-    private func folder(_ components: some Collection<String>) throws -> URL {
-        guard let name = components.last.map({ $0 }) else { return root }
+    private func folder(_ components: ArraySlice<String>) throws -> URL {
+        guard let name = components.last else { return root }
         let key = Array(components)
         if let known = folders[key] { return known }
-        let parent = try folder(Array(components.dropLast()))
+        let parent = try folder(components.dropLast())
         let (url, _) = try createNew(name, in: parent) { mkdir($0.path, 0o755) == 0 ? true : nil }
         folders[key] = url
         return url
@@ -68,7 +68,7 @@ public final class ExtractionWriter {
         while true {
             try Task.checkCancellation()
             number += 1
-            let url = folder.appendingPathComponent(number == 1 ? name : Self.numbered(name, number))
+            let url = folder.appendingPathComponent(number == 1 ? name : EntryPath.numbered(name, number))
             if let value = create(url) {
                 lastNumber[place] = number
                 return (url, value)
@@ -77,26 +77,10 @@ public final class ExtractionWriter {
         }
     }
 
-    private static func numbered(_ name: String, _ number: Int) -> String {
-        let ending = " \(number)"
-        // A leading dot makes a file hidden. It does not start an extension.
-        let dot = name.dropFirst().lastIndex(of: ".") ?? name.endIndex
-        let fileExtension = name[dot...].utf8.count <= 20 ? name[dot...] : ""
-        var base = name.dropLast(fileExtension.count)
-        while base.utf8.count + ending.utf8.count + fileExtension.utf8.count > EntryPath.maximumComponentLength {
-            base = base.dropLast()
-        }
-        return base + ending + fileExtension
-    }
-
-    private static func write(_ chunk: UnsafeRawBufferPointer, to descriptor: Int32) throws {
+    private static func writeAll(_ chunk: UnsafeRawBufferPointer, to descriptor: Int32) throws {
         var rest = chunk
         while !rest.isEmpty {
-            #if canImport(Darwin)
-            let count = Darwin.write(descriptor, rest.baseAddress, rest.count)
-            #else
-            let count = Glibc.write(descriptor, rest.baseAddress, rest.count)
-            #endif
+            let count = write(descriptor, rest.baseAddress, rest.count)
             if count < 0 {
                 if errno == EINTR { continue }
                 throw error(errno, "")

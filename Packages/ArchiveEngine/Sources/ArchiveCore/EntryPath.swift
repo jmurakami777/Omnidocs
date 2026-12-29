@@ -36,6 +36,23 @@ public struct EntryPath: Equatable, Hashable, Sendable {
         self.components = components
     }
 
+    public func appending(_ name: String) throws(ArchiveError) -> EntryPath {
+        try EntryPath(string + "/" + name)
+    }
+
+    /// "report.txt" becomes "report 2.txt", so that two files with the same name can stand side by side.
+    public static func numbered(_ name: String, _ number: Int) -> String {
+        let ending = " \(number)"
+        // A leading dot makes a file hidden. It does not start an extension.
+        let dot = name.dropFirst().lastIndex(of: ".") ?? name.endIndex
+        let fileExtension = name[dot...].utf8.count <= 20 ? name[dot...] : ""
+        var base = name.dropLast(fileExtension.count)
+        while base.utf8.count + ending.utf8.count + fileExtension.utf8.count > maximumComponentLength {
+            base = base.dropLast()
+        }
+        return base + ending + fileExtension
+    }
+
     public func url(in folder: URL) -> URL {
         components.reduce(folder) { $0.appendingPathComponent($1) }
     }

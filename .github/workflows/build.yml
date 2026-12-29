@@ -32,6 +32,7 @@ jobs:
     timeout-minutes: 20
     env:
       LOG: ${{ matrix.name }}.log
+      SAMPLE_DIR: ${{ github.workspace }}/samples
     steps:
       - uses: actions/checkout@v7
         with:
@@ -41,6 +42,7 @@ jobs:
         run: dpkg -s zlib1g-dev libssl-dev > /dev/null || sudo apt-get install -y zlib1g-dev libssl-dev
       - name: Test the parts that need no Apple framework
         run: |
+          mkdir -p "$SAMPLE_DIR"
           swift --version
           if ! swift test --package-path "${{ matrix.path }}" --enable-code-coverage > "$LOG" 2>&1; then
             cat "$LOG"
@@ -49,6 +51,9 @@ jobs:
           fi
           cat "$LOG"
           grep -E 'Test run with [0-9]+ tests' "$LOG" | sed 's/^/::notice::/'
+      - name: Open our ZIP files with other tools
+        if: matrix.name == 'ArchiveEngine'
+        run: .github/scripts/check_zip.sh "$SAMPLE_DIR" 2>&1 | tee -a "$LOG"
       - name: No warnings in our own code
         run: |
           grep -E "^$GITHUB_WORKSPACE/(App|Packages)/.*\.swift:[0-9:]+ warning:" "$LOG" | sort -u > warnings.txt || true
