@@ -137,6 +137,22 @@ final class HubUITests: XCTestCase {
         XCTAssertTrue(file("Attachments 2.zip", in: app).waitForExistence(timeout: Self.patience))
     }
 
+    @MainActor
+    func testOpensRarArchives() throws {
+        let app = launch()
+        file("회의 자료", in: app).tap()
+        file("Материалы.rar", in: app).tap()
+        file("Приложения", in: app).tap()
+        XCTAssertTrue(file("Таблица.csv", in: app).waitForExistence(timeout: Self.patience))
+        try savePicture("rar")
+        goBack(app)
+        goBack(app)
+
+        file("Scans.part1.rar", in: app).tap()
+        XCTAssertTrue(app.buttons["Choose the other parts"].waitForExistence(timeout: Self.patience))
+        try savePicture("rar-part")
+    }
+
     /// iOS checks labels and touch areas of everything that is visible.
     @MainActor
     func testIsAccessible() throws {
@@ -194,7 +210,7 @@ final class HubUITests: XCTestCase {
     @MainActor
     private func openSidebar(_ app: XCUIApplication) {
         guard !app.descendants(matching: .any)["sidebar.trash"].firstMatch.isHittable else { return }
-        app.navigationBars.buttons.firstMatch.tap()
+        goBack(app)
     }
 
     /// For everything that iOS draws in its own time.

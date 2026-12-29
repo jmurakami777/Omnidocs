@@ -30,6 +30,33 @@ extension HubModel {
         file.flatMap { isInOpenFolder($0) ? $0.parent : nil }
     }
 
+    /// Brings the missing parts of an archive to the others and opens it again. The user can also choose parts
+    /// that are there already.
+    func add(_ parts: [URL], to archive: ArchiveModel) async {
+        guard let file = archive.file else { return }
+        await attempt {
+            if let folder = folder(around: file) {
+                try await addMissing(parts, to: folder)
+                return await archive.load()
+            }
+            // iOS gave access to this part only. So all parts get a folder of their own in the app.
+            let title = ArchiveFormat.title(of: file.name)
+            let folder = try await library.createFolder(named: title, in: FilePath())
+            try await library.copy([file], to: folder)
+            try await addMissing(parts, to: folder)
+            guard let place = path.firstIndex(of: .archive(archive, folder: nil)) else { return }
+            path[place] = .archive(self.archive(folder.appending(file.name)), folder: nil)
+        }
+    }
+
+    private func addMissing(_ parts: [URL], to folder: FilePath) async throws {
+        let present = Set(try await library.items(in: folder).map { $0.name.lowercased() })
+        let missing = parts.filter {
+            !present.contains($0.lastPathComponent.precomposedStringWithCanonicalMapping.lowercased())
+        }
+        if !missing.isEmpty { await add(missing, to: folder) }
+    }
+
     /// `nodes` belong to one folder of the archive. Nil means everything.
     func extract(_ nodes: [ArchiveTree.Node]?, from archive: ArchiveModel, to folder: FilePath) async {
         await attempt {

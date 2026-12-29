@@ -9,6 +9,15 @@ enum DemoFiles {
     static let isDark = ProcessInfo.processInfo.arguments.contains("-dark")
     static let password = "demo"
 
+    /// iOS cannot create RAR files. These two were written by hand. The second one is the first of two parts.
+    private static let material = """
+    UmFyIRoHAQDFGjMyAwEAAMFiKIg2AgIpBCmkgwLYjpPZAAEn0J/RgNC40LvQvtC20LXQvdC40Y8v0KLQsNCx0LvQuNGG0LAuY3N20KDQsNC30L\
+    TQtdC7LNCh0YPQvNC80LAK0JHRg9C80LDQs9CwLDEyMAoSbiG3IwICIQQhpIMCflZaKgABFNCf0YDQvtGC0L7QutC+0LsudHh00J/RgNC40LzQ\
+    tdGAINC/0YDQvtGC0L7QutC+0LvQsC4KrvmgBxkCAhgEGKSDAvRhdp8AAQrslYjqsbQudHh07JiI7IucIOyViOqxtOyeheuLiOuLpC4KGbI6NQ\
+    MFAAA=
+    """
+    private static let firstPart = "UmFyIRoHAQBTKjRFAwEAAWbIS3YUAhIGBAukgwLA/C3qAAEFYS50eHRIZWxsbyCPgj1CAwUAAQ=="
+
     private static let page = CGRect(x: 0, y: 0, width: 595, height: 842)
 
     static func create() throws -> URL {
@@ -28,6 +37,8 @@ enum DemoFiles {
             ("Budget.csv", Data("Item,Amount\nPaper,120\nTravel,800\n".utf8)),
             ("Photo.png", picture()),
             ("Şertnamalar/Agreement.pdf", pdf("Agreement")),
+            ("회의 자료/Материалы.rar", Data(base64Encoded: material) ?? Data()),
+            ("회의 자료/Scans.part1.rar", Data(base64Encoded: firstPart) ?? Data()),
         ]
         for (index, file) in files.enumerated() {
             let url = documents.appending(path: file.0)

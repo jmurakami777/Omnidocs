@@ -10,6 +10,7 @@ struct ArchiveScreen: View {
     @Environment(\.dynamicTypeSize) private var textSize
     @State private var list = ArchiveFolderModel()
     @State private var dialog: FileDialog?
+    @State private var isAddingParts = false
     let archive: ArchiveModel
     /// Nil for the top level.
     let folder: ArchiveTree.Node.ID?
@@ -23,6 +24,10 @@ struct ArchiveScreen: View {
             .toolbar { toolbar }
             .searchable(text: $list.text, prompt: "Filter by name")
             .fileDialogs($dialog)
+            .fileImporter(
+                isPresented: $isAddingParts, allowedContentTypes: [.item], allowsMultipleSelection: true,
+                onCompletion: add
+            )
             .onChange(of: services.preferences.order, initial: true) { _, order in list.order = order }
             .task(id: archive.version) {
                 await archive.load()
@@ -47,7 +52,18 @@ struct ArchiveScreen: View {
             } description: {
                 Text(message)
             } actions: {
-                Button("Try again") { Task { await archive.load() } }
+                tryAgain
+            }
+        case .incomplete(let message):
+            ContentUnavailableView {
+                Label("A part is missing", systemImage: "puzzlepiece")
+            } description: {
+                Text(message)
+            } actions: {
+                if archive.file != nil {
+                    Button("Choose the other parts") { isAddingParts = true }.buttonStyle(.borderedProminent)
+                }
+                tryAgain
             }
         case .open where list.isEmpty:
             ContentUnavailableView("Nothing here", systemImage: "archivebox", description: rejected.map { Text($0) })
@@ -60,6 +76,10 @@ struct ArchiveScreen: View {
         case .open:
             lines
         }
+    }
+
+    private var tryAgain: some View {
+        Button("Try again") { Task { await archive.load() } }
     }
 
     // MARK: List
@@ -161,6 +181,13 @@ struct ArchiveScreen: View {
             }
         }
         Button("\(name) to a folder", systemImage: "folder") { dialog = .extract(archive, nodes) }
+    }
+
+    private func add(_ parts: Result<[URL], any Error>) {
+        switch parts {
+        case .success(let files): Task { await hub.add(files, to: archive) }
+        case .failure(let error): hub.report(error)
+        }
     }
 
     private func share(_ nodes: [ArchiveTree.Node]) {

@@ -78,13 +78,14 @@ struct HostileRarTests {
         #expect(try await reader.data(entries[1]) == Data("x".utf8))
     }
 
-    @Test(arguments: [2, 1_000_000, 1 << 62, .max] as [UInt64])
+    @Test(arguments: [0, 2, 1_000_000, 1 << 62, .max] as [UInt64])
     func refusesAFalseSize(size: UInt64) async throws {
         let liar = RawRar("a.txt").with { $0.declaredSize = size }
-        let reader = try reader(RawRar.file([liar]))
-        let entry = try #require(try await reader.contents().entries.first)
-        await #expect(throws: ArchiveError.self) { try await reader.data(entry) }
-        #expect(try folder.content().keys.sorted() == ["test.rar"])
+        let reader = try reader(RawRar.file([liar])), target = try TemporaryFolder()
+        await #expect(throws: ArchiveError.self) {
+            try await reader.extract(reader.contents().entries, to: target.url) { _ in }
+        }
+        #expect(try target.content().isEmpty)
     }
 
     @Test func takesNoMoreMemoryThanAllowed() async throws {

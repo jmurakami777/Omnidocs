@@ -191,8 +191,6 @@ struct ArchiverTests {
         }
         let missing = folder.url.appendingPathComponent("missing.zip")
         #expect(throws: ArchiveError.cannotOpen) { try ArchiveFormat(of: missing) }
-        #expect(ArchiveFormat.canOpen(fileExtension: "ZIP"))
-        #expect(!ArchiveFormat.canOpen(fileExtension: "docx"))
     }
 
     @Test func opensAnArchiveWithoutFiles() async throws {

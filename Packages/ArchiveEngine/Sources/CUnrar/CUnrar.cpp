@@ -81,6 +81,14 @@ static bool fillTables() {
     return true;
 }
 
+/// Whether the name of a part tells what the others are called. For a renamed part UnRAR makes something up, and
+/// can even change a number in the folder.
+static bool isNumbered(const Archive &file) {
+    if (!file.NewNumbering) return true; // a.rar, a.r00, a.r01
+    const std::wstring &path = file.FileName;
+    return std::any_of(path.begin() + GetNamePos(path), path.end(), [](wchar_t sign) { return IsDigit(sign); });
+}
+
 static int CALLBACK answer(UINT question, LPARAM user, LPARAM first, LPARAM second) {
     RarArchive &archive = *reinterpret_cast<RarArchive *>(user);
     switch (question) {
@@ -105,7 +113,7 @@ static int CALLBACK answer(UINT question, LPARAM user, LPARAM first, LPARAM seco
             return 1;
         }
         archive.isPartMissing = true;
-        archive.missingPart = reinterpret_cast<const char *>(first);
+        if (isNumbered(archive.data->Arc)) archive.missingPart = reinterpret_cast<const char *>(first);
         return -1;
     default:
         return -1;
@@ -206,7 +214,7 @@ static int openFirstPart(RarArchive &archive, bool listsOnly) {
     if (isFirstPart(archive.data->Arc, first)) return ERAR_SUCCESS;
 
     archive.isPartMissing = true;
-    if (first == given) return ERAR_EOPEN; // Somebody has renamed the part.
+    if (first == given || !isNumbered(archive.data->Arc)) return ERAR_EOPEN;
     WideToChar(first, archive.missingPart);
     if (!FileExist(first)) return ERAR_EOPEN;
     code = openFile(archive, std::string(archive.missingPart), listsOnly);

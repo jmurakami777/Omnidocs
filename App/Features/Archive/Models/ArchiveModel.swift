@@ -27,6 +27,8 @@ final class ArchiveModel {
         case loading
         case open
         case failed(String)
+        /// Another part of the archive is not where this one lies.
+        case incomplete(String)
     }
 
     let name: String
@@ -62,6 +64,8 @@ final class ArchiveModel {
             try await open()
         } catch is CancellationError {
             state = .failed("Opening was stopped.")
+        } catch ArchiveError.missingPart(let name) {
+            state = .incomplete(ArchiveError.missingPart(name).localizedDescription)
         } catch {
             state = .failed(error.localizedDescription)
         }
@@ -69,13 +73,7 @@ final class ArchiveModel {
 
     func open() async throws {
         let locate = locate, tools = context.tools
-        let (reader, size) = try await context.jobs.run("Opening \"\(name)\"") { _ in
-            let url = try await locate()
-            let size = try FileManager.default.attributesOfItem(atPath: url.path)[.size] as? NSNumber
-            return (try await tools.reader(for: url), size?.int64Value ?? 0)
-        }
-        self.reader = reader
-        packedSize = size
+        reader = try await context.jobs.run("Opening \"\(name)\"") { _ in try await tools.reader(for: locate()) }
         try await show(encoding: nil)
         state = .open
     }
@@ -86,6 +84,7 @@ final class ArchiveModel {
         let contents = try await unlocking { try await reader.contents(password: $0, encoding: encoding) }
         tree = await Self.tree(of: contents.entries)
         nameEncoding = contents.nameEncoding
+        packedSize = contents.packedSize
         version += 1
     }
 
@@ -129,9 +128,7 @@ final class ArchiveModel {
     /// Several items get a folder of their own, so that they do not mix with other files.
     private var wrapper: String? {
         let top = tree.children(of: nil)
-        if top.count == 1, !top[0].name.hasPrefix(".") { return nil }
-        let stem = FileName.split(name).stem
-        return stem.hasPrefix(".") ? "Archive" : stem
+        return top.count == 1 && !top[0].name.hasPrefix(".") ? nil : ArchiveFormat.title(of: name)
     }
 
     private func confirm(_ request: ExtractionRequest, in folder: FilePath) async throws {

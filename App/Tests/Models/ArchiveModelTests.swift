@@ -197,6 +197,62 @@ struct ArchiveModelTests {
         #expect(hub.notice == nil)
     }
 
+    // MARK: Several parts
+
+    /// Made by hand. "a.txt" begins in the first part and ends in the second.
+    private static let parts = [
+        "UmFyIRoHAQBTKjRFAwEAAWbIS3YUAhIGBAukgwLA/C3qAAEFYS50eHRIZWxsbyCPgj1CAwUAAQ==",
+        "UmFyIRoHAQDtVTTXBAEAAwGC0GWDFAIKBQQLpIMCVrEXSgABBWEudHh0V29ybGTTT3biFAICAQQBpIMCDb7VGgABBWIudHh0MhmyOjUDBQAA",
+    ]
+
+    /// Where another app keeps them.
+    private func makeParts() throws -> [URL] {
+        try Self.parts.enumerated().map { index, content in
+            let file = try storage.folder.file("Mail/Şertnama.part\(index + 1).rar")
+            try #require(Data(base64Encoded: content)).write(to: file)
+            return file
+        }
+    }
+
+    @Test func bringsTheMissingPart() async throws {
+        let parts = try makeParts()
+        _ = try await storage.library.add([parts[0]], to: FilePath())
+        let archive = hub.archive(path("Şertnama.part1.rar"))
+        await archive.load()
+        #expect(archive.state == .incomplete(ArchiveError.missingPart("Şertnama.part2.rar").localizedDescription))
+
+        // The user chooses both, although one is there already.
+        await hub.add(parts, to: archive)
+        #expect(archive.state == .open)
+        #expect(try await names() == ["Şertnama.part1.rar", "Şertnama.part2.rar"])
+        await hub.extract(nil, from: archive, to: FilePath())
+        #expect(try await names("Şertnama") == ["a.txt", "b.txt"])
+        #expect(hub.problem == nil)
+    }
+
+    /// iOS gives access to one file here, not to its folder.
+    @Test func partsFromAnotherAppGetAFolder() async throws {
+        let following = Task { await hub.follow() }
+        defer { following.cancel() }
+        let parts = try makeParts()
+        let away = try storage.folder.folder("Away").appendingPathComponent(parts[1].lastPathComponent)
+        try FileManager.default.moveItem(at: parts[1], to: away)
+        await hub.receive(parts[0])
+        #expect(await eventually { hub.places.count == 1 })
+        guard case .archive(let part, nil) = hub.path.last else { return #expect(Bool(false), "no archive") }
+        await part.load()
+        #expect(part.state != .open)
+
+        await hub.add([away], to: part)
+        guard case .archive(let archive, nil) = hub.path.last else { return #expect(Bool(false), "no archive") }
+        #expect(archive.file == path("Şertnama/Şertnama.part1.rar"))
+        await archive.load()
+        #expect(archive.state == .open)
+        #expect(try await names("Şertnama") == ["Şertnama.part1.rar", "Şertnama.part2.rar"])
+        #expect(try await names() == ["Şertnama"])
+        #expect(FileManager.default.fileExists(atPath: parts[0].path))
+    }
+
     // MARK: Compressing
 
     @Test func createsAProtectedArchive() async throws {

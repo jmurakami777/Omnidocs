@@ -87,9 +87,13 @@ struct RarTests {
         await #expect(throws: ArchiveError.missingPart("multipart.part01.rar")) {
             try await RarReader(url: third).contents()
         }
-        // With another name nobody can tell what the first part is called.
-        let renamed = folder.url.appendingPathComponent("third.rar")
-        try FileManager.default.moveItem(at: third, to: renamed)
+    }
+
+    /// Nobody can tell what the other parts are called.
+    @Test(arguments: ["multipart.part01.rar", "multipart.part03.rar"])
+    func asksForTheOtherPartsOfARenamedOne(name: String) async throws {
+        let folder = try TemporaryFolder(), renamed = folder.url.appendingPathComponent("renamed.rar")
+        try FileManager.default.copyItem(at: Sample.url(name), to: renamed)
         await #expect(throws: ArchiveError.missingPart(nil)) { try await RarReader(url: renamed).contents() }
     }
 
