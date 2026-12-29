@@ -1,0 +1,202 @@
+import Foundation
+import Observation
+import StorageCore
+
+/// One window of the file hub: where the user is, and everything that can be done with files there.
+@MainActor
+@Observable
+final class HubModel {
+    struct Problem: Equatable {
+        let message: String
+    }
+
+    var section: HubLocation? {
+        didSet { if section != oldValue { path = [] } }
+    }
+    var path: [HubLocation] = []
+    var problem: Problem?
+    /// The file that Quick Look shows.
+    var preview: URL?
+
+    private(set) var tags: [Tag] = []
+    private(set) var places: [OutsidePlace] = []
+
+    let library: any FileLibrary
+    let jobs: JobCenter
+
+    init(library: any FileLibrary, jobs: JobCenter, start: FilePath = FilePath()) {
+        self.library = library
+        self.jobs = jobs
+        section = .folder(FilePath(start.place))
+        path = Self.steps(to: start)
+    }
+
+    /// Every folder on the way, so that "back" goes up one level at a time.
+    private static func steps(to folder: FilePath) -> [HubLocation] {
+        sequence(first: folder, next: \.parent).prefix { !$0.isRoot }.reversed().map(HubLocation.folder)
+    }
+
+    // MARK: Sidebar
+
+    /// Folders the user added. Single files that other apps opened are only shown under "Recents".
+    var folders: [OutsidePlace] { places.filter(\.isFolder) }
+
+    func follow() async {
+        let updates = await library.updates(in: nil)
+        await load()
+        for await _ in updates { await load() }
+    }
+
+    private func load() async {
+        await attempt {
+            tags = try await library.tags()
+            places = try await library.places()
+        }
+        if case .collection(.tag(let id)) = section, !tags.contains(where: { $0.id == id }) { section = .files }
+        if case .folder(let path) = section, case .outside(let id) = path.place, !places.contains(where: { $0.id == id }) {
+            section = .files
+        }
+    }
+
+    /// The files may have changed while the app was in the background.
+    func refresh() async {
+        await attempt { try await library.refresh() }
+    }
+
+    // MARK: Opening
+
+    func open(_ item: FileItem) async {
+        if item.isFolder {
+            path.append(.folder(item.path))
+        } else {
+            await openFile(item.path, isDownloaded: item.isDownloaded)
+        }
+    }
+
+    /// A file that another app opened with OmniDocs.
+    func receive(_ file: URL) async {
+        await attempt {
+            let received = try await library.receive(file)
+            await openFile(received, isDownloaded: true)
+        }
+    }
+
+    private func openFile(_ file: FilePath, isDownloaded: Bool) async {
+        await attempt {
+            let library = library
+            preview = try await isDownloaded
+                ? library.url(for: file)
+                : jobs.run("Downloading \"\(file.name)\"") { _ in try await library.url(for: file) }
+            try await library.markOpened(file)
+        }
+    }
+
+    func urls(for items: [FileItem]) async -> [URL] {
+        await attempt {
+            let library = library
+            return try await jobs.run("Preparing") { _ in
+                var urls: [URL] = []
+                for item in items { urls.append(try await library.url(for: item.path)) }
+                return urls
+            }
+        } ?? []
+    }
+
+    // MARK: Changing files
+
+    func createFolder(named name: String, in folder: FilePath) async {
+        await attempt { _ = try await library.createFolder(named: name, in: folder) }
+    }
+
+    func rename(_ item: FileItem, to typed: String) async {
+        let name = FileName.renamed(item.name, to: typed, isFolder: item.isFolder)
+        await attempt { _ = try await library.rename(item.path, to: name) }
+    }
+
+    func moveToTrash(_ items: [FileItem]) async {
+        let library = library, paths = items.map(\.path)
+        await run("Deleting \(Self.summary(items))") { try await library.moveToTrash(paths) }
+    }
+
+    func duplicate(_ items: [FileItem]) async {
+        let library = library, paths = items.map(\.path)
+        await run("Duplicating \(Self.summary(items))") { try await library.duplicate(paths) }
+    }
+
+    func move(_ paths: [FilePath], to folder: FilePath) async {
+        let library = library
+        await run("Moving \(Self.summary(paths))") { try await library.move(paths, to: folder) }
+    }
+
+    func copy(_ paths: [FilePath], to folder: FilePath) async {
+        let library = library
+        await run("Copying \(Self.summary(paths))") { try await library.copy(paths, to: folder) }
+    }
+
+    func add(_ files: [URL], to folder: FilePath) async {
+        let library = library
+        await run("Adding \(files.count == 1 ? "a file" : "\(files.count) files")") {
+            _ = try await library.add(files, to: folder)
+        }
+    }
+
+    // MARK: Tags and favourites
+
+    func setFavourite(_ isFavourite: Bool, for items: [FileItem]) async {
+        await attempt { try await library.setFavourite(isFavourite, for: items.map(\.path)) }
+    }
+
+    func setTag(_ tag: Tag, on items: [FileItem], isOn: Bool) async {
+        await attempt { try await library.setTag(tag, on: items.map(\.path), isOn: isOn) }
+    }
+
+    func createTag(named name: String, color: TagColor) async -> Tag? {
+        await attempt { try await library.createTag(named: name, color: color) }
+    }
+
+    func update(_ tag: Tag) async {
+        await attempt { try await library.update(tag) }
+    }
+
+    func delete(_ tag: Tag) async {
+        await attempt { try await library.delete(tag) }
+    }
+
+    // MARK: Places
+
+    func addPlace(_ folder: URL) async {
+        await attempt { section = .folder(try await library.addPlace(folder).path) }
+    }
+
+    func removePlace(_ place: OutsidePlace) async {
+        await attempt { try await library.removePlace(place.id) }
+    }
+
+    // MARK: Problems
+
+    /// Shows what went wrong. A job that the user stopped is not a problem.
+    func report(_ error: any Error) {
+        if error is CancellationError { return }
+        problem = Problem(message: error.localizedDescription)
+    }
+
+    @discardableResult
+    private func attempt<Value>(_ work: () async throws -> Value) async -> Value? {
+        do {
+            return try await work()
+        } catch {
+            report(error)
+            return nil
+        }
+    }
+
+    private func run(_ title: String, _ work: @escaping @Sendable () async throws -> Void) async {
+        await attempt { try await jobs.run(title) { _ in try await work() } }
+    }
+
+    private static func summary(_ items: [FileItem]) -> String { summary(items.map(\.path)) }
+
+    private static func summary(_ paths: [FilePath]) -> String {
+        paths.count == 1 ? "\"\(paths[0].name)\"" : "\(paths.count) items"
+    }
+}

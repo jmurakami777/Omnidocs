@@ -7,12 +7,13 @@ import sys
 def lines_per_target(report):
     totals = {}
     for file in report["data"][0]["files"]:
-        match = re.search(r"/Sources/([^/]+)/", file["filename"])
+        match = re.search(r"/Sources/([^/]+)/|/(App)/(?!Tests/)", file["filename"])
         if not match:
             continue
-        covered, count = totals.get(match[1], (0, 0))
+        target = match[1] or match[2]
+        covered, count = totals.get(target, (0, 0))
         lines = file["summary"]["lines"]
-        totals[match[1]] = (covered + lines["covered"], count + lines["count"])
+        totals[target] = (covered + lines["covered"], count + lines["count"])
     return totals
 
 

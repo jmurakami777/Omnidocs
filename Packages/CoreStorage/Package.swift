@@ -7,6 +7,8 @@ let package = Package(
     products: [
         .library(name: "StorageCore", targets: ["StorageCore"]),
         .library(name: "CoreStorage", targets: ["CoreStorage"]),
+        // Only for tests, also those of the app.
+        .library(name: "StorageTestSupport", targets: ["StorageTestSupport"]),
     ],
     dependencies: [
         // The commit of 7.12.1. A tag can be moved, a commit cannot.

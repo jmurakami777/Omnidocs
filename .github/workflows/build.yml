@@ -15,11 +15,15 @@ concurrency:
 jobs:
   # Needs no Mac, so this answers within minutes.
   core:
-    name: core (${{ matrix.package }})
+    name: core (${{ matrix.name }})
     strategy:
       fail-fast: false
       matrix:
-        package: [ArchiveEngine, CoreStorage]
+        include:
+          - {name: ArchiveEngine, path: Packages/ArchiveEngine}
+          - {name: CoreStorage, path: Packages/CoreStorage}
+          # The screen logic, without the screens.
+          - {name: App, path: .}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -29,7 +33,7 @@ jobs:
       - name: Test the parts that need no Apple framework
         run: |
           swift --version
-          if ! swift test --package-path "Packages/${{ matrix.package }}" --enable-code-coverage > test.log 2>&1; then
+          if ! swift test --package-path "${{ matrix.path }}" --enable-code-coverage > test.log 2>&1; then
             cat test.log
             grep -E "^error:|: error:|recorded an issue" test.log | sort -u | head -40 | python3 .github/scripts/annotate.py
             exit 1
@@ -38,13 +42,13 @@ jobs:
           grep -E 'Test run with [0-9]+ tests' test.log | sed 's/^/::notice::/'
       - name: No warnings in our own code
         run: |
-          grep -E "/Packages/${{ matrix.package }}/(Sources|Tests)/.*\.swift:[0-9:]+ warning:" test.log | sort -u > warnings.txt || true
+          grep -E "^$GITHUB_WORKSPACE/(App|Packages)/.*\.swift:[0-9:]+ warning:" test.log | sort -u > warnings.txt || true
           cat warnings.txt
           head -10 warnings.txt | python3 .github/scripts/annotate.py
           test ! -s warnings.txt
       - name: Check the test coverage
         run: |
-          REPORT=$(swift test --package-path "Packages/${{ matrix.package }}" --show-codecov-path)
+          REPORT=$(swift test --package-path "${{ matrix.path }}" --show-codecov-path)
           python3 .github/scripts/check_coverage.py "$REPORT" 80
 
   # One Mac, tests only. For work in progress.
