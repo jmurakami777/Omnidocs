@@ -113,4 +113,5 @@ schemes:
         - package: CoreStorage/CoreStorageTests
         - package: PDFEngine/PDFCoreTests
         - package: PDFEngine/PDFSecurityTests
+        - package: PDFEngine/PDFEngineTests
         - package: TextCore/TextCoreTests

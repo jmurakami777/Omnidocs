@@ -12,6 +12,7 @@ let package = Package(
     platforms: [.iOS(.v18)],
     products: [
         .library(name: "PDFCore", targets: ["PDFCore"]),
+        .library(name: "PDFEngine", targets: ["PDFEngine"]),
         .library(name: "PDFSecurity", targets: ["PDFSecurity"]),
     ],
     targets: [
@@ -35,11 +36,18 @@ let package = Package(
             linkerSettings: [.linkedLibrary("z"), .linkedLibrary("c++", .when(platforms: [.iOS]))]
         ),
         .target(name: "PDFSecurity", dependencies: ["PDFCore", "CQpdf"]),
+        // PDFKit, Vision and PencilKit. Empty on Linux.
+        .target(name: "PDFEngine", dependencies: ["PDFCore"]),
         .testTarget(name: "PDFCoreTests", dependencies: ["PDFCore"]),
         .testTarget(
             name: "PDFSecurityTests",
             dependencies: ["PDFCore", "PDFSecurity"],
             resources: [.copy("Samples")]
+        ),
+        .testTarget(
+            name: "PDFEngineTests",
+            dependencies: ["PDFCore", "PDFEngine", "PDFSecurity"],
+            resources: [.copy("Samples"), .copy("Protected")]
         ),
     ],
     swiftLanguageModes: [.v6],
