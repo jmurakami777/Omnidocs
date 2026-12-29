@@ -26,10 +26,8 @@ public struct WorkFolder: Sendable {
     /// Returns a copy that has everything the original has, or throws.
     public func copy(_ item: URL) throws -> URL {
         let copy = url.appendingPathComponent(item.lastPathComponent)
-        let manager = FileManager(), stopper = CopyStopper()
-        manager.delegate = stopper
         do {
-            try withExtendedLifetime(stopper) { try manager.copyItem(at: item, to: copy) }
+            try Self.copyAll(item, to: copy)
         } catch {
             throw StorageError(error, name: item.lastPathComponent)
         }
@@ -40,14 +38,26 @@ public struct WorkFolder: Sendable {
         return copy
     }
 
+    private static func copyAll(_ item: URL, to copy: URL) throws {
+        let manager = FileManager()
+        #if canImport(Darwin)
+        let stopper = CopyStopper()
+        manager.delegate = stopper
+        defer { withExtendedLifetime(stopper) {} }
+        #endif
+        try manager.copyItem(at: item, to: copy)
+    }
+
     public func remove() {
         try? FileManager.default.removeItem(at: url)
     }
 }
 
+#if canImport(Darwin)
 /// Lets the user stop a long copy between two files.
 private final class CopyStopper: NSObject, FileManagerDelegate {
     func fileManager(_ fileManager: FileManager, shouldCopyItemAt source: URL, to target: URL) -> Bool {
         !Task.isCancelled
     }
 }
+#endif
