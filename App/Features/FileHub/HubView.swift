@@ -1,3 +1,4 @@
+import QuickLook
 import StorageCore
 import SwiftUI
 
