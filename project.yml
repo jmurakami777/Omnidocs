@@ -13,18 +13,22 @@ settings:
 packages:
   ArchiveEngine:
     path: Packages/ArchiveEngine
+  CoreStorage:
+    path: Packages/CoreStorage
 targets:
   OmniDocs:
     type: application
     platform: iOS
     sources:
       - path: App
-        excludes: [Tests, Info.plist]
+        excludes: [Tests, UITests, Info.plist]
       - path: THIRD-PARTY.md
         buildPhase: resources
     dependencies:
       - package: ArchiveEngine
         products: [ArchiveCore, ArchiveEngine]
+      - package: CoreStorage
+        products: [StorageCore, CoreStorage]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.omnidocs.app
@@ -75,12 +79,23 @@ targets:
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
+  OmniDocsUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [App/UITests]
+    dependencies: [{target: OmniDocs}]
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
 schemes:
   OmniDocs:
     build:
-      targets: {OmniDocs: all, OmniDocsTests: [test]}
+      targets: {OmniDocs: all, OmniDocsTests: [test], OmniDocsUITests: [test]}
     test:
       targets:
         - OmniDocsTests
+        - OmniDocsUITests
         - package: ArchiveEngine/ArchiveCoreTests
         - package: ArchiveEngine/ArchiveEngineTests
+        - package: CoreStorage/StorageCoreTests
+        - package: CoreStorage/CoreStorageTests

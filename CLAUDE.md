@@ -4,7 +4,7 @@ Offline-first iPhone and iPad app to open, edit, convert and export Word, Excel,
 
 Target: iOS 18.0 and later, iPhone and iPad, with Stage Manager, several windows and Apple Pencil.
 
-Status: phase 1. Gate 1.1 passed on 29 December 2026 on the iOS 18.6 simulator. Next: milestone 1.2.
+Status: phase 1. Milestones 1.1 and 1.2 passed on the iOS 18.6 simulator, last on 30 December 2026. Next: milestone 1.3.
 
 - Phases, dependencies, acceptance tests: [docs/ROADMAP.md](docs/ROADMAP.md)
 - File types, permissions, entitlements: [docs/INFO-PLIST.md](docs/INFO-PLIST.md)
@@ -20,12 +20,15 @@ Status: phase 1. Gate 1.1 passed on 29 December 2026 on the iOS 18.6 simulator. 
 
 The development PC runs Windows: no Xcode and no Swift toolchain. `xcodebuild` runs only on GitHub's Macs.
 
-| What                                    | Where                    | Speed                 |
-| --------------------------------------- | ------------------------ | --------------------- |
-| Core targets (parsers, formulas, OOXML) | Linux job, `swift test`  | first answer          |
-| Apple targets, app, simulator tests     | Mac job, `xcodebuild`    | slow, Macs are scarce |
-| Touch, Pencil, AirPlay, "Open in"       | real device, by the user | by hand               |
+| What                                                  | Where                    | Speed                 |
+| ----------------------------------------------------- | ------------------------ | --------------------- |
+| Core targets (parsers, formulas, OOXML), file storage | Linux job, `swift test`  | first answer          |
+| Apple targets, app, simulator tests                   | Mac job, `xcodebuild`    | slow, Macs are scarce |
+| Touch, Pencil, AirPlay, "Open in"                     | real device, by the user | by hand               |
 
+- Work in progress: a push to a branch `try/<name>` runs the Linux tests only, a push to `mac/<name>` adds one test run on an Intel Mac, without an app for the phone. The next push to the same branch stops a running build.
+- Results of these trials: the pre-releases `linux-try-<name>`, `linux-mac-<name>` and `trial-mac-<name>`. The next push to `main` removes them.
+- GitHub allows 60 interface calls per hour without signing in. `git ls-remote --tags` shows when a result is published, and downloads from a release do not count.
 - Every push of code: images `macos-15` and `macos-15-intel`, Xcode 26.3, iOS 18.6 simulator. Both try, the first good result is enough. This is the lowest iOS we can test and the build that ships. 18.0 itself is compiled for, not tested. A push that changes only `.md` files starts no build, except for `THIRD-PARTY.md`, which is part of the app.
 - Every finished milestone: push a tag such as `milestone-1.2`. It starts the `xcode-27` image with Xcode 27.2 and the iOS 27.2 simulator. GitHub drops a job when no Mac is free for 15 minutes, so it tries up to three times. Judge by the job that ran: the run as a whole can show "cancelled" although a later try passed.
 - Results of every Mac build: a pre-release in the repository with logs, test list, coverage and the unsigned IPA. Readable without signing in.
@@ -38,6 +41,7 @@ Linux job:
 
 ```bash
 swift test --package-path Packages/ArchiveEngine --enable-code-coverage
+swift test --package-path Packages/CoreStorage --enable-code-coverage
 ```
 
 Mac job. Do not use `swift test` here: the Apple targets import UIKit and do not build for macOS.
@@ -94,19 +98,19 @@ Never edit `.pbxproj`. To add a file, put it in the right folder; to add a targe
 
 Each package has a Core target (Foundation only, runs on Linux) and, where needed, an Apple target.
 
-| Package          | Core target                                                           | Apple target                                                                | May import                 |
-| ---------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------- | -------------------------- |
-| CoreStorage      | `StorageCore`: metadata models, sort and filter, trash rules          | `CoreStorage`: GRDB database, full-text index, bookmarks, file coordination | -                          |
-| ArchiveEngine    | `ArchiveCore`: entry tree, path safety, size limits, RAR volume names | `ArchiveEngine`: minizip-ng, UnrarKit                                       | -                          |
-| PDFEngine        | `PDFCore`: page ranges, edit operations, form field models            | `PDFEngine`: PDFKit, Vision, PencilKit, qpdf                                | -                          |
-| OfficeEngine     | `OOXMLCore`, `WordCore`, `SheetCore`, `SlideCore`                     | `OfficeEngine`: page and slide rendering, old formats                       | -                          |
-| FormsEngine      | `FormsCore`: form schema, validation, responses                       | -                                                                           | OfficeEngine (`SheetCore`) |
-| ConversionEngine | `ConversionCore`: converter protocol, registry, job queue             | `ConversionEngine`: the converters                                          | PDFEngine, OfficeEngine    |
+| Package          | Core target                                                               | Apple target                                                                | May import                 |
+| ---------------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------------- | -------------------------- |
+| CoreStorage      | `StorageCore`: protocol `FileLibrary`, folders, names, sort, filter, trash | `CoreStorage`: GRDB database, full-text index, bookmarks, file coordination | -                          |
+| ArchiveEngine    | `ArchiveCore`: entry tree, path safety, size limits, RAR volume names     | `ArchiveEngine`: minizip-ng, UnrarKit                                       | -                          |
+| PDFEngine        | `PDFCore`: page ranges, edit operations, form field models                | `PDFEngine`: PDFKit, Vision, PencilKit, qpdf                                | -                          |
+| OfficeEngine     | `OOXMLCore`, `WordCore`, `SheetCore`, `SlideCore`                         | `OfficeEngine`: page and slide rendering, old formats                       | -                          |
+| FormsEngine      | `FormsCore`: form schema, validation, responses                           | -                                                                           | OfficeEngine (`SheetCore`) |
+| ConversionEngine | `ConversionCore`: converter protocol, registry, job queue                 | `ConversionEngine`: the converters                                          | PDFEngine, OfficeEngine    |
 
 - Engines never import SwiftUI views from the app, and never import each other except as listed.
 - Views talk to view models, view models to protocols, and only `OmniDocsApp.swift` names concrete types.
 - PDF form fields live in PDFEngine, because PDFKit owns them. The form builder lives in FormsEngine.
-- Apple targets are declared inside `#if os(macOS)` in `Package.swift`, so Linux never sees them.
+- Apple targets are declared inside `#if os(macOS)` in `Package.swift`, so Linux never sees them. Exception: `CoreStorage` also builds and runs on Linux; its Apple parts stand inside `#if canImport(Darwin)`.
 
 ## Coding rules
 
@@ -128,6 +132,14 @@ Each package has a Core target (Foundation only, runs on Linux) and, where neede
 3. **Unknown formulas keep their formula and the last value from the file.** Never overwrite them with an error or a zero.
 4. **Redaction removes content.** The affected page is rebuilt as an image without the hidden text. A black box over live text is a bug.
 5. **Encryption is proven, not assumed.** Tests read the encryption entry in the saved file. If AES-256 was not written, saving fails with an error.
+
+## Rules of the file storage
+
+- Tags and favourites hang on the path of a file. Every change to a file goes through `Library`, which moves its tags along.
+- Never delete an original before its copy is complete: same names and sizes on every level, and no stand-ins for files that are still in the cloud.
+- Compare real locations, not paths: a folder can be reached through the workspace and through an outside place at once.
+- Before removing the tags of a missing file, scan twice. Another app may be in the middle of moving it.
+- The trash keeps files until the user deletes them.
 
 ## Untrusted input
 
