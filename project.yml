@@ -73,6 +73,10 @@ targets:
             CFBundleTypeRole: Viewer
             LSHandlerRank: Alternate
             LSItemContentTypes: [com.rarlab.rar-archive]
+          - CFBundleTypeName: PDF document
+            CFBundleTypeRole: Editor
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [com.adobe.pdf]
         UTExportedTypeDeclarations:
           - UTTypeIdentifier: com.omnidocs.file-path
             UTTypeDescription: File inside OmniDocs

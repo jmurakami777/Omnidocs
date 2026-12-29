@@ -37,6 +37,7 @@ enum DemoFiles {
             ("Budget.csv", Data("Item,Amount\nPaper,120\nTravel,800\n".utf8)),
             ("Photo.png", picture()),
             ("Şertnamalar/Agreement.pdf", pdf("Agreement")),
+            ("Şertnamalar/Handbook.pdf", DemoPDF.handbook()),
             ("회의 자료/Материалы.rar", Data(base64Encoded: material) ?? Data()),
             ("회의 자료/Scans.part1.rar", Data(base64Encoded: firstPart) ?? Data()),
         ]
