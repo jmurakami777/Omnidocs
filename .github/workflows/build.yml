@@ -12,6 +12,10 @@ permissions:
 concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: true
+# Without this, a failure in front of a pipe goes unnoticed.
+defaults:
+  run:
+    shell: bash
 jobs:
   # Needs no Mac, so this answers within minutes.
   core:
@@ -50,7 +54,6 @@ jobs:
           test ! -s warnings.txt
       - name: Check the test coverage
         run: |
-          set -o pipefail
           REPORT=$(swift test --package-path "${{ matrix.path }}" --show-codecov-path)
           python3 .github/scripts/check_coverage.py "$REPORT" "${{ matrix.path }}" 80 | tee -a "$LOG"
       - uses: actions/upload-artifact@v7
