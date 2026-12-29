@@ -33,7 +33,7 @@ public enum NameEncoding: String, CaseIterable, Identifiable, Sendable {
         case .western: .init(rawValue: 0x8000_0400) // 437
         case .turkmen: .init(rawValue: 0x8000_0412) // 852
         case .turkish: .init(rawValue: 0x8000_0414) // 857
-        case .russianDOS: .init(rawValue: 0x8000_0419) // 866
+        case .russianDOS: .init(rawValue: 0x8000_041B) // 866
         case .japanese: .init(rawValue: 0x8000_0420) // 932
         case .chinese: .init(rawValue: 0x8000_0421) // 936
         case .korean: .init(rawValue: 0x8000_0422) // 949

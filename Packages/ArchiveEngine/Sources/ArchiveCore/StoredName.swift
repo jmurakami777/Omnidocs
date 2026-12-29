@@ -10,10 +10,13 @@ public struct StoredName: Equatable, Sendable {
     /// - Parameter extraField: 7-Zip and Info-ZIP put the real name here when the old encoding cannot hold it.
     public init(bytes: [UInt8], isMarkedUTF8: Bool = false, extraField: [UInt8] = []) {
         self.bytes = bytes
-        if isMarkedUTF8 || bytes.allSatisfy({ $0 < 0x80 }), let name = String(validating: bytes, as: UTF8.self) {
+        // The field comes first: next to it, the stored name can be plain question marks.
+        if let name = Self.unicodePath(in: extraField, for: bytes) {
             certain = name
+        } else if isMarkedUTF8 || bytes.allSatisfy({ $0 < 0x80 }) {
+            certain = String(validating: bytes, as: UTF8.self)
         } else {
-            certain = Self.unicodePath(in: extraField, for: bytes)
+            certain = nil
         }
     }
 

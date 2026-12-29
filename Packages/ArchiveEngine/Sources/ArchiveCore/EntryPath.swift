@@ -3,6 +3,8 @@ import Foundation
 /// A path from an archive that is proven to stay inside the target folder.
 public struct EntryPath: Equatable, Hashable, Sendable {
     public static let maximumComponentLength = 255
+    /// Deeper folders are a trap for programs that walk through them, not something people make.
+    public static let maximumDepth = 100
 
     public let components: [String]
 
@@ -28,7 +30,7 @@ public struct EntryPath: Equatable, Hashable, Sendable {
             components.append(component)
         }
 
-        guard let top = components.first, !Self.isDriveLetter(top) else {
+        guard let top = components.first, !Self.isDriveLetter(top), components.count <= Self.maximumDepth else {
             throw .unsafePath(raw)
         }
         self.components = components

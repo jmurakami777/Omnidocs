@@ -9,7 +9,11 @@ public enum ArchiveError: Error, Equatable, Sendable {
     case unsafePath(String)
     case unsupported
     case tooLarge
+    case tooManyFiles
+    case noSpace
     case cannotWrite
+    /// The archive was written, but a file in it is not protected with AES-256.
+    case notProtected
 }
 
 extension ArchiveError: LocalizedError {
@@ -23,7 +27,10 @@ extension ArchiveError: LocalizedError {
         case .unsafePath(let path): "\"\(path)\" is not a safe file name, so it was not extracted."
         case .unsupported: "This archive uses a method that OmniDocs does not support."
         case .tooLarge: "This file is too large to open here. Extract it instead."
-        case .cannotWrite: "The archive could not be saved."
+        case .tooManyFiles: "This archive holds too many files to open it here."
+        case .noSpace: "There is not enough free space on this device."
+        case .cannotWrite: "The files could not be saved."
+        case .notProtected: "The archive could not be protected, so it was not saved."
         }
     }
 }

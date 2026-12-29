@@ -5,7 +5,7 @@ import Testing
 struct ArchiveErrorTests {
     static let all: [ArchiveError] = [
         .cannotOpen, .damaged, .passwordRequired, .wrongPassword, .passwordTooLong,
-        .unsafePath("../secret.txt"), .unsupported, .tooLarge, .cannotWrite,
+        .unsafePath("../secret.txt"), .unsupported, .tooLarge, .tooManyFiles, .noSpace, .cannotWrite, .notProtected,
     ]
 
     /// Without its own text the system would show something like "ArchiveError error 3".
