@@ -1,11 +1,15 @@
-"""List the results in a test report of Xcode. Fails when a test group is missing or a test did not pass."""
+"""List the results in a test report of Xcode. Fails when a test group is missing or a test did not pass.
+
+check_tests.py <report> [<name of a test that must have run> ...]
+"""
 import json
 import sys
 
 # One test from each group. Without this check a run that skips a package looks like a success.
 REQUIRED = [
     "systemKnowsTheType",
-    "testShowsTheStartScreen",
+    "testShowsTheFiles",
+    "opensFoldersAndFiles",
     "staysInsideTheTargetFolder",
     "protectsWithAES256",
     "joinsAllPartsOfAnArchive",
@@ -22,7 +26,7 @@ def test_cases(node):
         yield from test_cases(child)
 
 
-def main(path):
+def main(path, required):
     with open(path, encoding="utf-8") as file:
         report = json.load(file)
     results = [case for node in report.get("testNodes", []) for case in test_cases(node)]
@@ -30,7 +34,7 @@ def main(path):
         print(f"{result}: {name}")
 
     passed = [name for name, result in results if result == "Passed"]
-    missing = [name for name in REQUIRED if not any(case.startswith(name) for case in passed)]
+    missing = [name for name in required if not any(case.startswith(name) for case in passed)]
     for name in missing:
         print(f"::error::{name} did not run or did not pass")
     print(f"::notice::{len(passed)} of {len(results)} tests passed")
@@ -38,4 +42,4 @@ def main(path):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1]))
+    sys.exit(main(sys.argv[1], sys.argv[2:] or REQUIRED))

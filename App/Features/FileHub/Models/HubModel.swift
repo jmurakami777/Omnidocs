@@ -64,7 +64,8 @@ final class HubModel {
             places = try await library.places()
         }
         if case .collection(.tag(let id)) = section, !tags.contains(where: { $0.id == id }) { section = .files }
-        if case .folder(let path) = section, case .outside(let id) = path.place, !places.contains(where: { $0.id == id }) {
+        if case .folder(let folder) = section, case .outside(let id) = folder.place,
+           !places.contains(where: { $0.id == id }) {
             section = .files
         }
     }

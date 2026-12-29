@@ -64,6 +64,10 @@ targets:
             CFBundleTypeRole: Viewer
             LSHandlerRank: Alternate
             LSItemContentTypes: [com.rarlab.rar-archive]
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: com.omnidocs.file-path
+            UTTypeDescription: File inside OmniDocs
+            UTTypeConformsTo: [public.data]
         UTImportedTypeDeclarations:
           - UTTypeIdentifier: com.rarlab.rar-archive
             UTTypeDescription: RAR archive

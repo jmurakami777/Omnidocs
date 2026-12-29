@@ -38,17 +38,12 @@ jobs:
           export DEVELOPER_DIR="$XCODE/Contents/Developer"
           echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
           (uname -m; xcodebuild -version) | tee "$OUT/xcode.txt"
-          DEVICE=$(xcrun simctl list devices available -j | python3 -c "
-          import json, os, sys
-          devices = json.load(sys.stdin)['devices']
-          runtime = 'iOS-' + os.environ['IOS'].replace('.', '-')
-          matches = [d['udid'] for key in devices if key.endswith(runtime)
-                     for d in devices[key] if d['name'] == os.environ['MODEL']]
-          print(matches[0]) if matches else sys.exit('no matching simulator')
-          ")
+          DEVICE=$(python3 .github/scripts/simulator.py "$IOS" "$MODEL")
+          IPAD=$(python3 .github/scripts/simulator.py "$IOS" "iPad Pro 11")
           echo "DEVICE=$DEVICE" >> "$GITHUB_ENV"
+          echo "IPAD=$IPAD" >> "$GITHUB_ENV"
           xcrun simctl boot "$DEVICE"
-          xcrun simctl list devices available | grep -E "^-- iOS|$DEVICE" | tee "$OUT/simulator.txt"
+          xcrun simctl list devices available | grep -E "^-- iOS|$DEVICE|$IPAD" | tee "$OUT/simulator.txt"
       - name: Generate the project
         env:
           XCODEGEN: https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
@@ -82,6 +77,18 @@ jobs:
             -destination "id=$DEVICE" -derivedDataPath build-test -enableCodeCoverage YES \
             -resultBundlePath result.xcresult CODE_SIGNING_ALLOWED=NO 2>&1 \
             | tee "$OUT/test.log" | grep -E "error:|✘|✔|Test run with|TEST"
+      - name: Test the screens on an iPad
+        if: ${{ !cancelled() && steps.test.outcome == 'success' }}
+        timeout-minutes: 20
+        run: |
+          set -o pipefail
+          xcrun simctl shutdown "$DEVICE" && xcrun simctl boot "$IPAD"
+          TEST_RUNNER_SAMPLE_DIR="$OUT" xcodebuild test-without-building -project OmniDocs.xcodeproj -scheme OmniDocs \
+            -only-testing:OmniDocsUITests -destination "id=$IPAD" -derivedDataPath build-test \
+            -resultBundlePath result-ipad.xcresult 2>&1 \
+            | tee "$OUT/test-ipad.log" | grep -E "error:|passed|failed|TEST"
+          xcrun xcresulttool get test-results tests --path result-ipad.xcresult > "$OUT/tests-ipad.json"
+          python3 .github/scripts/check_tests.py "$OUT/tests-ipad.json" testShowsTheFiles testChangesFiles
       - name: Prove that every test group ran
         if: ${{ !cancelled() && steps.test.outcome != 'skipped' }}
         run: |

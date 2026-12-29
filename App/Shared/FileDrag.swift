@@ -18,16 +18,22 @@ enum FileDrag {
         }
         let type = item.isFolder ? UTType.folder : UTType(filenameExtension: item.typeName) ?? .data
         provider.registerFileRepresentation(forTypeIdentifier: type.identifier, visibility: .all) { finish in
+            let answer = Answer(finish: finish)
             Task {
                 do {
-                    finish(try await library.url(for: path), false, nil)
+                    answer.finish(try await library.url(for: path), false, nil)
                 } catch {
-                    finish(nil, false, error)
+                    answer.finish(nil, false, error)
                 }
             }
             return nil
         }
         return provider
+    }
+
+    // SAFETY: iOS expects this answer later and from any thread. It is given exactly once.
+    private struct Answer: @unchecked Sendable {
+        let finish: (URL?, Bool, (any Error)?) -> Void
     }
 
     /// The path of a file that comes from OmniDocs itself.
@@ -63,5 +69,12 @@ enum FileDrag {
         let copy = folder.appending(path: file.lastPathComponent)
         try FileManager.default.copyItem(at: file, to: copy)
         return copy
+    }
+
+    /// Each copy has a folder of its own.
+    static func removeCopies(_ copies: [URL]) {
+        Task.detached(priority: .utility) {
+            for copy in copies { try? FileManager.default.removeItem(at: copy.deletingLastPathComponent()) }
+        }
     }
 }
