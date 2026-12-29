@@ -1,6 +1,8 @@
 import ArchiveCore
 import ArchiveEngine
+#if canImport(CryptoKit)
 import CryptoKit
+#endif
 import Foundation
 import Testing
 
@@ -95,8 +97,10 @@ struct ZipTests {
         let checksum = withUnsafeBytes(of: crc32(secret).littleEndian) { Data($0) }
         #expect((bytes.range(of: secret) == nil) == (password != nil))
         #expect((bytes.range(of: checksum) == nil) == (password != nil))
+        #if canImport(CryptoKit)
         #expect(bytes.range(of: Data(SHA256.hash(data: secret))) == nil)
         #expect(bytes.range(of: Data(Insecure.SHA1.hash(data: secret))) == nil)
+        #endif
     }
 
     @Test func rejectsPasswordsThatWouldBeCutOff() async throws {
