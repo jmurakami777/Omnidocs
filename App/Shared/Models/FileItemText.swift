@@ -11,8 +11,15 @@ extension FileItem {
         modified?.formatted(date: .abbreviated, time: .shortened) ?? ""
     }
 
+    /// Fits into a narrow line: the time for today, the day for everything else.
+    var shortDateText: String {
+        guard let modified else { return "" }
+        let isToday = Calendar.current.isDateInToday(modified)
+        return modified.formatted(date: isToday ? .omitted : .abbreviated, time: isToday ? .shortened : .omitted)
+    }
+
     var shortDetail: String {
-        [sizeText, dateText].filter { !$0.isEmpty }.joined(separator: " · ")
+        [sizeText, shortDateText].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     /// What VoiceOver reads for a file.

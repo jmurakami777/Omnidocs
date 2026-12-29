@@ -16,6 +16,9 @@ struct OmniDocsApp: App {
         // Every window belongs to a folder, so a folder can also be opened in a window of its own.
         WindowGroup(for: FilePath.self) { $folder in
             RootView(launch: launch, start: folder)
+                #if DEBUG
+                .preferredColorScheme(DemoFiles.isDark ? .dark : nil)
+                #endif
         } defaultValue: {
             FilePath()
         }

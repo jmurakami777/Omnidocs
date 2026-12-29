@@ -41,7 +41,8 @@ struct EntryPathTests {
     @Test func joinsSplitKoreanLettersFromAppleSystems() throws {
         let split = "한글.txt".decomposedStringWithCanonicalMapping
         let path = try EntryPath(split)
-        #expect(Array(path.string.unicodeScalars) == Array("한글.txt".precomposedStringWithCanonicalMapping.unicodeScalars))
+        let composed = "한글.txt".precomposedStringWithCanonicalMapping
+        #expect(Array(path.string.unicodeScalars) == Array(composed.unicodeScalars))
     }
 
     @Test func staysInsideTheTargetFolder() throws {

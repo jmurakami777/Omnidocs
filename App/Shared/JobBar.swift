@@ -22,7 +22,7 @@ struct JobBar: View {
                     Button("Stop", systemImage: "xmark.circle.fill") { center.cancel(job.id) }
                         .labelStyle(.iconOnly)
                         .font(.title2)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.quiet)
                         .frame(minWidth: 44, minHeight: 44)
                         .accessibilityLabel("Stop \(job.title)")
                 }

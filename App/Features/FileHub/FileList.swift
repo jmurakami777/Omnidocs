@@ -116,7 +116,7 @@ struct ColumnTitles: View {
                     .opacity(isActive ? 1 : 0)
             }
             .font(.subheadline.weight(isActive ? .semibold : .regular))
-            .foregroundStyle(isActive ? Color.accentColor : .secondary)
+            .foregroundStyle(isActive ? Color.accentColor : Theme.quiet)
             .frame(minHeight: 44)
             .contentShape(.rect)
         }
@@ -127,6 +127,7 @@ struct ColumnTitles: View {
 }
 
 struct FileLine: View {
+    @Environment(\.dynamicTypeSize) private var textSize
     let item: FileItem
     let isWide: Bool
     let showsPlace: Bool
@@ -142,17 +143,21 @@ struct FileLine: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(item.name)
                     .font(.body.weight(item.isFolder ? .medium : .regular))
-                    .lineLimit(2)
+                    .lineLimit(isLarge ? 4 : 2)
                     .truncationMode(.middle)
-                if let detail { Text(detail).font(.footnote).foregroundStyle(.secondary).lineLimit(1) }
+                if let detail {
+                    Text(detail).font(.footnote).foregroundStyle(Theme.quiet).lineLimit(isLarge ? 3 : 1)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if isProtected { Image(systemName: "lock.fill").font(.footnote).foregroundStyle(.secondary) }
+            if isProtected { Image(systemName: "lock.fill").font(.footnote).foregroundStyle(Theme.quiet) }
             FileMarksView(item: item)
             if isWide { columns }
         }
         .padding(.vertical, 5)
     }
+
+    private var isLarge: Bool { textSize.isAccessibilitySize }
 
     private var detail: String? {
         if showsPlace { return item.path.parent?.string.isEmpty == false ? item.path.parent?.string : nil }
@@ -166,7 +171,7 @@ struct FileLine: View {
             Text(item.dateText).monospacedDigit().frame(width: ColumnWidth.date, alignment: .trailing)
         }
         .font(.subheadline)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Theme.quiet)
         .lineLimit(1)
     }
 }
@@ -177,7 +182,7 @@ struct SelectionMark: View {
     var body: some View {
         Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
             .font(.title3)
-            .foregroundStyle(isOn ? Color.accentColor : .secondary)
+            .foregroundStyle(isOn ? Color.accentColor : Theme.quiet)
     }
 }
 
@@ -187,7 +192,7 @@ struct FileMarksView: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            if !item.isDownloaded { Image(systemName: "icloud.and.arrow.down").foregroundStyle(.secondary) }
+            if !item.isDownloaded { Image(systemName: "icloud.and.arrow.down").foregroundStyle(Theme.quiet) }
             if item.isFavourite { Image(systemName: "star.fill").foregroundStyle(Theme.star) }
             HStack(spacing: -3) {
                 ForEach(item.tags) { tag in
