@@ -81,6 +81,7 @@ jobs:
         include:
           - {name: ArchiveEngine, path: Packages/ArchiveEngine}
           - {name: CoreStorage, path: Packages/CoreStorage}
+          - {name: TextCore, path: Packages/TextCore}
           - {name: App, path: .}
     runs-on: ubuntu-24.04
     # swift:6.2.4-noble. A tag can be moved, a digest cannot.
