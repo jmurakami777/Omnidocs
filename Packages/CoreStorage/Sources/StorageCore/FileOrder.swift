@@ -21,9 +21,14 @@ public struct FileOrder: Equatable, Codable, Sendable {
         key == self.key ? FileOrder(key, isAscending: !isAscending) : FileOrder(key)
     }
 
-    /// Folders come first in every order. Equal items are sorted by name.
     public func sorted(_ items: [FileItem]) -> [FileItem] {
-        items.sorted { left, right in
+        sorted(items) { $0 }
+    }
+
+    /// Folders come first in every order. Equal items are sorted by name.
+    public func sorted<Element>(_ elements: [Element], by file: (Element) -> FileItem) -> [Element] {
+        elements.sorted { left, right in
+            let left = file(left), right = file(right)
             if left.isFolder != right.isFolder { return left.isFolder }
             let result = compare(left, right)
             guard result != .orderedSame else { return Self.compareNames(left, right) == .orderedAscending }
@@ -70,11 +75,16 @@ public struct FileFilter: Equatable, Sendable {
 
     public var isActive: Bool { self != FileFilter(text: text) }
 
-    /// Within one group any choice is enough, between groups all must fit.
     public func matching(_ items: [FileItem]) -> [FileItem] {
+        matching(items) { $0 }
+    }
+
+    /// Within one group any choice is enough, between groups all must fit.
+    public func matching<Element>(_ elements: [Element], by file: (Element) -> FileItem) -> [Element] {
         let text = SearchText.folded(text.trimmingCharacters(in: .whitespaces))
-        return items.filter { item in
-            (kinds.isEmpty || kinds.contains(item.kind))
+        return elements.filter { element in
+            let item = file(element)
+            return (kinds.isEmpty || kinds.contains(item.kind))
                 && (tags.isEmpty || item.tags.contains { tags.contains($0.id) })
                 && (!isFavourite || item.isFavourite)
                 && (text.isEmpty || SearchText.folded(item.name).contains(text))

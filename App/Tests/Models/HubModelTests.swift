@@ -1,3 +1,4 @@
+import ArchiveEngine
 import Foundation
 @testable import OmniDocs
 import StorageCore
@@ -10,7 +11,7 @@ struct HubModelTests {
 
     init() async throws {
         storage = try await TestLibrary()
-        hub = HubModel(library: storage.library, jobs: JobCenter())
+        hub = HubModel(library: storage.library, tools: Archiver(), jobs: JobCenter())
     }
 
     private func path(_ string: String) -> FilePath {
@@ -24,7 +25,7 @@ struct HubModelTests {
     // MARK: Navigation
 
     @Test func aNewWindowKnowsTheWayBack() {
-        let hub = HubModel(library: storage.library, jobs: JobCenter(), start: path("a/b"))
+        let hub = HubModel(library: storage.library, tools: Archiver(), jobs: JobCenter(), start: path("a/b"))
         #expect(hub.section == .files)
         #expect(hub.path == [.folder(path("a")), .folder(path("a/b"))])
 
@@ -57,8 +58,8 @@ struct HubModelTests {
         await hub.receive(try storage.folder.file("Mail/b.txt"))
         #expect(await eventually { hub.places.count == 1 })
         let recent = try #require(try await storage.library.items(in: .recents).first)
-        #expect(!hub.isInOpenFolder(recent))
-        #expect(hub.isInOpenFolder(try await storage.item("a.txt")))
+        #expect(!hub.isInOpenFolder(recent.path))
+        #expect(hub.isInOpenFolder(path("a.txt")))
     }
 
     @Test func everyScreenHasATitle() async throws {

@@ -29,10 +29,10 @@ struct FileMenu: View {
             Button("Tags", systemImage: "tag") { dialog = .tags(items) }
         }
         Section {
-            if let item = single, hub.isInOpenFolder(item) {
+            if let item = single, hub.isInOpenFolder(item.path) {
                 Button("Rename", systemImage: "pencil") { dialog = .rename(item) }
             }
-            if items.allSatisfy(hub.isInOpenFolder) {
+            if items.allSatisfy({ hub.isInOpenFolder($0.path) }) {
                 Button("Duplicate", systemImage: "plus.square.on.square") { Task { await hub.duplicate(items) } }
             }
             Button("Move", systemImage: "folder") { dialog = .move(items) }

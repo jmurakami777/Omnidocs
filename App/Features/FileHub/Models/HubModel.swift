@@ -1,3 +1,4 @@
+import ArchiveCore
 import Foundation
 import Observation
 import StorageCore
@@ -7,7 +8,14 @@ import StorageCore
 @Observable
 final class HubModel {
     struct Problem: Equatable {
+        var title = "This did not work"
         let message: String
+    }
+
+    /// Good news, with the way to the new files.
+    struct Notice: Equatable {
+        let message: String
+        let folder: FilePath
     }
 
     var section: HubLocation? {
@@ -15,18 +23,25 @@ final class HubModel {
     }
     var path: [HubLocation] = []
     var problem: Problem?
+    var notice: Notice?
     /// The file that Quick Look shows.
-    var preview: URL?
+    var preview: URL? {
+        didSet { if preview == nil { previewCopy = nil } }
+    }
+    /// A file from an archive. It is deleted as soon as nobody looks at it any more.
+    @ObservationIgnored private var previewCopy: TemporaryCopy?
 
     private(set) var tags: [Tag] = []
     private(set) var places: [OutsidePlace] = []
 
     let library: any FileLibrary
     let jobs: JobCenter
+    let archives: ArchiveContext
 
-    init(library: any FileLibrary, jobs: JobCenter, start: FilePath = FilePath()) {
+    init(library: any FileLibrary, tools: any ArchiveTools, jobs: JobCenter, start: FilePath = FilePath()) {
         self.library = library
         self.jobs = jobs
+        archives = ArchiveContext(library: library, tools: tools, jobs: jobs)
         show(start)
     }
 
@@ -44,6 +59,7 @@ final class HubModel {
         case .collection(.favourites): "Favourites"
         case .collection(.tag(let id)): tags.first { $0.id == id }?.name ?? "Tag"
         case .trash: "Recently deleted"
+        case .archive(let archive, let folder): folder.flatMap { archive.tree.node($0)?.name } ?? archive.name
         }
     }
 
@@ -96,11 +112,21 @@ final class HubModel {
     private func openFile(_ file: FilePath, isDownloaded: Bool) async {
         await attempt {
             let library = library
+            if ArchiveFormat.canOpen(fileExtension: FileName.split(file.name).fileExtension) {
+                path.append(.archive(archive(file), folder: nil))
+                return try await library.markOpened(file)
+            }
             preview = try await isDownloaded
                 ? library.url(for: file)
                 : jobs.run("Downloading \"\(file.name)\"") { _ in try await library.url(for: file) }
             try await library.markOpened(file)
         }
+    }
+
+    /// Quick Look shows a file that exists only for this.
+    func show(_ copy: TemporaryCopy, _ file: URL) {
+        previewCopy = copy
+        preview = file
     }
 
     func urls(for items: [FileItem]) async -> [URL] {
@@ -118,8 +144,8 @@ final class HubModel {
 
     /// iOS gives access to a single file from outside, but not to its folder. So it can be moved into
     /// the app, but not renamed or duplicated where it is.
-    func isInOpenFolder(_ item: FileItem) -> Bool {
-        !places.contains { !$0.isFolder && $0.path == item.path }
+    func isInOpenFolder(_ file: FilePath) -> Bool {
+        !places.contains { !$0.isFolder && $0.path == file }
     }
 
     func createFolder(named name: String, in folder: FilePath) async {
@@ -199,7 +225,7 @@ final class HubModel {
     }
 
     @discardableResult
-    private func attempt<Value>(_ work: () async throws -> Value) async -> Value? {
+    func attempt<Value>(_ work: () async throws -> Value) async -> Value? {
         do {
             return try await work()
         } catch {
