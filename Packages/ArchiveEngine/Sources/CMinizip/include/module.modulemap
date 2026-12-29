@@ -1,0 +1,4 @@
+module CMinizip {
+    header "CMinizip.h"
+    export *
+}

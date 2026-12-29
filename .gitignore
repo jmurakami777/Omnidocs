@@ -1,0 +1,10 @@
+build/
+build-test/
+.build/
+.swiftpm/
+*.xcodeproj/
+*.xcresult/
+App/Info.plist
+*.ipa
+.DS_Store
+.claude/

@@ -1,0 +1,115 @@
+import ArchiveCore
+import CMinizip
+import Foundation
+
+/// Owns the C objects for one open ZIP file. Not thread-safe: `ZipReader` keeps it on its own actor.
+final class ZipReadHandle {
+    private static let chunkSize = 64 * 1024
+    private static let encryptedFlag: UInt16 = 1
+
+    private var file: UnsafeMutableRawPointer?
+    private var buffer: UnsafeMutableRawPointer?
+    private var zip: UnsafeMutableRawPointer?
+
+    init(url: URL) throws {
+        file = mz_stream_os_create()
+        buffer = mz_stream_buffered_create()
+        zip = mz_zip_create()
+        guard file != nil, buffer != nil, zip != nil else { throw ArchiveError.cannotOpen }
+
+        mz_stream_set_base(buffer, file)
+        let status = url.withUnsafeFileSystemRepresentation { path in
+            mz_stream_open(buffer, path, MZ_OPEN_MODE_READ)
+        }
+        guard status == MZ_OK else { throw ArchiveError.cannotOpen }
+        try ZipStatus.check(mz_zip_open(zip, buffer, MZ_OPEN_MODE_READ))
+    }
+
+    deinit {
+        if zip != nil {
+            mz_zip_close(zip)
+            mz_zip_delete(&zip)
+        }
+        if buffer != nil {
+            mz_stream_close(buffer)
+            mz_stream_delete(&buffer)
+        }
+        if file != nil { mz_stream_delete(&file) }
+    }
+
+    func entries() throws -> [ArchiveEntry] {
+        var entries: [ArchiveEntry] = []
+        var status = mz_zip_goto_first_entry(zip)
+        while status == MZ_OK {
+            try Task.checkCancellation()
+            entries.append(try currentEntry())
+            status = mz_zip_goto_next_entry(zip)
+        }
+        guard status == MZ_END_OF_LIST else { throw ArchiveError.damaged }
+        return entries
+    }
+
+    func read(_ entry: ArchiveEntry, password: String?, consume: (UnsafeRawBufferPointer) throws -> Void) throws {
+        try ZipStatus.check(mz_zip_goto_entry(zip, entry.id))
+        let isProtected = entry.protection != .none
+        let password = try isProtected ? ZipPassword.normalized(password) : nil
+        if isProtected, password == nil { throw ArchiveError.passwordRequired }
+
+        // minizip derives its keys while opening, so the C string is not needed afterwards.
+        let opened = ZipPassword.withCString(password) { mz_zip_entry_read_open(zip, 0, $0) }
+        try ZipStatus.check(opened, isProtected: isProtected)
+
+        var isOpen = true
+        defer { if isOpen { mz_zip_entry_close(zip) } }
+
+        var received: Int64 = 0
+        var chunk = [UInt8](repeating: 0, count: Self.chunkSize)
+        while true {
+            try Task.checkCancellation()
+            let count = chunk.withUnsafeMutableBytes {
+                mz_zip_entry_read(zip, $0.baseAddress, Int32($0.count))
+            }
+            if count == 0 { break }
+            guard count > 0 else {
+                try ZipStatus.check(count, isProtected: isProtected)
+                break
+            }
+            received += Int64(count)
+            try chunk.withUnsafeBytes { try consume(UnsafeRawBufferPointer(rebasing: $0.prefix(Int(count)))) }
+        }
+
+        // Closing compares the checksum, so its result matters. minizip skips that comparison
+        // when the stored sizes do not match the content, so the length is checked here.
+        isOpen = false
+        try ZipStatus.check(mz_zip_entry_close(zip), isProtected: isProtected)
+        guard received == entry.size else { throw ArchiveError.damaged }
+    }
+
+    private func currentEntry() throws -> ArchiveEntry {
+        var pointer: UnsafeMutablePointer<mz_zip_file>?
+        try ZipStatus.check(mz_zip_entry_get_info(zip, &pointer))
+        guard let info = pointer?.pointee, let name = info.filename else { throw ArchiveError.damaged }
+
+        return ArchiveEntry(
+            id: mz_zip_get_entry(zip),
+            path: String(cString: name),
+            kind: currentKind(),
+            size: info.uncompressed_size,
+            packedSize: info.compressed_size,
+            modified: info.modified_date == 0 ? nil : Date(timeIntervalSince1970: TimeInterval(info.modified_date)),
+            protection: Self.protection(of: info)
+        )
+    }
+
+    private func currentKind() -> ArchiveEntry.Kind {
+        if mz_zip_entry_is_symlink(zip) == MZ_OK { return .link }
+        return mz_zip_entry_is_dir(zip) == MZ_OK ? .folder : .file
+    }
+
+    private static func protection(of info: mz_zip_file) -> ArchiveEntry.Protection {
+        guard info.flag & encryptedFlag != 0 else { return .none }
+        guard info.aes_version != 0 else { return .zipCrypto }
+        // Strength 1, 2 and 3 stand for 128, 192 and 256 bits.
+        return .aes(bits: 64 + 64 * Int(info.aes_strength))
+    }
+}

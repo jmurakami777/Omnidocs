@@ -1,0 +1,84 @@
+name: OmniDocs
+options:
+  bundleIdPrefix: com.omnidocs
+  deploymentTarget:
+    iOS: "18.0"
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+packages:
+  ArchiveEngine:
+    path: Packages/ArchiveEngine
+targets:
+  OmniDocs:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+        excludes: [Tests, Info.plist]
+    dependencies:
+      - package: ArchiveEngine
+        products: [ArchiveCore, ArchiveEngine]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.omnidocs.app
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    # Explained in docs/INFO-PLIST.md. A file type is added in the phase that can open it.
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: OmniDocs
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSSupportsOpeningDocumentsInPlace: true
+        UIFileSharingEnabled: true
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: true
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: ZIP archive
+            CFBundleTypeRole: Editor
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [public.zip-archive]
+          - CFBundleTypeName: RAR archive
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [com.rarlab.rar-archive]
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: com.rarlab.rar-archive
+            UTTypeDescription: RAR archive
+            UTTypeConformsTo: [public.data, public.archive]
+            UTTypeTagSpecification:
+              public.filename-extension: [rar]
+              public.mime-type: [application/vnd.rar, application/x-rar-compressed]
+  OmniDocsTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [App/Tests]
+    dependencies: [{target: OmniDocs}]
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  OmniDocs:
+    build:
+      targets: {OmniDocs: all, OmniDocsTests: [test]}
+    test:
+      targets:
+        - OmniDocsTests
+        - package: ArchiveEngine/ArchiveCoreTests
+        - package: ArchiveEngine/ArchiveEngineTests

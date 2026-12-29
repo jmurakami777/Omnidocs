@@ -1,0 +1,151 @@
+# OmniDocs - instructions for Claude
+
+Offline-first iPhone and iPad app to open, edit, convert and export Word, Excel, PowerPoint, PDF, form and archive files.
+
+Target: iOS 18.0 and later, iPhone and iPad, with Stage Manager, several windows and Apple Pencil.
+
+Status: phase 1, milestone 1.1 (gate).
+
+- Phases, dependencies, acceptance tests: [docs/ROADMAP.md](docs/ROADMAP.md)
+- File types, permissions, entitlements: [docs/INFO-PLIST.md](docs/INFO-PLIST.md)
+
+## Working protocol
+
+1. One phase at a time, and only after the user approves it. Inside a phase, one milestone at a time.
+2. A milestone is done when its tests pass on the build machine, there are no compiler warnings in our own code, and the acceptance points in the roadmap are checked. Report failures with the output.
+3. Never report "works on the phone" from a simulator result. Say which of the two it was.
+4. A gate (marked GATE in the roadmap) comes before the work that depends on it. If a gate fails, stop and present the fallback.
+
+## Where things run
+
+The development PC runs Windows: no Xcode and no Swift toolchain. `xcodebuild` runs only on GitHub's Macs.
+
+| What                                    | Where                    | Speed                 |
+| --------------------------------------- | ------------------------ | --------------------- |
+| Core targets (parsers, formulas, OOXML) | Linux job, `swift test`  | first answer          |
+| Apple targets, app, simulator tests     | Mac job, `xcodebuild`    | slow, Macs are scarce |
+| Touch, Pencil, AirPlay, "Open in"       | real device, by the user | by hand               |
+
+- Every push: `macos-15` image, Xcode 26.3, iOS 18.6 simulator. This is the lowest iOS we can test and the build that ships. 18.0 itself is compiled for, not tested.
+- Every finished milestone: also the `xcode-27` image, iOS 27.2 simulator, the current iOS.
+- Select the Xcode version explicitly in the job. The default on `macos-15` is 16.4, which is too old for our dependencies.
+- Install on the phone: unsigned IPA from the Mac job, signed with Sideloadly.
+
+## Commands
+
+Linux job:
+
+```bash
+swift test --package-path Packages/OfficeEngine
+swift test --package-path Packages/ArchiveEngine --filter ArchiveCoreTests
+```
+
+Mac job. Do not use `swift test` here: the Apple targets import UIKit and do not build for macOS.
+
+```bash
+xcodegen generate
+
+# all tests
+xcodebuild test -project OmniDocs.xcodeproj -scheme OmniDocs \
+  -destination "id=$DEVICE" -derivedDataPath build-test \
+  -resultBundlePath result.xcresult CODE_SIGNING_ALLOWED=NO
+
+# one package
+xcodebuild test -project OmniDocs.xcodeproj -scheme OmniDocs \
+  -destination "id=$DEVICE" -only-testing:ArchiveEngineTests CODE_SIGNING_ALLOWED=NO
+
+# app for the phone, unsigned
+xcodebuild build -project OmniDocs.xcodeproj -scheme OmniDocs -configuration Release \
+  -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO
+```
+
+These commands have not run yet. Milestone 1.1 confirms or corrects them; `-only-testing` needs the package test targets in the scheme.
+
+`$DEVICE` is the id of a simulator the job creates. Run the UI tests on one iPhone and one iPad.
+
+## Folder structure
+
+```text
+omnidocs/
+  CLAUDE.md
+  project.yml                 XcodeGen input. OmniDocs.xcodeproj is generated and git-ignored
+  docs/
+  App/
+    OmniDocsApp.swift         entry point, scenes, dependency wiring
+    Info.plist                written by XcodeGen from project.yml
+    PrivacyInfo.xcprivacy
+    Features/                 one folder per screen group: view + view model
+      FileHub/  ArchiveBrowser/  PDFReader/  WordEditor/
+      SheetEditor/  SlideEditor/  Presenter/  Forms/  Convert/
+    Shared/                   design tokens, reusable views
+    Resources/WordEditor/     bundled web editor (offline)
+  Packages/
+    CoreStorage/  ArchiveEngine/  PDFEngine/
+    OfficeEngine/  FormsEngine/  ConversionEngine/
+  WebEditor/                  source of the web editor, npm lock file
+  TestFiles/                  sample documents, own or freely licensed only
+  .github/workflows/
+```
+
+Never edit `.pbxproj`. To add a file, put it in the right folder; to add a target or package, change `project.yml` or `Package.swift`.
+
+## Packages
+
+Each package has a Core target (Foundation only, runs on Linux) and, where needed, an Apple target.
+
+| Package          | Core target                                                           | Apple target                                                                | May import                 |
+| ---------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------- | -------------------------- |
+| CoreStorage      | `StorageCore`: metadata models, sort and filter, trash rules          | `CoreStorage`: GRDB database, full-text index, bookmarks, file coordination | -                          |
+| ArchiveEngine    | `ArchiveCore`: entry tree, path safety, size limits, RAR volume names | `ArchiveEngine`: minizip-ng, UnrarKit                                       | -                          |
+| PDFEngine        | `PDFCore`: page ranges, edit operations, form field models            | `PDFEngine`: PDFKit, Vision, PencilKit, qpdf                                | -                          |
+| OfficeEngine     | `OOXMLCore`, `WordCore`, `SheetCore`, `SlideCore`                     | `OfficeEngine`: page and slide rendering, old formats                       | -                          |
+| FormsEngine      | `FormsCore`: form schema, validation, responses                       | -                                                                           | OfficeEngine (`SheetCore`) |
+| ConversionEngine | `ConversionCore`: converter protocol, registry, job queue             | `ConversionEngine`: the converters                                          | PDFEngine, OfficeEngine    |
+
+- Engines never import SwiftUI views from the app, and never import each other except as listed.
+- Views talk to view models, view models to protocols, and only `OmniDocsApp.swift` names concrete types.
+- PDF form fields live in PDFEngine, because PDFKit owns them. The form builder lives in FormsEngine.
+- Apple targets are declared inside `#if os(macOS)` in `Package.swift`, so Linux never sees them.
+
+## Coding rules
+
+- SwiftUI first. UIKit only through `UIViewRepresentable` or `UIViewControllerRepresentable`, for `PDFView`, `PKCanvasView`, `WKWebView`, the document picker and Quick Look. One exception: the spreadsheet grid is a `UICollectionView`, because SwiftUI grids cannot freeze panes and scroll 100,000 cells well.
+- MVVM with Clean Architecture boundaries, as in the package table above.
+- Swift 6 language mode, strict concurrency, tools version 6.2 or later.
+- No `!` and no `as!` without a comment directly above that starts with `// SAFETY:` and says why it cannot fail. No `try!`. Same rule for `@unchecked Sendable` and `nonisolated(unsafe)`.
+- File access, parsing, compression and rendering run off the main actor. One `actor` owns each open document or archive. `PDFDocument` and Objective-C handles never leave the actor or the main-actor view that owns them; pass `Sendable` value types across.
+- Long work reports progress and checks `Task.isCancelled` at every entry, page or block of rows. A cancelled job leaves no partial file behind.
+- Write to a temporary file, then replace the original with `NSFileCoordinator`. Never write into the original.
+- Typed errors per package, with a message a user understands. No empty `catch`.
+- Value types by default. Files under 400 lines, 800 at most. Functions under 50 lines.
+- No comments that repeat the code. No debug prints; use `Logger`, never with file contents or passwords.
+
+## Rules that protect the user's documents
+
+1. **Keep what we do not understand.** An Office file is edited in place: unknown parts, elements and attributes are written back unchanged. Never rebuild a file from our own model only.
+2. **Say what is not shown.** SmartArt, macros, tracked changes and similar get a visible placeholder and a note, not silence.
+3. **Unknown formulas keep their formula and the last value from the file.** Never overwrite them with an error or a zero.
+4. **Redaction removes content.** The affected page is rebuilt as an image without the hidden text. A black box over live text is a bug.
+5. **Encryption is proven, not assumed.** Tests read the encryption entry in the saved file. If AES-256 was not written, saving fails with an error.
+
+## Untrusted input
+
+Every opened file is hostile until proven otherwise.
+
+- Archives: reject absolute paths, `..`, and links that leave the target folder. Limit entry count, total size and compression ratio; ask the user above the limit.
+- XML: no external entities, limits on depth and size.
+- Web editor: no network access, strict content policy, scripts only from the app bundle. Pasted HTML is cleaned.
+- Passwords stay in memory for the open document only.
+
+## Tests
+
+- Swift Testing (`@Test`, `#expect`). UI tests use XCTest, because Swift Testing does not cover them.
+- Write the test first for every parser, formula function and archive operation. At least 80% coverage in Core targets.
+- Round trip for every Office format: open, change one thing, save, reopen; every untouched part must be byte-identical or equal as XML.
+- Each fixed bug gets a sample file in `TestFiles/` and a test.
+- Include Turkmen, Russian and Korean text and file names in tests of every format.
+- Never add the user's own documents to `TestFiles/`. If the repository is public, everything in it is public.
+
+## Dependencies
+
+Exact versions only, `Package.resolved` committed. A new dependency needs the user's approval. Licences are listed in the app under Acknowledgements; UnRAR's licence paragraph 2 must be included in full, and its code may not be used to create RAR files.
