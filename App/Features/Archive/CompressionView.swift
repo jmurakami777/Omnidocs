@@ -41,7 +41,7 @@ struct CompressionView: View {
                     }
                 }
                 if let problem = draft.problem {
-                    Text(problem).font(.footnote).foregroundStyle(.secondary).listRowBackground(Color.clear)
+                    Text(problem).font(.footnote).foregroundStyle(Theme.quiet).listRowBackground(Color.clear)
                 }
             }
             .navigationTitle("Compress")

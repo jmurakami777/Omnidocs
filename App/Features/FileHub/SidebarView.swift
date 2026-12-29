@@ -3,35 +3,18 @@ import SwiftUI
 
 struct SidebarView: View {
     @Bindable var hub: HubModel
+    /// On an iPhone the sidebar is a screen of its own and looks like the other screens.
+    let isAlone: Bool
     @State private var isAddingFolder = false
     @State private var showsAbout = false
     @State private var editedTag: TagDraft?
 
     var body: some View {
         List(selection: $hub.section) {
-            Section {
-                link(.files, "folder").fileDropTarget(FilePath())
-                link(.collection(.recents), "clock")
-                link(.collection(.favourites), "star")
-                link(.trash, "trash").accessibilityIdentifier("sidebar.trash")
-            }
-            Section("Other places") {
-                ForEach(hub.folders) { place in
-                    link(.folder(place.path), "folder.badge.person.crop")
-                        .fileDropTarget(place.path)
-                        .contextMenu {
-                            Button("Remove from OmniDocs", systemImage: "minus.circle") {
-                                Task { await hub.removePlace(place) }
-                            }
-                        }
-                }
-                Button("Add a folder", systemImage: "plus") { isAddingFolder = true }
-            }
-            Section("Tags") {
-                ForEach(hub.tags) { tag in tagLink(tag) }
-                Button("New tag", systemImage: "plus") { editedTag = TagDraft() }
-            }
+            sections.listRowBackground(isAlone ? Theme.paper : nil)
         }
+        .scrollContentBackground(.hidden)
+        .background(Theme.desk)
         .navigationTitle("OmniDocs")
         .toolbar {
             Button("About OmniDocs", systemImage: "info.circle") { showsAbout = true }
@@ -45,6 +28,31 @@ struct SidebarView: View {
         .sheet(isPresented: $showsAbout) { AboutView() }
         .sheet(item: $editedTag) { draft in
             TagEditor(draft: draft) { changed in Task { await save(changed) } }
+        }
+    }
+
+    @ViewBuilder private var sections: some View {
+        Section {
+            link(.files, "folder").fileDropTarget(FilePath())
+            link(.collection(.recents), "clock")
+            link(.collection(.favourites), "star")
+            link(.trash, "trash").accessibilityIdentifier("sidebar.trash")
+        }
+        Section("Other places") {
+            ForEach(hub.folders) { place in
+                link(.folder(place.path), "folder.badge.person.crop")
+                    .fileDropTarget(place.path)
+                    .contextMenu {
+                        Button("Remove from OmniDocs", systemImage: "minus.circle") {
+                            Task { await hub.removePlace(place) }
+                        }
+                    }
+            }
+            Button("Add a folder", systemImage: "plus") { isAddingFolder = true }
+        }
+        Section("Tags") {
+            ForEach(hub.tags) { tag in tagLink(tag) }
+            Button("New tag", systemImage: "plus") { editedTag = TagDraft() }
         }
     }
 

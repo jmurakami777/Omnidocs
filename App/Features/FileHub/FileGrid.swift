@@ -47,9 +47,9 @@ private struct FileCard: View {
                     .lineLimit(2)
                     .truncationMode(.middle)
                     .multilineTextAlignment(.center)
-                Text(item.isFolder ? item.dateText : item.sizeText)
+                Text(item.isFolder ? item.shortDateText : item.sizeText)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.quiet)
                     .lineLimit(1)
                 FileMarksView(item: item)
             }

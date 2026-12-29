@@ -6,6 +6,7 @@ import SwiftUI
 struct HubView: View {
     @Environment(AppServices.self) private var services
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.horizontalSizeClass) private var width
     @State private var hub: HubModel
     @State private var column = NavigationSplitViewColumn.detail
 
@@ -17,7 +18,7 @@ struct HubView: View {
 
     var body: some View {
         NavigationSplitView(preferredCompactColumn: $column) {
-            SidebarView(hub: hub)
+            SidebarView(hub: hub, isAlone: width == .compact)
         } detail: {
             NavigationStack(path: $hub.path) {
                 root.navigationDestination(for: HubLocation.self) { screen(for: $0) }

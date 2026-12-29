@@ -65,7 +65,7 @@ struct TrashScreen: View {
                 Text(item.name).lineLimit(2).truncationMode(.middle)
                 Text("Deleted \(item.deleted.formatted(date: .abbreviated, time: .shortened))")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.quiet)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Button("Restore") { Task { await model.restore([item]) } }

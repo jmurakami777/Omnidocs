@@ -76,7 +76,8 @@ struct TrashStoreTests {
     }
 
     @Test func offersTheFileEvenWithoutItsDescription() throws {
-        let item = try trash.discard(folder.file("Справка.txt", "1"), origin: FilePath(.workspace, ["x", "Справка.txt"]))
+        let origin = FilePath(.workspace, ["x", "Справка.txt"])
+        let item = try trash.discard(folder.file("Справка.txt", "1"), origin: origin)
         try folder.file("Trash/\(item.id.uuidString)/info.json", "damaged")
         try folder.file("Trash/not a deleted file")
 
