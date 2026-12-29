@@ -164,20 +164,23 @@ struct MarkStore: Sendable {
 
     // MARK: Changes made by other apps
 
-    func known(in place: Place) throws -> [KnownFile] {
-        try database.read { database in
+    /// All files below the folder that carry something.
+    func known(in folder: FilePath) throws -> [KnownFile] {
+        let tree = Subtree(folder)
+        let files = try database.read { database in
             try Row.fetchAll(
-                database, sql: "SELECT id, path, number, created FROM file WHERE place = ?",
-                arguments: [place.description]
+                database, sql: "SELECT id, path, number, created FROM file WHERE \(tree.condition)",
+                arguments: tree.arguments
             ).map { row in
                 KnownFile(
                     id: row["id"],
-                    path: FilePath(place, string: row["path"]),
+                    path: FilePath(folder.place, string: row["path"]),
                     number: UInt64(bitPattern: row["number"]),
                     created: (row["created"] as Double?).map(Date.init(timeIntervalSince1970:))
                 )
             }
         }
+        return files.filter { $0.path.isInside(folder) }
     }
 
     func apply(_ changes: Reconciliation) throws {

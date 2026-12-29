@@ -6,21 +6,24 @@ public struct WorkFolder: Sendable {
     public let url: URL
 
     public init(for target: URL) throws {
-        let manager = FileManager.default
-        let folder = try? manager.url(
+        let folder = try? FileManager.default.url(
             for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: target, create: true
         )
-        if let folder {
-            url = folder
-            return
-        }
-        // A drive or a cloud service may not offer one. Then the last step is a copy.
-        url = manager.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        self = try folder.map(WorkFolder.init(url:)) ?? WorkFolder(hiddenIn: target)
+    }
+
+    /// For a drive or a cloud service that offers no such folder: one inside the target that no list shows.
+    public init(hiddenIn target: URL) throws {
+        url = target.appendingPathComponent(".\(UUID().uuidString)", isDirectory: true)
         do {
-            try manager.createDirectory(at: url, withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
         } catch {
             throw StorageError(error, name: target.lastPathComponent)
         }
+    }
+
+    private init(url: URL) {
+        self.url = url
     }
 
     /// Returns a copy that has everything the original has, or throws.

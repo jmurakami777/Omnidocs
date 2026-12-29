@@ -85,6 +85,21 @@ struct FolderListingTests {
         #expect(try !FolderListing.isComplete(folder.file("a.txt", "12"), of: folder.file("b.txt", "2")))
     }
 
+    @Test func noticesANewVersionOfTheSameLength() throws {
+        let file = try folder.file("x/a.txt", "1")
+        let x = folder.url.appendingPathComponent("x")
+        let states = try [x, file].map(FolderListing.state)
+        #expect(try [x, file].map(FolderListing.state) == states)
+
+        try folder.file("x/a.txt", "2")
+        try FileManager.default.setAttributes([.modificationDate: Date.now + 5], ofItemAtPath: file.path)
+        #expect(try FolderListing.state(of: x) != states[0])
+        #expect(try FolderListing.state(of: file) != states[1])
+
+        let missing = folder.url.appendingPathComponent("missing")
+        #expect(throws: StorageError.notFound("missing")) { try FolderListing.state(of: missing) }
+    }
+
     @Test func aFolderItCannotReadMakesTheScanIncomplete() throws {
         try folder.file("a.txt")
         let locked = try folder.folder("locked")

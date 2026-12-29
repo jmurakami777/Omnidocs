@@ -24,23 +24,28 @@ public enum FileOperations {
         let folder = item.deletingLastPathComponent()
         let target = folder.appendingPathComponent(name)
         do {
-            guard name.lowercased() == oldName.lowercased() else {
-                try FileManager.default.moveItem(at: item, to: target)
-                return target
-            }
-            // Where case does not count, "Report" and "report" are the same file, so a step in between is needed.
-            let between = folder.appendingPathComponent(".\(UUID().uuidString)")
-            try FileManager.default.moveItem(at: item, to: between)
             do {
-                try FileManager.default.moveItem(at: between, to: target)
-            } catch {
-                try FileManager.default.moveItem(at: between, to: item)
-                throw error
+                try FileManager.default.moveItem(at: item, to: target)
+            } catch let error as CocoaError
+                where error.code == .fileWriteFileExists && name.lowercased() == oldName.lowercased() {
+                // Where case does not count, "Report" and "report" are the same file.
+                try changeCase(of: item, to: target)
             }
             return target
         } catch {
             let error = StorageError(error, name: oldName)
             throw error == .nameTaken(oldName) ? .nameTaken(name) : error
+        }
+    }
+
+    private static func changeCase(of item: URL, to target: URL) throws {
+        let between = item.deletingLastPathComponent().appendingPathComponent(".\(UUID().uuidString)")
+        try FileManager.default.moveItem(at: item, to: between)
+        do {
+            try FileManager.default.moveItem(at: between, to: target)
+        } catch {
+            try FileManager.default.moveItem(at: between, to: item)
+            throw error
         }
     }
 
