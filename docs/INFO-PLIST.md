@@ -117,7 +117,9 @@ Only RAR is imported. Apple does not list a RAR type; the identifier below is th
 
 **Check in phase 1:** a test asks iOS (`UTType(filenameExtension:)`) for the identifier of all ten extensions. I confirmed `public.zip-archive`, `com.adobe.pdf`, the CSV type, `.doc` and `.xls` in Apple's documents; the three `org.openxmlformats` names and `.ppt` are the usual ones but are proven by this test. If iOS answers differently, that type is corrected or imported too.
 
-No exported types: form templates live in the app's database and have no file format of their own.
+## Exported types (`UTExportedTypeDeclarations`)
+
+Only `com.omnidocs.file-path`: it tells our own windows which file is being dragged, so that a file dropped inside the app is moved and not copied. No file has this type. Form templates live in the app's database and have no file format of their own.
 
 ## Other keys
 

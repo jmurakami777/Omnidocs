@@ -13,7 +13,7 @@ struct TagSelection: Equatable {
         let sets = items.map { Set($0.tags.map(\.id)) }
         let onAll = sets.dropFirst().reduce(sets.first ?? []) { $0.intersection($1) }
         self.onAll = onAll
-        onSome = sets.reduce([]) { $0.union($1) }.subtracting(onAll)
+        onSome = Set(sets.joined()).subtracting(onAll)
     }
 
     func state(of tag: Tag) -> State {

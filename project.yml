@@ -79,7 +79,10 @@ targets:
     type: bundle.unit-test
     platform: iOS
     sources: [App/Tests]
-    dependencies: [{target: OmniDocs}]
+    dependencies:
+      - target: OmniDocs
+      - package: CoreStorage
+        products: [StorageTestSupport]
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
