@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import StorageCore
+import TextCore
 
 /// The files in one folder or collection, as the user wants to see them, and which of them are selected.
 @MainActor

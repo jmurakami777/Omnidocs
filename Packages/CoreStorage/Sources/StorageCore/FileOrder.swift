@@ -1,4 +1,5 @@
 import Foundation
+import TextCore
 
 public struct FileOrder: Equatable, Codable, Sendable {
     public enum Key: String, CaseIterable, Codable, Sendable {

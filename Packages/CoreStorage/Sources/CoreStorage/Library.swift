@@ -15,7 +15,7 @@ public final class Library: FileLibrary {
     /// Lists stay quick while the other worker is busy.
     let reader = FileWorker()
     /// Everything that changes something goes through this one, one after the other.
-    private let writer = FileWorker()
+    let writer = FileWorker()
     let searcher = FileWorker()
 
     /// `workspace` is the folder the user sees, `support` a hidden one for the database and the trash.
@@ -332,7 +332,7 @@ public final class Library: FileLibrary {
 
     // MARK: Helpers
 
-    private func location(of path: FilePath) async throws -> URL {
+    func location(of path: FilePath) async throws -> URL {
         try await reader.run { [locations] in try locations.url(of: path) }
     }
 

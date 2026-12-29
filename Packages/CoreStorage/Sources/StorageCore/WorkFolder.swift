@@ -9,11 +9,13 @@ public struct WorkFolder: Sendable {
 
     public let url: URL
 
+    /// - Parameter target: a folder that gets something new, or a file that is replaced.
     public init(for target: URL) throws {
         let folder = try? FileManager.default.url(
             for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: target, create: true
         )
-        self = try folder.map(WorkFolder.init(url:)) ?? WorkFolder(hiddenIn: target)
+        let parent = FileOperations.isFolder(target) ? target : target.deletingLastPathComponent()
+        self = try folder.map(WorkFolder.init(url:)) ?? WorkFolder(hiddenIn: parent)
     }
 
     /// For a drive or a cloud service that offers no such folder: one inside the target that no list shows.

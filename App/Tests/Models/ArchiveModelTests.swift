@@ -12,7 +12,7 @@ struct ArchiveModelTests {
 
     init() async throws {
         storage = try await TestLibrary()
-        hub = HubModel(library: storage.library, tools: Archiver(), jobs: JobCenter())
+        hub = HubModel(library: storage.library, tools: Archiver(), pdf: TestPDF(), jobs: JobCenter())
     }
 
     private func path(_ string: String) -> FilePath {

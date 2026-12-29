@@ -2,7 +2,7 @@ import Foundation
 import GRDB
 import StorageCore
 
-/// Tags, favourites and "last opened". A file without any of these has no row.
+/// Tags, favourites, "last opened" and what screens remember. A file without any of these has no row.
 struct MarkStore: Sendable {
     private static let recentLimit = 50
 
@@ -25,12 +25,33 @@ struct MarkStore: Sendable {
         }
     }
 
-    /// The marks of one item and, for a folder, of everything inside it.
+    /// All marks of one item and, for a folder, of everything inside it.
     func marks(inside path: FilePath) throws -> [FilePath: FileMarks] {
         try database.read { database in
             let tree = Subtree(path)
             let found = try Self.files(in: database, where: tree.condition, tree.arguments)
-            return Dictionary(uniqueKeysWithValues: found.map { ($0.path, $0.marks) })
+            let rows = try Row.fetchAll(
+                database, sql: "SELECT path, memory FROM file WHERE memory IS NOT NULL AND \(tree.condition)",
+                arguments: tree.arguments
+            )
+            let memories = Dictionary(uniqueKeysWithValues: rows.map { row -> (FilePath, Data) in
+                (FilePath(path.place, string: row["path"]), row["memory"])
+            })
+            return Dictionary(uniqueKeysWithValues: found.map { file in
+                let marks = file.marks
+                return (file.path, FileMarks(
+                    isFavourite: marks.isFavourite, tags: marks.tags, memory: memories[file.path]
+                ))
+            })
+        }
+    }
+
+    func memory(of path: FilePath) throws -> Data? {
+        try database.read { database in
+            try Data.fetchOne(
+                database, sql: "SELECT memory FROM file WHERE place = ? AND path = ?",
+                arguments: [path.place.description, path.key]
+            )
         }
     }
 
@@ -102,6 +123,27 @@ struct MarkStore: Sendable {
         }
     }
 
+    func remember(_ memory: Data?, for path: FilePath, _ entry: FolderEntry) throws {
+        try database.write { database in
+            let id = try Self.row(for: path, entry, in: database)
+            try database.execute(sql: "UPDATE file SET memory = ? WHERE id = ?", arguments: [memory, id])
+            try Self.removeUnmarked(in: database)
+        }
+    }
+
+    /// A saved file is a new one for the file system. Its marks stay with it.
+    func update(_ path: FilePath, to entry: FolderEntry) throws {
+        try database.write { database in
+            try database.execute(
+                sql: "UPDATE file SET number = ?, created = ? WHERE place = ? AND path = ?",
+                arguments: [
+                    Int64(bitPattern: entry.number), entry.created?.timeIntervalSince1970,
+                    path.place.description, path.key,
+                ]
+            )
+        }
+    }
+
     func markOpened(_ path: FilePath, _ entry: FolderEntry, now: Date = .now) throws {
         try database.write { database in
             let id = try Self.row(for: path, entry, in: database)
@@ -145,9 +187,10 @@ struct MarkStore: Sendable {
             for (path, marks) in marks {
                 guard let entry = files[path] else { continue }
                 let id = try Self.row(for: path, entry, in: database)
-                if marks.isFavourite {
-                    try database.execute(sql: "UPDATE file SET isFavourite = TRUE WHERE id = ?", arguments: [id])
-                }
+                try database.execute(
+                    sql: "UPDATE file SET isFavourite = ?, memory = ? WHERE id = ?",
+                    arguments: [marks.isFavourite, marks.memory, id]
+                )
                 for tag in marks.tags {
                     try database.execute(
                         sql: "INSERT OR IGNORE INTO tag (name, color) VALUES (?, ?)",
@@ -224,7 +267,7 @@ struct MarkStore: Sendable {
 
     private static func removeUnmarked(in database: Database) throws {
         try database.execute(sql: """
-            DELETE FROM file WHERE NOT isFavourite AND opened IS NULL
+            DELETE FROM file WHERE NOT isFavourite AND opened IS NULL AND memory IS NULL
                 AND NOT EXISTS (SELECT 1 FROM fileTag WHERE fileId = file.id)
             """)
     }

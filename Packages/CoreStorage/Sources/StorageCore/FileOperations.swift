@@ -1,6 +1,6 @@
 import Foundation
 
-/// Work on files, without any knowledge of tags or windows. Nothing here overwrites an existing file.
+/// Work on files, without any knowledge of tags or windows.
 /// Every function blocks until it is done.
 public enum FileOperations {
     private static let maximumNumber = 10_000
@@ -74,6 +74,16 @@ public enum FileOperations {
         let work = try WorkFolder(for: folder)
         defer { work.remove() }
         return try move(work.copy(item), into: folder, as: name)
+    }
+
+    /// Puts a new version in the place of a file in one step, so that nobody ever sees half of it. What other
+    /// apps attached to the file stays. This is the only function that overwrites something.
+    public static func replace(_ file: URL, with new: URL) throws {
+        do {
+            _ = try FileManager.default.replaceItemAt(file, withItemAt: new)
+        } catch {
+            throw StorageError(error, name: file.lastPathComponent)
+        }
     }
 
     public static func remove(_ item: URL) throws {

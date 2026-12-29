@@ -1,3 +1,5 @@
+import TextCore
+
 /// A file that was found by its name or by the text in it.
 public struct SearchHit: Equatable, Sendable {
     public let item: FileItem

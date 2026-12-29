@@ -64,6 +64,9 @@ enum LibraryDatabase {
                 );
                 """)
         }
+        migrator.registerMigration("what screens remember") { database in
+            try database.execute(sql: "ALTER TABLE file ADD COLUMN memory BLOB")
+        }
         return migrator
     }
 }

@@ -1,6 +1,7 @@
 import ArchiveCore
 import Foundation
 import Observation
+import PDFCore
 import StorageCore
 
 /// One window of the file hub: where the user is, and everything that can be done with files there.
@@ -34,6 +35,8 @@ final class HubModel {
     var preview: URL? {
         didSet { if preview == nil { previewCopy = nil } }
     }
+    /// The document that covers the window.
+    var document: PDFModel?
     /// A file from an archive. It is deleted as soon as nobody looks at it any more.
     @ObservationIgnored private var previewCopy: TemporaryCopy?
     /// What the user has tapped and is still waiting for.
@@ -45,10 +48,15 @@ final class HubModel {
     let library: any FileLibrary
     let jobs: JobCenter
     let archives: ArchiveContext
+    private let pdf: any PDFTools
 
-    init(library: any FileLibrary, tools: any ArchiveTools, jobs: JobCenter, start: FilePath = FilePath()) {
+    init(
+        library: any FileLibrary, tools: any ArchiveTools, pdf: any PDFTools, jobs: JobCenter,
+        start: FilePath = FilePath()
+    ) {
         self.library = library
         self.jobs = jobs
+        self.pdf = pdf
         archives = ArchiveContext(library: library, tools: tools, jobs: jobs)
         show(start)
     }
@@ -132,6 +140,9 @@ final class HubModel {
         if ArchiveFormat.canOpen(fileExtension: FileName.split(file.name).fileExtension) {
             if case .archive(let open, nil) = path.last, open.file == file { return }
             path.append(.archive(archive(file), folder: nil))
+        } else if FileKind(fileExtension: FileName.split(file.name).fileExtension) == .pdf {
+            opening?.task.cancel()
+            if document?.path != file { document = PDFModel(path: file, library: library, tools: pdf) }
         } else {
             let isShown = await open(file) {
                 try await isDownloaded

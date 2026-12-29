@@ -25,6 +25,14 @@ enum Coordination {
         }
     }
 
+    static func replacing<Value>(_ file: URL, _ work: (URL) throws -> Value) throws -> Value {
+        try run { coordinator, error, result in
+            coordinator.coordinate(writingItemAt: file, options: .forReplacing, error: error) { url in
+                result = Result { try work(url) }
+            }
+        }
+    }
+
     static func deleting<Value>(_ file: URL, _ work: (URL) throws -> Value) throws -> Value {
         try run { coordinator, error, result in
             coordinator.coordinate(writingItemAt: file, options: .forDeleting, error: error) { url in
@@ -55,6 +63,7 @@ enum Coordination {
     #else
     static func reading<Value>(_ file: URL, _ work: (URL) throws -> Value) throws -> Value { try work(file) }
     static func moving(_ file: URL, _ work: (URL) throws -> URL) throws -> URL { try work(file) }
+    static func replacing<Value>(_ file: URL, _ work: (URL) throws -> Value) throws -> Value { try work(file) }
     static func deleting<Value>(_ file: URL, _ work: (URL) throws -> Value) throws -> Value { try work(file) }
     static func adding<Value>(to folder: URL, _ work: (URL) throws -> Value) throws -> Value { try work(folder) }
     #endif

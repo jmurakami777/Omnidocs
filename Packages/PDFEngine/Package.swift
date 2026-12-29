@@ -12,10 +12,14 @@ let package = Package(
     platforms: [.iOS(.v18)],
     products: [
         .library(name: "PDFCore", targets: ["PDFCore"]),
+        .library(name: "PDFEngine", targets: ["PDFEngine"]),
         .library(name: "PDFSecurity", targets: ["PDFSecurity"]),
     ],
+    dependencies: [.package(path: "../TextCore")],
     targets: [
-        .target(name: "PDFCore"),
+        .target(name: "PDFCore", dependencies: ["TextCore"]),
+        // PDFKit, PencilKit and Vision. Empty on Linux.
+        .target(name: "PDFEngine", dependencies: ["PDFCore", "TextCore"]),
         .target(
             name: "CQpdf",
             exclude: ["README.md", "qpdf/LICENSE.txt", "qpdf/NOTICE.md"]
@@ -35,7 +39,7 @@ let package = Package(
             linkerSettings: [.linkedLibrary("z"), .linkedLibrary("c++", .when(platforms: [.iOS]))]
         ),
         .target(name: "PDFSecurity", dependencies: ["PDFCore", "CQpdf"]),
-        .testTarget(name: "PDFCoreTests", dependencies: ["PDFCore"]),
+        .testTarget(name: "PDFCoreTests", dependencies: ["PDFCore", "TextCore"]),
         .testTarget(
             name: "PDFSecurityTests",
             dependencies: ["PDFCore", "PDFSecurity"],

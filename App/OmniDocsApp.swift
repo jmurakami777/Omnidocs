@@ -1,12 +1,15 @@
 import ArchiveEngine
 import CoreStorage
+import PDFEngine
 import StorageCore
 import SwiftUI
 
 /// The only place that knows the concrete types behind the protocols.
 @main
 struct OmniDocsApp: App {
-    @State private var launch = LaunchModel(archives: Archiver(), open: OmniDocsApp.openLibrary)
+    @State private var launch = LaunchModel(
+        archives: Archiver(), pdf: PDFKitTools(), open: OmniDocsApp.openLibrary
+    )
 
     init() {
         Theme.useSerifTitles()

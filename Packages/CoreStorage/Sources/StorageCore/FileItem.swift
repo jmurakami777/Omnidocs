@@ -20,10 +20,13 @@ public struct Tag: Identifiable, Hashable, Codable, Sendable {
 public struct FileMarks: Equatable, Codable, Sendable {
     public let isFavourite: Bool
     public let tags: [Tag]
+    /// What a screen remembers about the file. Lists leave it out.
+    public let memory: Data?
 
-    public init(isFavourite: Bool = false, tags: [Tag] = []) {
+    public init(isFavourite: Bool = false, tags: [Tag] = [], memory: Data? = nil) {
         self.isFavourite = isFavourite
         self.tags = tags
+        self.memory = memory
     }
 
     public static let none = FileMarks()

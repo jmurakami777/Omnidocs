@@ -22,12 +22,13 @@ let package = Package(
         .target(name: "StorageCore", dependencies: ["TextCore"]),
         .target(
             name: "CoreStorage",
-            dependencies: ["StorageCore", .product(name: "GRDB", package: "GRDB.swift")]
+            dependencies: ["StorageCore", "TextCore", .product(name: "GRDB", package: "GRDB.swift")]
         ),
         .target(name: "StorageTestSupport", path: "Tests/StorageTestSupport"),
         .testTarget(name: "StorageCoreTests", dependencies: ["StorageCore", "StorageTestSupport"]),
         .testTarget(name: "CoreStorageTests", dependencies: [
-            "CoreStorage", "StorageCore", "StorageTestSupport", .product(name: "GRDB", package: "GRDB.swift"),
+            "CoreStorage", "StorageCore", "StorageTestSupport", "TextCore",
+            .product(name: "GRDB", package: "GRDB.swift"),
         ]),
     ],
     swiftLanguageModes: [.v6]

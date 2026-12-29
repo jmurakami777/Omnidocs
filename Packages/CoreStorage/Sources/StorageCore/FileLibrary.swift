@@ -54,6 +54,18 @@ public protocol FileLibrary: Sendable {
     func create(
         in folder: FilePath, _ work: @escaping @Sendable (URL) async throws -> [URL]
     ) async throws -> [FilePath]
+    /// What a file is like now. Saving makes it different, also in another app.
+    func state(of path: FilePath) async throws -> ItemState
+    /// Puts a new version in the place of a file, at once or not at all. Tags and favourites stay. `work` gets an
+    /// empty folder and returns the new version.
+    /// - Parameter state: what the file was like when it was read. If it is different now, nothing happens except
+    ///   `StorageError.savedElsewhere`. Nil replaces the file in any case.
+    func replace(
+        _ path: FilePath, expecting state: ItemState?, _ work: @escaping @Sendable (URL) async throws -> URL
+    ) async throws -> ItemState
+    /// What a screen has remembered about a file, such as the open page. It stays when the file moves.
+    func memory(of path: FilePath) async throws -> Data?
+    func remember(_ memory: Data?, for path: FilePath) async throws
     /// In bytes, or nil if the place does not tell.
     func freeSpace(in folder: FilePath) async -> Int64?
 

@@ -1,6 +1,7 @@
 import Foundation
 import GRDB
 import StorageCore
+import TextCore
 
 /// What the search knows about the names and texts of files. All of it can be built again from the files.
 struct SearchIndex: Sendable {

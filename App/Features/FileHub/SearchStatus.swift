@@ -1,5 +1,6 @@
 import StorageCore
 import SwiftUI
+import TextCore
 
 /// Tells whether the list is complete, and what it leaves out.
 struct SearchStatus: View {

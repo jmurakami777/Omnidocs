@@ -1,5 +1,6 @@
 import Foundation
 import StorageCore
+import TextCore
 
 /// Finding files by their names and by the text in them.
 extension Library {

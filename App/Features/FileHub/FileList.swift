@@ -1,5 +1,6 @@
 import StorageCore
 import SwiftUI
+import TextCore
 
 /// Files as lines. With enough room there is a column for each detail, and a tap on its title sorts.
 struct FileList: View {

@@ -33,6 +33,10 @@ targets:
         products: [ArchiveCore, ArchiveEngine]
       - package: CoreStorage
         products: [StorageCore, CoreStorage]
+      - package: PDFEngine
+        products: [PDFCore, PDFEngine, PDFSecurity]
+      - package: TextCore
+        products: [TextCore]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.omnidocs.app

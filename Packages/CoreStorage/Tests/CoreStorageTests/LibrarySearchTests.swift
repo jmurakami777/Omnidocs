@@ -4,6 +4,7 @@ import StorageCore
 import StorageTestSupport
 import Synchronization
 import Testing
+import TextCore
 
 struct LibrarySearchTests {
     private let folder: TemporaryFolder
