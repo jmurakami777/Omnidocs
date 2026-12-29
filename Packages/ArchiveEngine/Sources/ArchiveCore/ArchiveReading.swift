@@ -4,10 +4,16 @@ public struct ArchiveContents: Equatable, Sendable {
     public let entries: [ArchiveEntry]
     /// How the names were read when the archive does not say it. nil when all of them are certain.
     public let nameEncoding: NameEncoding?
+    /// How large the archive itself is, with all its parts.
+    public let packedSize: Int64
 
-    public init(entries: [ArchiveEntry], nameEncoding: NameEncoding?) {
+    /// - Parameter parts: the files that belong to the archive.
+    public init(entries: [ArchiveEntry], nameEncoding: NameEncoding?, parts: [URL]) {
         self.entries = entries
         self.nameEncoding = nameEncoding
+        packedSize = parts.reduce(0) { sum, part in
+            sum + Int64((try? part.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+        }
     }
 }
 
@@ -21,6 +27,7 @@ public protocol ArchiveReading: Sendable {
 
     /// Writes the entries into `folder`, which must be empty and belong to the caller. When this fails or is
     /// cancelled, only a part of the files is there, and the caller removes the folder.
+    /// - Parameter entries: from `contents` of this reader.
     func extract(
         _ entries: [ArchiveEntry], to folder: URL, password: String?, progress: @escaping ArchiveProgress
     ) async throws

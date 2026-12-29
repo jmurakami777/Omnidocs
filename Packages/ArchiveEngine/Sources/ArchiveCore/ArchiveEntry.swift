@@ -19,7 +19,6 @@ public struct ArchiveEntry: Identifiable, Equatable, Sendable {
     public let path: String
     public let kind: Kind
     public let size: Int64
-    public let packedSize: Int64
     public let modified: Date?
     public let protection: Protection
 
@@ -28,7 +27,6 @@ public struct ArchiveEntry: Identifiable, Equatable, Sendable {
         path: String,
         kind: Kind,
         size: Int64,
-        packedSize: Int64,
         modified: Date?,
         protection: Protection
     ) {
@@ -36,15 +34,11 @@ public struct ArchiveEntry: Identifiable, Equatable, Sendable {
         self.path = path
         self.kind = kind
         self.size = size
-        self.packedSize = packedSize
         self.modified = modified
         self.protection = protection
     }
 
     public func named(_ path: String) -> ArchiveEntry {
-        ArchiveEntry(
-            id: id, path: path, kind: kind, size: size, packedSize: packedSize, modified: modified,
-            protection: protection
-        )
+        ArchiveEntry(id: id, path: path, kind: kind, size: size, modified: modified, protection: protection)
     }
 }

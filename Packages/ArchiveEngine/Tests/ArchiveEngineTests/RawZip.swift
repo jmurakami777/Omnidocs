@@ -57,20 +57,3 @@ struct RawZip {
         bytes.add16(UInt16(name.count), 0)
     }
 }
-
-/// Numbers in ZIP files start with the lowest byte.
-private struct Bytes {
-    private(set) var data = Data()
-
-    mutating func add16(_ numbers: UInt16...) {
-        for number in numbers { withUnsafeBytes(of: number.littleEndian) { data.append(contentsOf: $0) } }
-    }
-
-    mutating func add32(_ numbers: UInt32...) {
-        for number in numbers { withUnsafeBytes(of: number.littleEndian) { data.append(contentsOf: $0) } }
-    }
-
-    mutating func add(_ bytes: some Sequence<UInt8>) {
-        data.append(contentsOf: bytes)
-    }
-}

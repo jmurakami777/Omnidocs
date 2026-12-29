@@ -8,7 +8,7 @@ struct ArchiveTreeTests {
         protection: ArchiveEntry.Protection = .none
     ) -> ArchiveEntry {
         ArchiveEntry(
-            id: id, path: path, kind: kind, size: kind == .file ? size : 0, packedSize: 5,
+            id: id, path: path, kind: kind, size: kind == .file ? size : 0,
             modified: Date(timeIntervalSince1970: Double(id)), protection: protection
         )
     }

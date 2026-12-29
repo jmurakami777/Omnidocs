@@ -1,28 +1,19 @@
 // swift-tools-version: 6.2
 import PackageDescription
 
-var dependencies: [Package.Dependency] = []
-var engineDependencies: [Target.Dependency] = ["ArchiveCore", "CMinizip"]
-var testDependencies: [Target.Dependency] = ["ArchiveCore", "ArchiveEngine"]
-
-// RAR needs Objective-C, so it exists on Apple systems only. ZIP is also built and tested on Linux,
-// there with the encryption of OpenSSL instead of Apple's.
+// ZIP uses the encryption of Apple, and on Linux, where the tests also run, that of OpenSSL.
 #if os(macOS)
 let foreignCrypto = "mz_crypt_openssl.c"
-let rarSources: [String] = []
-let rarTests: [String] = []
-// The commit of 2.11.0-beta2. A tag can be moved, a commit cannot.
-dependencies.append(.package(
-    url: "https://github.com/abbeycode/UnrarKit.git",
-    revision: "20b280e062395b559097e734d3af3500e5b78da9"
-))
-engineDependencies.append(.product(name: "UnrarKit", package: "UnrarKit"))
-testDependencies.append(.product(name: "UnrarKit", package: "UnrarKit"))
 #else
 let foreignCrypto = "mz_crypt_apple.c"
-let rarSources = ["RarReader.swift"]
-let rarTests = ["RarInterfaceTests.swift", "RarTests.swift"]
 #endif
+
+// Other files of UnRAR include these. They must not be built on their own.
+let unrarIncludes = [
+    "arccmt", "arcread", "blake2s_sse", "blake2sp", "cmdfilter", "cmdmix", "coder", "crypt1", "crypt2", "crypt3",
+    "crypt5", "dll", "hardlinks", "log", "model", "suballoc", "uicommon", "uisilent", "ulinks", "unpack15",
+    "unpack20", "unpack30", "unpack50", "unpack50frag", "unpackinline", "uowners", "win32stm",
+]
 
 let package = Package(
     name: "ArchiveEngine",
@@ -31,7 +22,6 @@ let package = Package(
         .library(name: "ArchiveCore", targets: ["ArchiveCore"]),
         .library(name: "ArchiveEngine", targets: ["ArchiveEngine"]),
     ],
-    dependencies: dependencies,
     targets: [
         .target(name: "ArchiveCore"),
         .target(
@@ -55,14 +45,26 @@ let package = Package(
                 .linkedFramework("CoreFoundation", .when(platforms: [.iOS])),
             ]
         ),
-        .target(name: "ArchiveEngine", dependencies: engineDependencies, exclude: rarSources),
+        .target(
+            name: "CUnrar",
+            exclude: ["README.md", "unrar/license.txt", "unrar/acknow.txt"] + unrarIncludes.map { "unrar/\($0).cpp" },
+            cxxSettings: [
+                .define("RARDLL"),
+                .define("SILENT"),
+                // One error state per thread, see CUnrar.cpp.
+                .define("ErrHandler", to: "(*rar_error_handler())"),
+                .disableWarning("everything"),
+            ],
+            linkerSettings: [.linkedLibrary("c++", .when(platforms: [.iOS]))]
+        ),
+        .target(name: "ArchiveEngine", dependencies: ["ArchiveCore", "CMinizip", "CUnrar"]),
         .testTarget(name: "ArchiveCoreTests", dependencies: ["ArchiveCore"]),
         .testTarget(
             name: "ArchiveEngineTests",
-            dependencies: testDependencies,
-            exclude: rarTests,
+            dependencies: ["ArchiveCore", "ArchiveEngine"],
             resources: [.copy("Samples")]
         ),
     ],
-    swiftLanguageModes: [.v6]
+    swiftLanguageModes: [.v6],
+    cxxLanguageStandard: .gnucxx14
 )

@@ -70,3 +70,20 @@ func crc32(_ data: Data) -> UInt32 {
         }
     }
 }
+
+/// Puts files together. Numbers in ZIP and RAR files start with the lowest byte.
+struct Bytes {
+    private(set) var data = Data()
+
+    mutating func add16(_ numbers: UInt16...) {
+        for number in numbers { withUnsafeBytes(of: number.littleEndian) { data.append(contentsOf: $0) } }
+    }
+
+    mutating func add32(_ numbers: UInt32...) {
+        for number in numbers { withUnsafeBytes(of: number.littleEndian) { data.append(contentsOf: $0) } }
+    }
+
+    mutating func add(_ bytes: some Sequence<UInt8>) {
+        data.append(contentsOf: bytes)
+    }
+}

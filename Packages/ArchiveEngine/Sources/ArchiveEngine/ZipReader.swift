@@ -25,7 +25,8 @@ public actor ZipReader: ArchiveReading {
         let used = guess == nil ? nil : encoding ?? guess
         return ArchiveContents(
             entries: stored.map { $0.entry.named(NameDecoder.decode($0.name, as: used)) },
-            nameEncoding: used
+            nameEncoding: used,
+            parts: [url]
         )
     }
 

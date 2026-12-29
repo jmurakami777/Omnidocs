@@ -8,7 +8,7 @@ public struct Archiver: ArchiveTools {
     public func reader(for archive: URL) async throws -> any ArchiveReading {
         switch try ArchiveFormat(of: archive) {
         case .zip: ZipReader(url: archive)
-        case .rar: throw ArchiveError.unsupported
+        case .rar: RarReader(url: archive)
         }
     }
 
