@@ -15,6 +15,8 @@ packages:
     path: Packages/ArchiveEngine
   CoreStorage:
     path: Packages/CoreStorage
+  PDFEngine:
+    path: Packages/PDFEngine
   TextCore:
     path: Packages/TextCore
 targets:
@@ -109,4 +111,6 @@ schemes:
         - package: ArchiveEngine/ArchiveEngineTests
         - package: CoreStorage/StorageCoreTests
         - package: CoreStorage/CoreStorageTests
+        - package: PDFEngine/PDFCoreTests
+        - package: PDFEngine/PDFSecurityTests
         - package: TextCore/TextCoreTests

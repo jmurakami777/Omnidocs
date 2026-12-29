@@ -17,6 +17,8 @@ REQUIRED = [
     "remembersAFolderOutside",
     "findsNamesAndTexts",
     "readsOldEncodings",
+    "protectsPDFWithAES256",
+    "limitsNeedAPasswordOfTheirOwn",
 ]
 
 
