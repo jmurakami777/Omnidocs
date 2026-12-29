@@ -1,7 +1,7 @@
 import Foundation
 
 /// Files that exist only as long as somebody holds this object, such as a preview from an archive.
-final class TemporaryCopy: Sendable {
+final class TemporaryCopy: Hashable, Sendable {
     let items: [URL]
     private let folder: URL
 
@@ -24,6 +24,10 @@ final class TemporaryCopy: Sendable {
     deinit {
         TemporaryCopy.remove(folder)
     }
+
+    static func == (left: TemporaryCopy, right: TemporaryCopy) -> Bool { left === right }
+
+    func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(self)) }
 
     /// Nobody can read these files while the device is locked.
     private static var attributes: [FileAttributeKey: Any]? {

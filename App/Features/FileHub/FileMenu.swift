@@ -1,3 +1,4 @@
+import ArchiveCore
 import StorageCore
 import SwiftUI
 
@@ -39,12 +40,28 @@ struct FileMenu: View {
             Button("Copy", systemImage: "doc.on.doc") { dialog = .copy(items) }
         }
         Section {
+            if let item = single, !item.isFolder, ArchiveFormat.canOpen(fileExtension: item.typeName) {
+                Button("Extract", systemImage: "arrow.up.bin") { extract(item) }
+            }
+            Button("Compress", systemImage: "archivebox") { dialog = .compress(items) }
+        }
+        Section {
             Button("Delete", systemImage: "trash", role: .destructive) { Task { await hub.moveToTrash(items) } }
         }
     }
 
     private var single: FileItem? { items.count == 1 ? items[0] : nil }
     private var isFavourite: Bool { items.allSatisfy(\.isFavourite) }
+
+    /// Next to the archive, if OmniDocs can write there.
+    private func extract(_ item: FileItem) {
+        let archive = hub.archive(item.path)
+        if let folder = hub.folder(around: item.path) {
+            Task { await hub.extract(nil, from: archive, to: folder) }
+        } else {
+            dialog = .extract(archive, nil)
+        }
+    }
 
     private func share() {
         Task {

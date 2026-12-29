@@ -91,7 +91,7 @@ private enum ColumnWidth {
     static let date: CGFloat = 168
 }
 
-private struct ColumnTitles: View {
+struct ColumnTitles: View {
     @Binding var order: FileOrder
 
     var body: some View {
@@ -126,12 +126,14 @@ private struct ColumnTitles: View {
     }
 }
 
-private struct FileLine: View {
+struct FileLine: View {
     let item: FileItem
     let isWide: Bool
     let showsPlace: Bool
     /// Nil while nothing is being selected.
     let isSelected: Bool?
+    /// For a file in an archive that needs a password.
+    var isProtected = false
 
     var body: some View {
         HStack(spacing: 14) {
@@ -145,6 +147,7 @@ private struct FileLine: View {
                 if let detail { Text(detail).font(.footnote).foregroundStyle(.secondary).lineLimit(1) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            if isProtected { Image(systemName: "lock.fill").font(.footnote).foregroundStyle(.secondary) }
             FileMarksView(item: item)
             if isWide { columns }
         }

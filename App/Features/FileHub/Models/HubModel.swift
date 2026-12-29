@@ -45,6 +45,9 @@ final class HubModel {
         show(start)
     }
 
+    /// What the user sees right now.
+    var location: HubLocation? { path.last ?? section }
+
     /// Opens every folder on the way, so that "back" goes up one level at a time.
     func show(_ folder: FilePath) {
         section = .folder(FilePath(folder.place))

@@ -3,9 +3,10 @@ import Foundation
 import Observation
 import StorageCore
 
-struct PasswordQuestion: Equatable {
-    let archive: String
-    let isWrong: Bool
+/// The answer is the password, or any text for a yes.
+enum ArchiveQuestion: Equatable, Sendable {
+    case password(archive: String, isWrong: Bool)
+    case warning(ArchiveWarning)
 }
 
 /// What all archives in one window share.
@@ -15,9 +16,7 @@ struct ArchiveContext {
     let tools: any ArchiveTools
     let jobs: JobCenter
     var limits = ArchiveLimits.standard
-    let password = Prompt<PasswordQuestion, String>()
-    /// The answer is always true. Closing the question means no.
-    let warning = Prompt<ArchiveWarning, Bool>()
+    let questions = Prompt<ArchiveQuestion, String>()
 }
 
 /// One open archive: what is inside, and what can be done with it. Only looking inside extracts nothing.
@@ -62,7 +61,7 @@ final class ArchiveModel {
         do {
             try await open()
         } catch is CancellationError {
-            state = .failed("This archive shows its content only with the password.")
+            state = .failed("Opening was stopped.")
         } catch {
             state = .failed(error.localizedDescription)
         }
@@ -140,7 +139,7 @@ final class ArchiveModel {
             throw ArchiveError.noSpace
         }
         guard let warning = context.limits.warning(for: request.entries, packed: packedSize) else { return }
-        _ = try await context.warning.ask(warning)
+        _ = try await context.questions.ask(.warning(warning))
     }
 
     private func run<Value: Sendable>(
@@ -172,7 +171,7 @@ final class ArchiveModel {
 
     private func askForPassword(isWrong: Bool) async throws {
         password = nil
-        password = try await context.password.ask(PasswordQuestion(archive: name, isWrong: isWrong))
+        password = try await context.questions.ask(.password(archive: name, isWrong: isWrong))
     }
 }
 

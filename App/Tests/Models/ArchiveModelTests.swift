@@ -44,15 +44,15 @@ struct ArchiveModelTests {
         return try #require(node)
     }
 
-    /// Types the passwords one after the other, as soon as there is a question. Nil closes the question.
-    private func answer(_ passwords: String?...) -> Task<[PasswordQuestion], Never> {
-        let prompt = hub.archives.password
+    /// Gives one answer after the other, as soon as there is a question. Nil closes the question.
+    private func answer(_ answers: String?...) -> Task<[ArchiveQuestion], Never> {
+        let prompt = hub.archives.questions
         return Task {
-            var questions: [PasswordQuestion] = []
-            for password in passwords {
+            var questions: [ArchiveQuestion] = []
+            for answer in answers {
                 guard await eventually({ prompt.question != nil }), let question = prompt.question else { break }
                 questions.append(question)
-                prompt.answer(password)
+                prompt.answer(answer)
             }
             return questions
         }
@@ -103,8 +103,8 @@ struct ArchiveModelTests {
         await archive.load()
         #expect(archive.tree.children(of: nil).map(\.name) == ["deep.txt"])
         // It has no folder of its own, so the user has to choose one.
-        #expect(hub.folder(of: archive) == nil)
-        #expect(hub.folder(of: outer) == FilePath())
+        #expect(hub.folder(around: archive.file) == nil)
+        #expect(hub.folder(around: outer.file) == FilePath())
     }
 
     @Test func tellsWhyAFileCannotBeOpened() async throws {
@@ -112,26 +112,26 @@ struct ArchiveModelTests {
         let archive = hub.archive(path("fake.zip"))
         await archive.load()
         #expect(archive.state == .failed(ArchiveError.notAnArchive.localizedDescription))
-        await hub.extract(try await storage.item("fake.zip"), to: FilePath())
+        await hub.extract(nil, from: archive, to: FilePath())
         #expect(hub.problem?.message == ArchiveError.notAnArchive.localizedDescription)
     }
 
     // MARK: Extracting
 
     @Test func severalItemsGetAFolderOfTheirOwn() async throws {
-        _ = try await makeArchive("보고서.zip", ["a.txt": "1", "b/c.txt": "2"])
-        await hub.extract(try await storage.item("보고서.zip"), to: FilePath())
+        let archive = try await makeArchive("보고서.zip", ["a.txt": "1", "b/c.txt": "2"])
+        await hub.extract(nil, from: archive, to: FilePath())
         #expect(try await names() == ["보고서", "보고서.zip"])
         #expect(try await names("보고서") == ["a.txt", "b"])
         #expect(hub.notice == HubModel.Notice(message: "\"보고서\" is ready", folder: FilePath()))
         // Again, without overwriting anything.
-        await hub.extract(try await storage.item("보고서.zip"), to: FilePath())
+        await hub.extract(nil, from: archive, to: FilePath())
         #expect(try await names() == ["보고서", "보고서 2", "보고서.zip"])
     }
 
     @Test func aSingleItemNeedsNoFolder() async throws {
-        _ = try await makeArchive("x.zip", ["Folder/a.txt": "1", "Folder/b.txt": "2"])
-        await hub.extract(try await storage.item("x.zip"), to: FilePath())
+        let archive = try await makeArchive("x.zip", ["Folder/a.txt": "1", "Folder/b.txt": "2"])
+        await hub.extract(nil, from: archive, to: FilePath())
         #expect(try await names() == ["Folder", "x.zip"])
         #expect(try await names("Folder") == ["a.txt", "b.txt"])
     }
@@ -156,20 +156,14 @@ struct ArchiveModelTests {
         let limited = ArchiveModel(name: "x.zip", file: archive.file, context: context) { url }
         await limited.load()
 
-        let no = Task {
-            #expect(await eventually { context.warning.question == .manyFiles(2) })
-            context.warning.answer(nil)
-        }
+        let no = answer(nil)
         await #expect(throws: CancellationError.self) { try await limited.extract(nil, to: FilePath()) }
-        await no.value
+        #expect(await no.value == [.warning(.manyFiles(2))])
         #expect(try await names() == ["x.zip"])
 
-        let yes = Task {
-            #expect(await eventually { context.warning.question != nil })
-            context.warning.answer(true)
-        }
+        let yes = answer("")
         #expect(try await limited.extract(nil, to: FilePath()) == [path("x")])
-        await yes.value
+        #expect(await yes.value.count == 1)
     }
 
     // MARK: Passwords
@@ -182,7 +176,7 @@ struct ArchiveModelTests {
         let answers = answer("wrong", "şäher")
         await hub.open(try node("a.txt", in: archive), in: archive)
         #expect(await answers.value == [
-            PasswordQuestion(archive: "x.zip", isWrong: false), PasswordQuestion(archive: "x.zip", isWrong: true),
+            .password(archive: "x.zip", isWrong: false), .password(archive: "x.zip", isWrong: true),
         ])
         #expect(hub.preview != nil)
 
@@ -270,7 +264,7 @@ struct ArchiveModelTests {
         let archive = try await makeArchive("x.zip", ["Annex 10.txt": "1", "Annex 2.txt": "22", "b/c.txt": "3"])
         await archive.load()
         let list = ArchiveFolderModel()
-        #expect(list.isEmpty)
+        #expect(!list.isLoaded)
         list.show(archive.tree.children(of: nil))
         #expect(list.visibleLines.map(\.file.name) == ["b", "Annex 2.txt", "Annex 10.txt"])
         #expect(list.visibleLines.map(\.file.kind) == [.folder, .text, .text])

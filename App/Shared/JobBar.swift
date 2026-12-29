@@ -5,7 +5,7 @@ struct JobBar: View {
     let center: JobCenter
 
     var body: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 2) {
             ForEach(center.visibleJobs) { job in
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 6) {
@@ -26,18 +26,25 @@ struct JobBar: View {
                         .frame(minWidth: 44, minHeight: 44)
                         .accessibilityLabel("Stop \(job.title)")
                 }
-                .padding(.leading, 16)
-                .padding(.vertical, 6)
-                .padding(.trailing, 6)
-                .background(.regularMaterial, in: .rect(cornerRadius: 16))
-                .shadow(color: .black.opacity(0.15), radius: 12, y: 4)
-                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .floatingBar()
             }
         }
-        .frame(maxWidth: 520)
-        .padding(.horizontal, 16)
-        .padding(.bottom, center.visibleJobs.isEmpty ? 0 : 8)
         .animation(.snappy, value: center.visibleJobs.map(\.id))
+    }
+}
+
+extension View {
+    /// A strip at the lower edge of the window, above everything else.
+    func floatingBar() -> some View {
+        padding(.leading, 16)
+            .padding(.vertical, 6)
+            .padding(.trailing, 6)
+            .background(.regularMaterial, in: .rect(cornerRadius: 16))
+            .shadow(color: .black.opacity(0.15), radius: 12, y: 4)
+            .frame(maxWidth: 520)
+            .padding(.horizontal, 16)
+            .padding(.bottom, 8)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 }
 

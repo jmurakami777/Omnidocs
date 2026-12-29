@@ -1,10 +1,12 @@
 #if DEBUG
+import ArchiveCore
 import StorageCore
 import UIKit
 
 /// Invented files for the UI tests. Started with "-demo", the app shows these instead of the user's own.
 enum DemoFiles {
     static let isWanted = ProcessInfo.processInfo.arguments.contains("-demo")
+    static let password = "demo"
 
     private static let page = CGRect(x: 0, y: 0, width: 595, height: 842)
 
@@ -35,6 +37,16 @@ enum DemoFiles {
             )
         }
         return root
+    }
+
+    static func pack(in root: URL, with tools: any ArchiveTools) async throws {
+        let documents = root.appending(path: "Documents")
+        let content = try PackingList(["Şertnamalar", "Справка о проекте.txt", "보고서.txt"].map {
+            documents.appending(path: $0)
+        })
+        try await tools.pack(
+            content, into: documents.appending(path: "Attachments.zip"), level: .normal, password: password
+        ) { _ in }
     }
 
     static func mark(in library: any FileLibrary) async throws {

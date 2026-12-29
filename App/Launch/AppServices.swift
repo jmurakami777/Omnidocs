@@ -1,3 +1,4 @@
+import ArchiveCore
 import Observation
 import StorageCore
 
@@ -6,13 +7,15 @@ import StorageCore
 @Observable
 final class AppServices {
     let library: any FileLibrary
+    let archives: any ArchiveTools
     let jobs = JobCenter()
     let preferences = HubPreferences()
     let thumbnails: ThumbnailStore
     let keeper = JobKeeper()
 
-    init(library: any FileLibrary) {
+    init(library: any FileLibrary, archives: any ArchiveTools) {
         self.library = library
+        self.archives = archives
         thumbnails = ThumbnailStore(library: library)
     }
 }

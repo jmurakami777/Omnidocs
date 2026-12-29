@@ -1,3 +1,4 @@
+import ArchiveCore
 import Observation
 import OSLog
 import StorageCore
@@ -13,9 +14,11 @@ final class LaunchModel {
     }
 
     private(set) var state = State.opening
+    private let archives: any ArchiveTools
     private let open: @Sendable () async throws -> any FileLibrary
 
-    init(open: @escaping @Sendable () async throws -> any FileLibrary) {
+    init(archives: any ArchiveTools, open: @escaping @Sendable () async throws -> any FileLibrary) {
+        self.archives = archives
         self.open = open
         Task { await start() }
     }
@@ -23,7 +26,7 @@ final class LaunchModel {
     func start() async {
         state = .opening
         do {
-            state = .ready(AppServices(library: try await open()))
+            state = .ready(AppServices(library: try await open(), archives: archives))
         } catch {
             Logger.app.error("The file storage did not open: \(error)")
             state = .failed(error.localizedDescription)

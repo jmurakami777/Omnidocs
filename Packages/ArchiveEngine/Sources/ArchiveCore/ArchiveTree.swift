@@ -18,6 +18,7 @@ public struct ArchiveTree: Sendable {
 
     /// Entries that are never extracted: links, and paths that could lead out of the target folder.
     public private(set) var rejected: [ArchiveEntry] = []
+    public private(set) var fileCount = 0
     private let entries: [ArchiveEntry]
     private var nodes: [Node] = []
     private var top: [Int] = []
@@ -54,8 +55,9 @@ public struct ArchiveTree: Sendable {
     }
 
     public var isEmpty: Bool { nodes.isEmpty }
-    public var fileCount: Int { nodes.count { !$0.isFolder } }
-    public var isProtected: Bool { nodes.contains { !$0.isFolder && $0.isProtected } }
+    public var size: Int64 { top.reduce(0) { $0.addingWithoutOverflow(nodes[$1].size) } }
+    /// Whether at least one file needs a password.
+    public var isProtected: Bool { top.contains { nodes[$0].isProtected } }
 
     /// The content of a folder, or the top level.
     public func children(of folder: Node.ID?) -> [Node] {
@@ -106,6 +108,7 @@ public struct ArchiveTree: Sendable {
 
     private mutating func add(_ node: Node) {
         nodes.append(node)
+        if !node.isFolder { fileCount += 1 }
         if let parent = node.parent {
             nodes[parent].children.append(node.id)
         } else {

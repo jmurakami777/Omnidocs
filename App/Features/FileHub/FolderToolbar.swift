@@ -59,29 +59,38 @@ private struct ViewMenu: View {
             Label("List", systemImage: "list.bullet").tag(false)
             Label("Pictures", systemImage: "square.grid.2x2").tag(true)
         }
-        if !model.hasFixedOrder {
-            Section("Sort by") {
-                ForEach(FileOrder.Key.allCases, id: \.self) { key in
-                    Button {
-                        preferences.order = preferences.order.selecting(key)
-                    } label: {
-                        let order = preferences.order
-                        if order.key == key {
-                            Label(key.title, systemImage: order.isAscending ? "chevron.up" : "chevron.down")
-                        } else {
-                            Text(key.title)
-                        }
-                    }
-                }
-            }
-        }
+        if !model.hasFixedOrder { SortMenu(preferences: preferences) }
         Menu("Filter", systemImage: "line.3.horizontal.decrease") {
             Toggle("Favourites", systemImage: "star", isOn: $model.filter.isFavourite)
             Section("Kind") {
-                ForEach(model.kinds, id: \.self) { kind in Toggle(kind.title, isOn: $model.filter.kinds.contains(kind)) }
+                ForEach(model.kinds, id: \.self) { kind in
+                    Toggle(kind.title, isOn: $model.filter.kinds.contains(kind))
+                }
             }
             Section("Tags") {
                 ForEach(hub.tags) { tag in Toggle(tag.name, isOn: $model.filter.tags.contains(tag.id)) }
+            }
+        }
+    }
+}
+
+/// Choosing the same key again turns the order around.
+struct SortMenu: View {
+    let preferences: HubPreferences
+
+    var body: some View {
+        Section("Sort by") {
+            ForEach(FileOrder.Key.allCases, id: \.self) { key in
+                Button {
+                    preferences.order = preferences.order.selecting(key)
+                } label: {
+                    let order = preferences.order
+                    if order.key == key {
+                        Label(key.title, systemImage: order.isAscending ? "chevron.up" : "chevron.down")
+                    } else {
+                        Text(key.title)
+                    }
+                }
             }
         }
     }

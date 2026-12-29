@@ -32,11 +32,12 @@ final class ArchiveFolderModel {
     var text = "" {
         didSet { arrange() }
     }
-    private var lines: [Line] = [] {
+    private var lines: [Line]? {
         didSet { arrange() }
     }
 
-    var isEmpty: Bool { lines.isEmpty }
+    var isLoaded: Bool { lines != nil }
+    var isEmpty: Bool { lines?.isEmpty == true }
 
     func show(_ nodes: [ArchiveTree.Node]) {
         lines = nodes.map(Line.init)
@@ -44,7 +45,7 @@ final class ArchiveFolderModel {
     }
 
     private func arrange() {
-        visibleLines = order.sorted(FileFilter(text: text).matching(lines, by: \.file), by: \.file)
+        visibleLines = order.sorted(FileFilter(text: text).matching(lines ?? [], by: \.file), by: \.file)
     }
 
     // MARK: Selection

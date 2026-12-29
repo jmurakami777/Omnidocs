@@ -1,3 +1,4 @@
+import ArchiveCore
 import StorageCore
 import SwiftUI
 
@@ -9,7 +10,11 @@ enum FileDialog: Hashable, Identifiable {
     case copy([FileItem])
     case tags([FileItem])
     case info(FileItem)
-    case share([URL])
+    case compress([FileItem])
+    /// Items from one folder of an archive. Nil means everything.
+    case extract(ArchiveModel, [ArchiveTree.Node]?)
+    /// Files from an archive exist only as long as the copy is held here.
+    case share([URL], TemporaryCopy? = nil)
 
     var id: Self { self }
 
@@ -38,10 +43,13 @@ private struct FileDialogs: ViewModifier {
     @Environment(HubModel.self) private var hub
     @Binding var dialog: FileDialog?
     @State private var name = ""
+    /// What the user has decided in a sheet. It starts when the sheet has left the screen, because the work may
+    /// have to ask something itself.
+    @State private var work: (@MainActor () async -> Void)?
 
     func body(content: Content) -> some View {
         content
-            .sheet(item: sheet) { sheet in view(for: sheet) }
+            .sheet(item: sheet, onDismiss: startWork) { sheet in view(for: sheet) }
             .alert(nameTitle, isPresented: isNaming, presenting: dialog) { dialog in
                 TextField("Name", text: $name)
                     .accessibilityIdentifier("name")
@@ -66,6 +74,12 @@ private struct FileDialogs: ViewModifier {
         if case .rename = dialog { "Rename" } else { "New folder" }
     }
 
+    private func startWork() {
+        guard let work else { return }
+        self.work = nil
+        Task { await work() }
+    }
+
     private func save(_ dialog: FileDialog) async {
         switch dialog {
         case .newFolder(let folder): await hub.createFolder(named: name, in: folder)
@@ -76,11 +90,19 @@ private struct FileDialogs: ViewModifier {
 
     @ViewBuilder private func view(for sheet: FileDialog) -> some View {
         switch sheet {
-        case .move(let items): DestinationPicker(items: items, purpose: .move)
-        case .copy(let items): DestinationPicker(items: items, purpose: .copy)
+        case .move(let items):
+            DestinationPicker(verb: "Move") { folder in work = { await hub.move(items.map(\.path), to: folder) } }
+        case .copy(let items):
+            DestinationPicker(verb: "Copy") { folder in work = { await hub.copy(items.map(\.path), to: folder) } }
+        case .extract(let archive, let nodes):
+            DestinationPicker(verb: "Extract") { folder in
+                work = { await hub.extract(nodes, from: archive, to: folder) }
+            }
+        case .compress(let items):
+            CompressionView(items: items) { draft in work = { await hub.compress(items, draft) } }
         case .tags(let items): TagPicker(items: items)
         case .info(let item): InformationView(item: item)
-        case .share(let files): ShareSheet(files: files).presentationDetents([.medium, .large])
+        case .share(let files, _): ShareSheet(files: files).presentationDetents([.medium, .large])
         case .newFolder, .rename: EmptyView()
         }
     }

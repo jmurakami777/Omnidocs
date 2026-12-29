@@ -1,3 +1,4 @@
+import ArchiveEngine
 import CoreStorage
 import StorageCore
 import SwiftUI
@@ -5,7 +6,7 @@ import SwiftUI
 /// The only place that knows the concrete types behind the protocols.
 @main
 struct OmniDocsApp: App {
-    @State private var launch = LaunchModel(open: OmniDocsApp.openLibrary)
+    @State private var launch = LaunchModel(archives: Archiver(), open: OmniDocsApp.openLibrary)
 
     init() {
         Theme.useSerifTitles()
@@ -34,6 +35,7 @@ struct OmniDocsApp: App {
         let library = try await Library.open(
             workspace: folder.appending(path: "Documents"), support: folder.appending(path: "Support")
         )
+        try await DemoFiles.pack(in: folder, with: Archiver())
         try await DemoFiles.mark(in: library)
         return library
     }

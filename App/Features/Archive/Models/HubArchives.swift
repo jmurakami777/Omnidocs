@@ -25,26 +25,20 @@ extension HubModel {
         }
     }
 
-    /// The folder where the archive lies. Nil if iOS gave access to the file only, not to its folder.
-    func folder(of archive: ArchiveModel) -> FilePath? {
-        archive.file.flatMap { isInOpenFolder($0) ? $0.parent : nil }
+    /// The folder of a file. Nil if iOS gave access to the file only.
+    func folder(around file: FilePath?) -> FilePath? {
+        file.flatMap { isInOpenFolder($0) ? $0.parent : nil }
     }
 
     /// `nodes` belong to one folder of the archive. Nil means everything.
     func extract(_ nodes: [ArchiveTree.Node]?, from archive: ArchiveModel, to folder: FilePath) async {
         await attempt {
+            if archive.state != .open { try await archive.open() }
             let files = try await archive.extract(nodes, to: folder)
             guard let first = files.first else { return }
-            let title = files.count == 1 ? "\"\(first.name)\" is ready" : "\(files.count) items are ready"
-            notice = Notice(message: title, folder: folder)
+            let message = files.count == 1 ? "\"\(first.name)\" is ready" : "\(files.count) items are ready"
+            notice = Notice(message: message, folder: folder)
         }
-    }
-
-    /// Everything at once, without opening the archive on the screen first.
-    func extract(_ item: FileItem, to folder: FilePath) async {
-        let archive = archive(item.path)
-        guard await attempt({ try await archive.open() }) != nil else { return }
-        await extract(nil, from: archive, to: folder)
     }
 
     func show(_ encoding: NameEncoding, in archive: ArchiveModel) async {
@@ -55,7 +49,7 @@ extension HubModel {
 
     /// Creates a ZIP file next to the first of the items.
     func compress(_ items: [FileItem], _ draft: CompressionDraft) async {
-        let folder = items.first.flatMap { isInOpenFolder($0.path) ? $0.path.parent : nil } ?? FilePath()
+        let folder = folder(around: items.first?.path) ?? FilePath()
         let library = library, tools = archives.tools, name = draft.fileName, paths = items.map(\.path)
         await attempt {
             let list = try await jobs.run("Preparing \"\(name)\"") { _ in
