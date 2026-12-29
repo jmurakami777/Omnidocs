@@ -92,7 +92,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --json tagName \
-            --jq '.[].tagName | select(startswith("linux-") or . == "trial")' | while read -r TAG; do
+            --jq '.[].tagName | select(startswith("linux-") or startswith("trial"))' | while read -r TAG; do
             gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
           done
 
