@@ -111,7 +111,7 @@ public actor RarReader: ArchiveReading {
             try Task.checkCancellation()
             guard try pass.next()?.hashValue == index.headers[position] else { throw ArchiveError.damaged }
             if let targets = targets[position] {
-                try write(targets, from: pass, with: writer, bytes: &bytes)
+                try Self.write(targets, from: pass, with: writer, bytes: &bytes)
             } else if pass.isSolid {
                 // Skipping would unpack it as well, but could not be stopped.
                 try pass.read { bytes.add($0.count) }
@@ -148,7 +148,7 @@ public actor RarReader: ArchiveReading {
     }
 
     /// The first file comes from the archive, the others with the same content from the first.
-    private func write(
+    private static func write(
         _ targets: [Target], from pass: RarPass, with writer: ExtractionWriter, bytes: inout ByteProgress
     ) throws {
         var source: URL?
@@ -164,7 +164,7 @@ public actor RarReader: ArchiveReading {
         }
     }
 
-    private func read(
+    private static func read(
         _ file: URL?, or pass: RarPass, _ consume: (UnsafeRawBufferPointer) throws -> Void
     ) throws {
         guard let file else { return try pass.read(consume) }
