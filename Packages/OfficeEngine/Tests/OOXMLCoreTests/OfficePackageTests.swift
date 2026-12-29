@@ -97,7 +97,7 @@ struct OfficePackageTests {
         let sign = Data("EncryptedPackage".utf8.flatMap { [$0, 0] })
         for (data, error) in [
             (old, OfficeError.oldFormat), (old + sign, .passwordProtected), (old + Data(count: 3 << 20) + sign, .passwordProtected),
-            (Data("Salam".utf8), .otherFormat), (Data(), .otherFormat), (Data("PK\u{3}\u{4}".utf8), .damaged),
+            (Data("Salam".utf8), .otherFormat), (Data(), .damaged), (Data("PK\u{3}\u{4}".utf8), .damaged),
         ] {
             let url = file("a.docx")
             try data.write(to: url)
