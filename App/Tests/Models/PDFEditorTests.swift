@@ -1,7 +1,7 @@
 import Foundation
 import PDFCore
 import Testing
-@testable import OmniDocsModels
+@testable import OmniDocs
 
 @MainActor
 struct PDFEditorTests {
