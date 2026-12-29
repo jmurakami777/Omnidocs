@@ -101,7 +101,7 @@ struct TagPicker: View {
         return Button { toggle(tag) } label: {
             HStack(spacing: 12) {
                 Circle().fill(tag.color.color).frame(width: 14, height: 14)
-                Text(tag.name).foregroundStyle(.primary)
+                Text(tag.name).foregroundStyle(Color.primary)
                 Spacer()
                 if state != .none { Image(systemName: state == .all ? "checkmark" : "minus") }
             }

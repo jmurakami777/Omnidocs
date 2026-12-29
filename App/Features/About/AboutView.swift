@@ -12,7 +12,7 @@ struct AboutView: View {
                         FileIcon(kind: .word, label: "Omni", width: 58)
                         VStack(alignment: .leading, spacing: 4) {
                             Text("OmniDocs").font(.system(.largeTitle, design: .serif, weight: .bold))
-                            Text("Version \(version)").foregroundStyle(.secondary)
+                            Text("Version \(version)").foregroundStyle(Theme.quiet)
                         }
                     }
                     Text("""
@@ -24,7 +24,7 @@ struct AboutView: View {
                         Text("Software by others").font(.headline)
                         Text(licences)
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.quiet)
                             .textSelection(.enabled)
                     }
                 }

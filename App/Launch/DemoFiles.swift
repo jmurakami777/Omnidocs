@@ -5,6 +5,7 @@ import UIKit
 /// Invented files for the UI tests. Started with "-demo", the app shows these instead of the user's own.
 enum DemoFiles {
     static let isWanted = ProcessInfo.processInfo.arguments.contains("-demo")
+    static let isDark = ProcessInfo.processInfo.arguments.contains("-dark")
 
     private static let page = CGRect(x: 0, y: 0, width: 595, height: 842)
 

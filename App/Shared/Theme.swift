@@ -7,6 +7,8 @@ enum Theme {
     static let paper = Color(light: 0xFFFFFF, dark: 0x2A2F2C)
     static let paperEdge = Color(light: 0xD5DAD2, dark: 0x4A524D)
     static let star = Color(light: 0xB7791F, dark: 0xF2C14E)
+    /// For small details. Easier to read than the grey of the system.
+    static let quiet = Color(light: 0x5E6762, dark: 0xA7B0AA)
 
     /// Large titles look like the heading of a printed document.
     @MainActor

@@ -78,7 +78,9 @@ private struct ViewMenu: View {
         Menu("Filter", systemImage: "line.3.horizontal.decrease") {
             Toggle("Favourites", systemImage: "star", isOn: $model.filter.isFavourite)
             Section("Kind") {
-                ForEach(model.kinds, id: \.self) { kind in Toggle(kind.title, isOn: $model.filter.kinds.contains(kind)) }
+                ForEach(model.kinds, id: \.self) { kind in
+                    Toggle(kind.title, isOn: $model.filter.kinds.contains(kind))
+                }
             }
             Section("Tags") {
                 ForEach(hub.tags) { tag in Toggle(tag.name, isOn: $model.filter.tags.contains(tag.id)) }

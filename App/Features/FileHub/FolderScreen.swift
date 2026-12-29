@@ -23,6 +23,7 @@ struct FolderScreen: View {
             .fileDropTarget(model.folder)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(model.folder?.isRoot == false ? .inline : .large)
+            .navigationBarBackButtonHidden(model.isSelecting)
             .toolbar { FolderToolbar(model: model, dialog: $dialog, isImporting: $isImporting) }
             .searchable(text: $model.filter.text, prompt: "Filter by name")
             .fileDialogs($dialog)

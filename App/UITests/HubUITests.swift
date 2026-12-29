@@ -16,10 +16,14 @@ final class HubUITests: XCTestCase {
         try savePicture("list")
 
         app.buttons["View"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Pictures"].firstMatch.waitForExistence(timeout: Self.patience))
+        sleep(1) // The menu is still opening.
         try savePicture("menu")
         app.buttons["Pictures"].firstMatch.tap()
         XCTAssertTrue(file("Photo.png", in: app).waitForExistence(timeout: Self.patience))
-        sleep(3) // The pictures of the first pages arrive one by one.
+        // Without a picture of the file there is only its icon. That is white with a small coloured label.
+        XCTAssertTrue(waitUntil { self.isColourful(self.file("Photo.png", in: app)) }, "Photo.png has no picture")
+        sleep(3) // The pictures of the other files arrive one by one.
         try savePicture("pictures")
 
         openSidebar(app)
@@ -29,9 +33,7 @@ final class HubUITests: XCTestCase {
 
     @MainActor
     func testLooksRightInTheDarkAndWithLargeText() throws {
-        XCUIDevice.shared.appearance = .dark
-        defer { XCUIDevice.shared.appearance = .light }
-        _ = launch()
+        _ = launch(["-dark"])
         try savePicture("dark")
 
         _ = launch(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
@@ -90,7 +92,8 @@ final class HubUITests: XCTestCase {
         let app = launch()
         file("Şertnamalar", in: app).tap()
         file("Agreement.pdf", in: app).tap()
-        sleep(3) // Quick Look belongs to iOS, so only the picture shows whether it opened.
+        // Quick Look belongs to iOS and hides its content from tests, so only the picture shows whether it opened.
+        XCTAssertTrue(waitUntil { self.shades(of: XCUIScreen.main.screenshot()).count > 8 }, "The preview is empty")
         try savePicture("preview")
     }
 
@@ -98,7 +101,8 @@ final class HubUITests: XCTestCase {
     @MainActor
     func testIsAccessible() throws {
         let app = launch()
-        try app.performAccessibilityAudit(for: [.sufficientElementDescription, .hitRegion, .trait, .contrast]) { issue in
+        let kinds: XCUIAccessibilityAuditType = [.sufficientElementDescription, .hitRegion, .trait, .contrast]
+        try app.performAccessibilityAudit(for: kinds) { issue in
             print("AUDIT: \(issue.compactDescription) | \(issue.element?.description ?? "-")")
             return true
         }
@@ -142,6 +146,50 @@ final class HubUITests: XCTestCase {
     private func openSidebar(_ app: XCUIApplication) {
         guard !app.descendants(matching: .any)["sidebar.trash"].firstMatch.isHittable else { return }
         app.navigationBars.buttons.firstMatch.tap()
+    }
+
+    /// For everything that iOS draws in its own time.
+    @MainActor
+    private func waitUntil(_ isTrue: @MainActor () -> Bool) -> Bool {
+        let end = Date.now.addingTimeInterval(Self.patience)
+        while Date.now < end {
+            if isTrue() { return true }
+            sleep(1)
+        }
+        return false
+    }
+
+    /// Whether more than a third of the middle of an element has a strong colour.
+    @MainActor
+    private func isColourful(_ element: XCUIElement) -> Bool {
+        let points = middle(of: element.screenshot(), space: CGColorSpaceCreateDeviceRGB(), bytes: 4)
+        return points.filter { ($0.max() ?? 0) - ($0.min() ?? 0) > 40 }.count * 3 > points.count
+    }
+
+    /// The different shades of grey in the middle of a picture.
+    @MainActor
+    private func shades(of picture: XCUIScreenshot) -> Set<[UInt8]> {
+        Set(middle(of: picture, space: CGColorSpaceCreateDeviceGray(), bytes: 1))
+    }
+
+    /// The colours in the middle of a picture, reduced to 32 by 32 points.
+    @MainActor
+    private func middle(of picture: XCUIScreenshot, space: CGColorSpace, bytes: Int) -> [[UInt8]] {
+        guard let image = picture.image.cgImage else { return [] }
+        let area = CGRect(x: 0, y: 0, width: image.width, height: image.height)
+        guard let part = image.cropping(to: area.insetBy(dx: area.width / 4, dy: area.height / 4)) else { return [] }
+        let side = 32
+        var pixels = [UInt8](repeating: 0, count: side * side * bytes)
+        pixels.withUnsafeMutableBytes { buffer in
+            let alpha: CGImageAlphaInfo = bytes == 4 ? .noneSkipLast : .none
+            let context = CGContext(
+                data: buffer.baseAddress, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * bytes,
+                space: space, bitmapInfo: alpha.rawValue
+            )
+            context?.draw(part, in: CGRect(x: 0, y: 0, width: side, height: side))
+        }
+        let visible = min(bytes, 3)
+        return stride(from: 0, to: pixels.count, by: bytes).map { Array(pixels[$0..<$0 + visible]) }
     }
 
     @MainActor
