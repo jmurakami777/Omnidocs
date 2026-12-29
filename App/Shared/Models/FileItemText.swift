@@ -33,3 +33,16 @@ extension FileItem {
         return parts.filter { !$0.isEmpty }.joined(separator: ", ")
     }
 }
+
+extension SearchResults {
+    /// What the list leaves out. Nobody should miss a file without knowing why.
+    var notes: [String] {
+        var notes: [String] = []
+        if hasMore {
+            notes.append("Only the first \(hits.count) files are shown. One more word makes the list shorter.")
+        }
+        if partlyRead == 1 { notes.append("One file is so long that only its beginning was searched.") }
+        if partlyRead > 1 { notes.append("\(partlyRead) files are so long that only their beginning was searched.") }
+        return notes
+    }
+}

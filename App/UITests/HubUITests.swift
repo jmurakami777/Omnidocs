@@ -88,6 +88,22 @@ final class HubUITests: XCTestCase {
     }
 
     @MainActor
+    func testSearchesInTexts() throws {
+        let app = launch()
+        if !app.searchFields.firstMatch.exists { app.swipeDown() }
+        app.searchFields.firstMatch.tap()
+        app.searchFields.firstMatch.typeText("mysal")
+        let found = file("Çözgüt taslamasy.txt", in: app)
+        XCTAssertTrue(waitUntil { found.exists && (found.value as? String)?.contains("mysal") == true }, "Not found")
+        XCTAssertFalse(file("Annex 2.pdf", in: app).exists)
+        try savePicture("search")
+
+        app.searchFields.firstMatch.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 5) + "agree")
+        XCTAssertTrue(file("Agreement.pdf", in: app).waitForExistence(timeout: Self.patience))
+        try savePicture("search-folders")
+    }
+
+    @MainActor
     func testOpensAFolderAndAFile() throws {
         let app = launch()
         file("Şertnamalar", in: app).tap()

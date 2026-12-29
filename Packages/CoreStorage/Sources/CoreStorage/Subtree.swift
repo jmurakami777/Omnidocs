@@ -20,11 +20,13 @@ struct Subtree {
 
     /// Without the folder itself.
     init(inside folder: FilePath) {
+        let place = folder.place.description
         guard !folder.isRoot else {
-            self.init(folder)
+            condition = "place = ?"
+            arguments = [place]
             return
         }
         condition = "place = ? AND path >= ? AND path < ?"
-        arguments = [folder.place.description, folder.key + "/", folder.key + "0"]
+        arguments = [place, folder.key + "/", folder.key + "0"]
     }
 }

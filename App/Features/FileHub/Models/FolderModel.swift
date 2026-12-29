@@ -17,6 +17,21 @@ final class FolderModel {
         case failed(String)
     }
 
+    /// Where to look for what the user types.
+    enum Scope: Hashable {
+        case folder
+        case everywhere
+    }
+
+    struct SearchRequest: Hashable {
+        let text: String
+        /// Nil for everything the user can see.
+        let folder: FilePath?
+    }
+
+    /// So long nothing starts while the user is typing.
+    static let typingPause = Duration.milliseconds(250)
+
     let source: Source
     private(set) var state = State.loading
     private(set) var visibleItems: [FileItem] = []
@@ -29,6 +44,14 @@ final class FolderModel {
     var filter = FileFilter() {
         didSet { arrange() }
     }
+    var scope = Scope.folder
+
+    /// Files from other folders, and files with the typed words in their text.
+    private(set) var found: [SearchHit] = []
+    private(set) var results: SearchResults? {
+        didSet { updateFound() }
+    }
+    private(set) var searchProblem: String?
 
     private var items: [FileItem] = [] {
         didSet { arrange() }
@@ -75,7 +98,7 @@ final class FolderModel {
             items = []
             state = .failed(error.localizedDescription)
         }
-        selection.formIntersection(items.map(\.path))
+        selection.formIntersection(items.map(\.path) + found.map(\.item.path))
     }
 
     private func arrange() {
@@ -85,13 +108,56 @@ final class FolderModel {
             return order?.sorted(matching) ?? matching
         } show: { [weak self] in
             self?.visibleItems = $0
+            self?.updateFound()
         }
+    }
+
+    // MARK: Search
+
+    /// Nil while nothing is typed. In a collection typing only filters the names.
+    var request: SearchRequest? {
+        guard let folder, !SearchQuery(filter.text).isEmpty else { return nil }
+        return SearchRequest(text: filter.text, folder: scope == .folder ? folder : nil)
+    }
+
+    var isSearching: Bool { request != nil }
+    var hasFoundNothing: Bool { results?.isComplete == true && visibleItems.isEmpty && found.isEmpty }
+
+    /// Runs until the user types something else. The list grows while texts are being read.
+    func search() async {
+        searchProblem = nil
+        guard let request else {
+            results = nil
+            return
+        }
+        do {
+            try await Task.sleep(for: Self.typingPause)
+            for try await results in library.search(for: request.text, in: request.folder) { self.results = results }
+        } catch is CancellationError {
+            return
+        } catch {
+            results = nil
+            searchProblem = error.localizedDescription
+        }
+    }
+
+    /// Without the files that are in the list already. The other filters count for found files, too.
+    private func updateFound() {
+        guard let results else {
+            found = []
+            return
+        }
+        let listed = Set(visibleItems.map(\.path))
+        var others = filter
+        others.text = ""
+        found = others.matching(results.hits, by: \.item).filter { !listed.contains($0.item.path) }
     }
 
     // MARK: Selection
 
-    var selectedItems: [FileItem] { visibleItems.filter { selection.contains($0.path) } }
-    var isEverythingSelected: Bool { !visibleItems.isEmpty && selectedItems.count == visibleItems.count }
+    private var listedItems: [FileItem] { visibleItems + found.map(\.item) }
+    var selectedItems: [FileItem] { listedItems.filter { selection.contains($0.path) } }
+    var isEverythingSelected: Bool { !listedItems.isEmpty && selectedItems.count == listedItems.count }
 
     func startSelecting(_ item: FileItem? = nil) {
         isSelecting = true
@@ -108,6 +174,6 @@ final class FolderModel {
     }
 
     func toggleEverything() {
-        selection = isEverythingSelected ? [] : Set(visibleItems.map(\.path))
+        selection = isEverythingSelected ? [] : Set(listedItems.map(\.path))
     }
 }

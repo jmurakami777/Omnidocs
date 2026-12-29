@@ -70,6 +70,13 @@ final class HubModel {
         }
     }
 
+    /// For lists with files from several folders. Nil for the top level of the app's own storage.
+    func placeName(of file: FilePath) -> String? {
+        let place = places.first { $0.path == FilePath(file.place) }?.name
+        let names = [place].compactMap { $0 } + file.components.dropLast()
+        return names.isEmpty ? nil : names.joined(separator: "/")
+    }
+
     // MARK: Sidebar
 
     /// Folders the user added. Single files that other apps opened are only shown under "Recents".

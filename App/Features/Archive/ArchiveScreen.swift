@@ -114,8 +114,8 @@ struct ArchiveScreen: View {
             if list.isSelecting { list.toggle(line) } else { Task { await hub.open(line.node, in: archive) } }
         } label: {
             FileLine(
-                item: line.file, isWide: isWide, showsPlace: false,
-                isSelected: list.isSelecting ? isSelected : nil, isProtected: line.node.isProtected
+                item: line.file, isWide: isWide, isSelected: list.isSelecting ? isSelected : nil,
+                isProtected: line.node.isProtected
             )
             .contentShape(.rect)
         }

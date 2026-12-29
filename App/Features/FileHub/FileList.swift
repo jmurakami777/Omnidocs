@@ -13,12 +13,24 @@ struct FileList: View {
     var body: some View {
         @Bindable var preferences = services.preferences
         List {
-            Section {
-                ForEach(model.visibleItems) { item in line(item) }
-            } header: {
-                if isWide { ColumnTitles(order: $preferences.order).disabled(model.hasFixedOrder) }
+            if !model.isSearching || !model.visibleItems.isEmpty {
+                Section {
+                    ForEach(model.visibleItems) { item in line(item, showsPlace: model.folder == nil) }
+                } header: {
+                    if isWide { ColumnTitles(order: $preferences.order).disabled(model.hasFixedOrder) }
+                }
+                .listRowBackground(Theme.paper)
             }
-            .listRowBackground(Theme.paper)
+            if model.isSearching {
+                Section {
+                    ForEach(model.found, id: \.item.path) { hit in line(hit.item, hit.excerpt, showsPlace: true) }
+                } header: {
+                    if !model.found.isEmpty { Text("Other folders and texts").textCase(nil) }
+                } footer: {
+                    SearchStatus(results: model.results, problem: model.searchProblem)
+                }
+                .listRowBackground(Theme.paper)
+            }
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
@@ -27,11 +39,11 @@ struct FileList: View {
 
     private var isWide: Bool { width == .regular && !textSize.isAccessibilitySize }
 
-    private func line(_ item: FileItem) -> some View {
-        FileButton(item: item, model: model, dialog: $dialog) {
+    private func line(_ item: FileItem, _ excerpt: Excerpt? = nil, showsPlace: Bool) -> some View {
+        FileButton(item: item, excerpt: excerpt, model: model, dialog: $dialog) {
             FileLine(
-                item: item, isWide: isWide, showsPlace: model.folder == nil,
-                isSelected: model.isSelecting ? model.selection.contains(item.path) : nil
+                item: item, isWide: isWide, place: showsPlace ? hub.placeName(of: item.path) : nil,
+                isSelected: model.isSelecting ? model.selection.contains(item.path) : nil, excerpt: excerpt
             )
         }
         .swipeActions(edge: .trailing) {
@@ -53,6 +65,8 @@ struct FileList: View {
 struct FileButton<Content: View>: View {
     @Environment(HubModel.self) private var hub
     let item: FileItem
+    /// Where the searched words are in the file.
+    var excerpt: Excerpt?
     let model: FolderModel
     @Binding var dialog: FileDialog?
     @ViewBuilder let content: Content
@@ -70,10 +84,14 @@ struct FileButton<Content: View>: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(item.spokenDescription)
+        .accessibilityValue(excerpt?.text ?? "")
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         .accessibilityIdentifier(item.name)
         .contextMenu {
             if !model.isSelecting {
+                if let folder = item.path.parent, folder != model.folder, hub.isInOpenFolder(item.path) {
+                    Button("Show in its folder", systemImage: "folder") { hub.push(.folder(folder)) }
+                }
                 FileMenu(items: [item], dialog: $dialog)
                 Button("Select", systemImage: "checkmark.circle") { model.startSelecting(item) }
             }
@@ -130,11 +148,14 @@ struct FileLine: View {
     @Environment(\.dynamicTypeSize) private var textSize
     let item: FileItem
     let isWide: Bool
-    let showsPlace: Bool
+    /// For lists with files from several folders.
+    var place: String?
     /// Nil while nothing is being selected.
     let isSelected: Bool?
     /// For a file in an archive that needs a password.
     var isProtected = false
+    /// Where the searched words are in the file.
+    var excerpt: Excerpt?
 
     var body: some View {
         HStack(spacing: 14) {
@@ -145,8 +166,11 @@ struct FileLine: View {
                     .font(.body.weight(item.isFolder ? .medium : .regular))
                     .lineLimit(isLarge ? 4 : 2)
                     .truncationMode(.middle)
-                if let detail {
+                if let detail = place ?? (isWide ? nil : item.shortDetail) {
                     Text(detail).font(.footnote).foregroundStyle(Theme.quiet).lineLimit(isLarge ? 3 : 1)
+                }
+                if let excerpt {
+                    Text(excerpt.styled).font(.footnote).foregroundStyle(Theme.quiet).lineLimit(isLarge ? 6 : 3)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -158,11 +182,6 @@ struct FileLine: View {
     }
 
     private var isLarge: Bool { textSize.isAccessibilitySize }
-
-    private var detail: String? {
-        if showsPlace { return item.path.parent?.string.isEmpty == false ? item.path.parent?.string : nil }
-        return isWide ? nil : item.shortDetail
-    }
 
     private var columns: some View {
         Group {

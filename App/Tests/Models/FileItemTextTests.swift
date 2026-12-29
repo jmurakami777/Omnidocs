@@ -36,4 +36,15 @@ struct FileItemTextTests {
         #expect(folder.shortDetail.isEmpty)
         #expect(folder.spokenDescription == "Şertnamalar, Folder")
     }
+
+    @Test func tellsWhatASearchLeavesOut() {
+        #expect(SearchResults().notes.isEmpty)
+        let item = FileItem(path: FilePath(.workspace, ["a.txt"]), kind: .text)
+        let results = SearchResults(hits: [SearchHit(item: item)], hasMore: true, isComplete: true, partlyRead: 2)
+        #expect(results.notes == [
+            "Only the first 1 files are shown. One more word makes the list shorter.",
+            "2 files are so long that only their beginning was searched.",
+        ])
+        #expect(SearchResults(partlyRead: 1).notes == ["One file is so long that only its beginning was searched."])
+    }
 }
