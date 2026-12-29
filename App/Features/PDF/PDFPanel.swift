@@ -56,19 +56,21 @@ struct PDFPanel: View {
                 description: Text("The author has not added one. You can add bookmarks of your own.")
             )
         } else {
-            List(model.info.contents, children: \.children) { entry in
-                Button {
-                    if let page = entry.page { go(page) }
-                } label: {
-                    LabeledContent(entry.title, value: entry.page.map(model.info.title) ?? "")
-                        .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .disabled(entry.page == nil)
-            }
-            .listStyle(.plain)
-            .scrollContentBackground(.hidden)
+            List(model.info.contents, children: \.children) { entry in line(entry) }
+                .listStyle(.plain)
+                .scrollContentBackground(.hidden)
         }
+    }
+
+    private func line(_ entry: PDFEntry) -> some View {
+        let page = entry.page.map { model.info.title(of: $0) } ?? ""
+        return Button {
+            if let page = entry.page { go(page) }
+        } label: {
+            LabeledContent(entry.title, value: page).contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .disabled(entry.page == nil)
     }
 
     // MARK: Results
@@ -85,20 +87,7 @@ struct PDFPanel: View {
             }
         } else {
             List {
-                ForEach(search.hits) { hit in
-                    Button {
-                        search.show(hit)
-                        if width == .compact { close() }
-                    } label: {
-                        VStack(alignment: .leading, spacing: 4) {
-                            hit.excerpt.styled.font(.footnote).lineLimit(3)
-                            Text("Page \(model.info.title(of: hit.page))").font(.caption).foregroundStyle(Theme.quiet)
-                        }
-                        .contentShape(.rect)
-                    }
-                    .buttonStyle(.plain)
-                    .listRowBackground(hit.id == search.current?.id ? Color.accentColor.opacity(0.14) : .clear)
-                }
+                ForEach(search.hits) { hit in line(hit, isCurrent: hit.id == search.current?.id) }
                 if search.hasMore {
                     Text("Only the first \(search.hits.count) places are shown. One more word makes the list shorter.")
                         .font(.footnote)
@@ -109,6 +98,21 @@ struct PDFPanel: View {
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
         }
+    }
+
+    private func line(_ hit: PDFHit, isCurrent: Bool) -> some View {
+        Button {
+            model.search.show(hit)
+            if width == .compact { close() }
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(hit.excerpt.styled).font(.footnote).lineLimit(3)
+                Text("Page \(model.info.title(of: hit.page))").font(.caption).foregroundStyle(Theme.quiet)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .listRowBackground(isCurrent ? Color.accentColor.opacity(0.14) : .clear)
     }
 }
 

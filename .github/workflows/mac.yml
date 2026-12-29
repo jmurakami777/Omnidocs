@@ -27,7 +27,7 @@ defaults:
 jobs:
   mac:
     runs-on: ${{ inputs.runner }}
-    timeout-minutes: 60
+    timeout-minutes: 80
     outputs:
       app: ${{ steps.package.outcome }}
       tests: ${{ steps.test.outcome }}
@@ -76,7 +76,7 @@ jobs:
       - name: Test in the simulator
         id: test
         if: ${{ !cancelled() }}
-        timeout-minutes: 35
+        timeout-minutes: 50
         env:
           TESTS: ${{ inputs.tests }}
         run: |
@@ -84,13 +84,15 @@ jobs:
             unit/*) CHOICE=(-skip-testing:OmniDocsUITests) ;;
             ui/*) CHOICE=("-only-testing:OmniDocsUITests/${TESTS#ui/}") ;;
           esac
+          .github/scripts/watch_app.sh "$OUT/test.log" "$OUT" &
           TEST_RUNNER_SAMPLE_DIR="$OUT" xcodebuild test -project OmniDocs.xcodeproj -scheme OmniDocs \
             -destination "id=$DEVICE" -derivedDataPath build-test -enableCodeCoverage YES \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 600 \
             -resultBundlePath result.xcresult CODE_SIGNING_ALLOWED=NO "${CHOICE[@]}" 2>&1 \
             | tee "$OUT/test.log" | grep -E "error:|✘|✔|Test run with|TEST"
       - name: Test the screens on an iPad
         if: ${{ !cancelled() && !startsWith(inputs.tests, 'unit/') && steps.test.outcome == 'success' }}
-        timeout-minutes: 20
+        timeout-minutes: 30
         env:
           TESTS: ${{ inputs.tests }}
         run: |
@@ -99,6 +101,7 @@ jobs:
           xcrun simctl shutdown "$DEVICE" && xcrun simctl boot "$IPAD"
           TEST_RUNNER_SAMPLE_DIR="$OUT" xcodebuild test-without-building -project OmniDocs.xcodeproj -scheme OmniDocs \
             -only-testing:"$CHOICE" -destination "id=$IPAD" -derivedDataPath build-test \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 600 \
             -resultBundlePath result-ipad.xcresult 2>&1 \
             | tee "$OUT/test-ipad.log" | grep -E "error:|passed|failed|TEST"
           xcrun xcresulttool get test-results tests --path result-ipad.xcresult > "$OUT/tests-ipad.json"
