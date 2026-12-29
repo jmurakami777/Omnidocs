@@ -20,7 +20,10 @@ public struct Reconciliation: Equatable, Sendable {
     public let moved: [Int64: FilePath]
     /// Same path, different file: another app saved a new version. Its marks stay.
     public let replaced: [Int64: FolderEntry]
-    public let gone: Set<Int64>
+    /// Another known file now has its path.
+    public let displaced: Set<Int64>
+    /// Found nowhere.
+    public let missing: Set<Int64>
 
     /// Dates lose their fractions in the database.
     private static let dateTolerance: TimeInterval = 1
@@ -42,21 +45,37 @@ public struct Reconciliation: Equatable, Sendable {
         }
 
         var replaced: [Int64: FolderEntry] = [:]
-        var gone = Set<Int64>()
+        var displaced = Set<Int64>(), missing = Set<Int64>()
         for file in unclear {
             guard let entry = scan.files[file.path] else {
-                if scan.isComplete { gone.insert(file.id) }
+                if scan.isComplete { missing.insert(file.id) }
                 continue
             }
             if taken.insert(file.path).inserted {
                 replaced[file.id] = entry
             } else {
-                gone.insert(file.id)
+                displaced.insert(file.id)
             }
         }
+        self.init(moved: moved, replaced: replaced, displaced: displaced, missing: missing)
+    }
+
+    private init(
+        moved: [Int64: FilePath], replaced: [Int64: FolderEntry], displaced: Set<Int64>, missing: Set<Int64>
+    ) {
         self.moved = moved
         self.replaced = replaced
-        self.gone = gone
+        self.displaced = displaced
+        self.missing = missing
+    }
+
+    /// While one folder after the other is read, another app can move a file from a folder that is still
+    /// to come into one that is already done. So only a file that is missing twice in a row is gone.
+    public func confirmed(by second: Reconciliation) -> Reconciliation {
+        Reconciliation(
+            moved: second.moved, replaced: second.replaced,
+            displaced: second.displaced, missing: missing.intersection(second.missing)
+        )
     }
 
     private static func isSame(_ left: Date?, _ right: Date?) -> Bool {

@@ -39,7 +39,8 @@ public enum FileOperations {
             }
             return target
         } catch {
-            throw StorageError(error, name: name)
+            let error = StorageError(error, name: oldName)
+            throw error == .nameTaken(oldName) ? .nameTaken(name) : error
         }
     }
 

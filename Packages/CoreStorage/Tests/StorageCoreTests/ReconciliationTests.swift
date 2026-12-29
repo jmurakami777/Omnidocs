@@ -27,7 +27,7 @@ struct ReconciliationTests {
         let scan = Scan(files: [path("x/b.txt"): entry("b.txt", number: 5)])
         let result = Reconciliation(known: [known("a.txt", number: 5)], scan: scan)
         #expect(result.moved == [1: path("x/b.txt")])
-        #expect(result.gone.isEmpty)
+        #expect(result.missing.isEmpty)
     }
 
     @Test func aNewVersionKeepsItsMarks() {
@@ -35,20 +35,29 @@ struct ReconciliationTests {
         let result = Reconciliation(known: [known("a.txt", number: 5)], scan: Scan(files: [path("a.txt"): new]))
         #expect(result.replaced == [1: new])
         #expect(result.moved.isEmpty)
-        #expect(result.gone.isEmpty)
+        #expect(result.missing.isEmpty)
     }
 
     @Test func aReusedNumberIsAnotherFile() {
         let other = entry("b.txt", number: 5, created: Self.created + 500)
         let result = Reconciliation(known: [known("a.txt", number: 5)], scan: Scan(files: [path("b.txt"): other]))
         #expect(result.moved.isEmpty)
-        #expect(result.gone == [1])
+        #expect(result.missing == [1])
     }
 
     @Test func anIncompleteScanProvesNothing() {
         let result = Reconciliation(known: [known("a.txt", number: 5)], scan: Scan(files: [:], isComplete: false))
-        #expect(result.gone.isEmpty)
-        #expect(Reconciliation(known: [known("a.txt", number: 5)], scan: Scan(files: [:])).gone == [1])
+        #expect(result.missing.isEmpty)
+        #expect(Reconciliation(known: [known("a.txt", number: 5)], scan: Scan(files: [:])).missing == [1])
+    }
+
+    @Test func aFileThatIsMissingOnceIsNotGone() {
+        let files = [known("a.txt", number: 5)]
+        let empty = Reconciliation(known: files, scan: Scan(files: [:]))
+        let found = Reconciliation(known: files, scan: Scan(files: [path("x/a.txt"): entry("a.txt", number: 5)]))
+        #expect(empty.confirmed(by: found) == found)
+        #expect(found.confirmed(by: empty).missing.isEmpty)
+        #expect(empty.confirmed(by: empty).missing == [1])
     }
 
     @Test(arguments: [true, false])
@@ -61,6 +70,6 @@ struct ReconciliationTests {
         let result = Reconciliation(known: files, scan: scan)
         #expect(result.moved == [1: path("b.txt")])
         #expect(result.replaced.isEmpty)
-        #expect(result.gone == [2])
+        #expect(result.displaced == [2])
     }
 }

@@ -36,6 +36,8 @@ public enum FileName {
     }
 
     /// "report.docx" with number 2 becomes "report 2.docx". Folder names have no extension.
+    ///
+    /// A number that is already there stays: a copy of "Annex 2.pdf" must not pass for "Annex 3.pdf".
     public static func numbered(_ name: String, _ number: Int, isFolder: Bool = false) -> String {
         guard number > 1 else { return name }
         let parts = isFolder ? (stem: name, fileExtension: "") : split(name)

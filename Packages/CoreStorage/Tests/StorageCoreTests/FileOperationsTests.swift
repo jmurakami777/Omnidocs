@@ -82,15 +82,27 @@ struct FileOperationsTests {
         #expect(try FileOperations.rename(same, to: "Report.txt") == same)
     }
 
+    @Test func twoNamesThatDifferOnlyInCaseStayTwoFiles() throws {
+        let file = try folder.file("report.txt", "1")
+        try folder.file("Report.txt", "2")
+        // On a Mac, and so in the simulator, these are one file.
+        guard try folder.names().count == 2 else { return }
+        #expect(throws: StorageError.nameTaken("Report.txt")) { try FileOperations.rename(file, to: "Report.txt") }
+        #expect(try folder.names() == ["Report.txt", "report.txt"])
+        #expect(try folder.content("report.txt") == "1")
+        #expect(try folder.content("Report.txt") == "2")
+    }
+
     @Test func reportsAMissingFile() {
         let missing = folder.url.appendingPathComponent("missing.txt")
         #expect(throws: StorageError.notFound("missing.txt")) { try FileOperations.move(missing, into: folder.url) }
         #expect(throws: StorageError.notFound("missing.txt")) { try FileOperations.remove(missing) }
+        #expect(throws: StorageError.notFound("missing.txt")) { try FileOperations.rename(missing, to: "b.txt") }
     }
 
     @Test(arguments: [
         StorageError.notFound("보고서"), .invalidName, .nameTooLong, .nameTaken("보고서"), .movesIntoItself("보고서"),
-        .noAccess("보고서"), .noSpace, .tagsUnavailable, .failed("보고서"),
+        .noAccess("보고서"), .noSpace, .incomplete("보고서"), .tagsUnavailable, .failed("보고서"),
     ])
     func everyErrorHasAMessage(error: StorageError) {
         #expect(error.localizedDescription == error.errorDescription)

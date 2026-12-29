@@ -46,7 +46,7 @@ public struct TrashStore: Sendable {
             return trashed
         } catch {
             try? FileManager.default.removeItem(at: bin)
-            throw StorageError(error, name: trashed.name)
+            throw error is CancellationError ? error : StorageError(error, name: trashed.name)
         }
     }
 
@@ -59,11 +59,25 @@ public struct TrashStore: Sendable {
             .sorted { $0.deleted > $1.deleted }
     }
 
-    public func restore(_ item: TrashedItem, into target: URL) throws -> URL {
+    /// `finish` gives the file its tags back. If that fails, the file returns to the trash, where the tags still are.
+    public func restore(
+        _ item: TrashedItem, into target: URL, finish: (URL) throws -> Void = { _ in }
+    ) throws -> URL {
         guard let content = content(of: item.id) else { throw StorageError.notFound(item.name) }
-        let restored = try item.origin.place == .workspace
+        let isMoved = item.origin.place == .workspace
+        let restored = try isMoved
             ? FileOperations.move(content, into: target)
             : FileOperations.copy(content, into: target)
+        do {
+            try finish(restored)
+        } catch {
+            if isMoved {
+                try? FileManager.default.moveItem(at: restored, to: content)
+            } else {
+                try? FileManager.default.removeItem(at: restored)
+            }
+            throw error
+        }
         // The file is back. An empty leftover is not shown and does no harm.
         try? FileManager.default.removeItem(at: bin(of: item.id))
         return restored

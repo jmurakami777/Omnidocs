@@ -36,6 +36,13 @@ extension URL {
 
     /// The system writes the same place with and without "/private" in front.
     func isSameFile(as other: URL) -> Bool {
-        resolvingSymlinksInPath().path == other.resolvingSymlinksInPath().path
+        resolvingSymlinksInPath().pathComponents == other.resolvingSymlinksInPath().pathComponents
+    }
+
+    /// On any level below `folder`.
+    func isInside(_ folder: URL) -> Bool {
+        let own = resolvingSymlinksInPath().pathComponents
+        let outer = folder.resolvingSymlinksInPath().pathComponents
+        return own.count > outer.count && own.starts(with: outer)
     }
 }

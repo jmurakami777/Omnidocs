@@ -62,6 +62,19 @@ struct TrashStoreTests {
         #expect(try trash.items().isEmpty)
     }
 
+    @Test(arguments: [Place.workspace, .outside(UUID())])
+    func aFailedRestoreLeavesTheFileInTheTrash(place: Place) throws {
+        struct Failure: Error {}
+        let item = try trash.discard(folder.file("x/a.txt", "1"), origin: FilePath(place, ["x", "a.txt"]))
+        let target = try folder.folder("target")
+        #expect(throws: Failure.self) { try trash.restore(item, into: target) { _ in throw Failure() } }
+        #expect(try folder.names("target").isEmpty)
+        #expect(try trash.items() == [item])
+
+        _ = try trash.restore(item, into: target)
+        #expect(try folder.content("target/a.txt") == "1")
+    }
+
     @Test func offersTheFileEvenWithoutItsDescription() throws {
         let item = try trash.discard(folder.file("Справка.txt", "1"), origin: FilePath(.workspace, ["x", "Справка.txt"]))
         try folder.file("Trash/\(item.id.uuidString)/info.json", "damaged")
