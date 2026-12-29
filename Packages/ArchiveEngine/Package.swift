@@ -22,8 +22,9 @@ let package = Package(
         .library(name: "ArchiveCore", targets: ["ArchiveCore"]),
         .library(name: "ArchiveEngine", targets: ["ArchiveEngine"]),
     ],
+    dependencies: [.package(path: "../TextCore")],
     targets: [
-        .target(name: "ArchiveCore"),
+        .target(name: "ArchiveCore", dependencies: ["TextCore"]),
         .target(
             name: "CMinizip",
             exclude: ["README.md", "LICENSE", foreignCrypto],

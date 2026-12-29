@@ -11,6 +11,7 @@ let package = Package(
         .library(name: "StorageTestSupport", targets: ["StorageTestSupport"]),
     ],
     dependencies: [
+        .package(path: "../TextCore"),
         // The commit of 7.12.1. A tag can be moved, a commit cannot.
         .package(
             url: "https://github.com/groue/GRDB.swift.git",
@@ -18,7 +19,7 @@ let package = Package(
         ),
     ],
     targets: [
-        .target(name: "StorageCore"),
+        .target(name: "StorageCore", dependencies: ["TextCore"]),
         .target(
             name: "CoreStorage",
             dependencies: ["StorageCore", .product(name: "GRDB", package: "GRDB.swift")]

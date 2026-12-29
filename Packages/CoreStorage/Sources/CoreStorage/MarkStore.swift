@@ -230,24 +230,6 @@ struct MarkStore: Sendable {
     }
 }
 
-/// A file, or a folder with everything in it. The paths inside "a" are those between "a/" and "a0",
-/// because 0 is the character after the slash. Unlike LIKE, this needs no escaping and uses the index.
-private struct Subtree {
-    let condition: String
-    let arguments: StatementArguments
-
-    init(_ path: FilePath) {
-        let place = path.place.description
-        guard !path.isRoot else {
-            condition = "place = ?"
-            arguments = [place]
-            return
-        }
-        condition = "place = ? AND (path = ? OR (path >= ? AND path < ?))"
-        arguments = [place, path.key, path.key + "/", path.key + "0"]
-    }
-}
-
 extension Tag {
     init?(row: Row, id column: String = "id") {
         guard let id: Int64 = row[column] else { return nil }
