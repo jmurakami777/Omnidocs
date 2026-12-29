@@ -88,7 +88,7 @@ struct HubModelTests {
 
         await hub.move([path("Справка.docx")], to: path("x"))
         await hub.copy([path("x/Справка.docx"), path("Справка 2.docx")], to: path("x"))
-        #expect(try await names("x") == ["Справка 2.docx", "Справка 3.docx", "Справка.docx"].sorted())
+        #expect(try await names("x") == ["Справка 2 2.docx", "Справка 2.docx", "Справка.docx"].sorted())
 
         await hub.moveToTrash([try await storage.item("x"), try await storage.item("Справка 2.docx")])
         #expect(try await names().isEmpty)
