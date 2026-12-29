@@ -34,7 +34,7 @@ public actor ZipReader: ArchiveReading {
     ) throws {
         let handle = try opened()
         let writer = ExtractionWriter(folder: folder)
-        var bytes = ByteProgress(total: entries.reduce(0) { $0 &+ $1.size }, report: progress)
+        var bytes = ByteProgress(total: entries.totalSize, report: progress)
         for entry in entries {
             try Task.checkCancellation()
             let path = try EntryPath(entry.path)

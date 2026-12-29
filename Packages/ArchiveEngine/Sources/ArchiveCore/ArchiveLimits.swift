@@ -9,6 +9,16 @@ public enum ArchiveWarning: Equatable, Sendable {
     case suspicious(size: Int64, packed: Int64)
 }
 
+extension Sequence<ArchiveEntry> {
+    /// Sizes come from the archive and can be false, so the sum stops at the largest number.
+    public var totalSize: Int64 {
+        reduce(0) { sum, entry in
+            let (result, overflow) = sum.addingReportingOverflow(Swift.max(0, entry.size))
+            return overflow ? .max : result
+        }
+    }
+}
+
 public struct ArchiveLimits: Sendable {
     public static let standard = ArchiveLimits()
 
@@ -28,10 +38,7 @@ public struct ArchiveLimits: Sendable {
 
     /// - Parameter packed: the size of the archive itself, because sizes inside of it can be false.
     public func warning(for entries: [ArchiveEntry], packed: Int64) -> ArchiveWarning? {
-        let total = entries.reduce(Int64(0)) { sum, entry in
-            let (result, overflow) = sum.addingReportingOverflow(max(0, entry.size))
-            return overflow ? .max : result
-        }
+        let total = entries.totalSize
         if total > 100_000_000, total / ratio > packed { return .suspicious(size: total, packed: packed) }
         if total > size { return .large(total) }
         return entries.count > files ? .manyFiles(entries.count) : nil

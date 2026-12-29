@@ -36,9 +36,10 @@ struct ZipFolderTests {
         let fractions = Fractions()
         let writer = ZipWriter(url: archive, password: password)
         let folder = source.url.appendingPathComponent("Daşoguz")
-        let links = try await writer.add([folder, single]) { fractions.add($0) }
+        let list = try PackingList([folder, single])
+        #expect(list.links.isEmpty)
+        try await writer.add(list) { fractions.add($0) }
         try await writer.finish()
-        #expect(links.isEmpty)
         #expect(fractions.all == fractions.all.sorted())
         #expect(fractions.all.last == 1)
 
@@ -60,7 +61,7 @@ struct ZipFolderTests {
             try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: item.path)
         }
         let writer = ZipWriter(url: archive)
-        _ = try await writer.add([folder]) { _ in }
+        try await writer.add(PackingList([folder])) { _ in }
         try await writer.finish()
 
         let reader = ZipReader(url: archive)
@@ -77,7 +78,7 @@ struct ZipFolderTests {
         let first = try source.write("1", to: "a/note.txt"), second = try source.write("2", to: "b/note.txt")
         let third = try source.write("3", to: "c/NOTE.txt"), other = try source.write("4", to: "d/12:30\\.txt")
         let writer = ZipWriter(url: archive)
-        _ = try await writer.add([first, second, third, other]) { _ in }
+        try await writer.add(PackingList([first, second, third, other])) { _ in }
         try await writer.finish()
         let entries = try await ZipReader(url: archive).contents().entries
         // Windows cannot tell "note" from "NOTE".
@@ -92,17 +93,21 @@ struct ZipFolderTests {
         try FileManager.default.createSymbolicLink(at: link, withDestinationURL: secret)
 
         let writer = ZipWriter(url: archive)
-        let links = try await writer.add([source.url.appendingPathComponent("a")]) { _ in }
+        let list = try PackingList([source.url.appendingPathComponent("a")])
+        #expect(list.links == ["a/link.txt"])
+        try await writer.add(list) { _ in }
         try await writer.finish()
-        #expect(links == ["a/link.txt"])
         #expect(try await ZipReader(url: archive).contents().entries.map(\.path) == ["a/", "a/note.txt"])
     }
 
     @Test func tellsWhichFileIsMissing() async throws {
+        let file = try source.write("x", to: "보고서.txt")
+        let list = try PackingList([file])
+        try FileManager.default.removeItem(at: file)
+        #expect(throws: ArchiveError.cannotRead("보고서.txt")) { try PackingList([file]) }
+
         let writer = ZipWriter(url: archive)
-        await #expect(throws: ArchiveError.cannotRead("보고서.txt")) {
-            try await writer.add([source.url.appendingPathComponent("보고서.txt")]) { _ in }
-        }
+        await #expect(throws: ArchiveError.cannotRead("보고서.txt")) { try await writer.add(list) { _ in } }
         #expect(!FileManager.default.fileExists(atPath: archive.path))
     }
 
@@ -133,7 +138,7 @@ struct ZipFolderTests {
         let file = try source.write("", to: "large.bin")
         #expect(truncate(file.path, off_t(size)) == 0)
         let writer = ZipWriter(url: archive, level: .fast)
-        _ = try await writer.add([file]) { _ in }
+        try await writer.add(PackingList([file])) { _ in }
         try await writer.add(Data("x".utf8), at: EntryPath("after.txt"))
         try await writer.finish()
 
@@ -156,8 +161,45 @@ struct ZipFolderTests {
             let url = directory.appendingPathComponent(name)
             try? FileManager.default.removeItem(at: url)
             let writer = ZipWriter(url: url, password: password, level: .smallest)
-            _ = try await writer.add(folders) { _ in }
+            try await writer.add(PackingList(folders)) { _ in }
             try await writer.finish()
         }
+    }
+}
+
+/// The way the app uses the engine.
+struct ArchiverTests {
+    @Test func packsAndOpensAgain() async throws {
+        let folder = try TemporaryFolder()
+        let file = try folder.write("Hello", to: "보고서.txt")
+        let archive = folder.url.appendingPathComponent("wrong name.txt")
+        let tools = Archiver()
+        try await tools.pack(PackingList([file]), into: archive, level: .normal, password: "x") { _ in }
+
+        let reader = try await tools.reader(for: archive)
+        let entries = try await reader.contents(password: nil, encoding: nil).entries
+        #expect(try await reader.extracted(entries, password: "x") == ["보고서.txt": Data("Hello".utf8)])
+    }
+
+    @Test func knowsTheTypeByTheContent() async throws {
+        let folder = try TemporaryFolder()
+        #expect(try ArchiveFormat(of: Sample.url("sevenzip-aes256.zip")) == .zip)
+        #expect(try ArchiveFormat(of: Sample.url("rar5-password.rar")) == .rar)
+        for text in ["", "PK", "Just text, but called an archive"] {
+            let file = try folder.write(text, to: "a.zip")
+            await #expect(throws: ArchiveError.notAnArchive) { try await Archiver().reader(for: file) }
+        }
+        let missing = folder.url.appendingPathComponent("missing.zip")
+        #expect(throws: ArchiveError.cannotOpen) { try ArchiveFormat(of: missing) }
+        #expect(ArchiveFormat.canOpen(fileExtension: "ZIP"))
+        #expect(!ArchiveFormat.canOpen(fileExtension: "docx"))
+    }
+
+    @Test func opensAnArchiveWithoutFiles() async throws {
+        let folder = try TemporaryFolder()
+        let archive = folder.url.appendingPathComponent("empty.zip")
+        try RawZip.file([]).write(to: archive)
+        let reader = try await Archiver().reader(for: archive)
+        #expect(try await reader.contents(password: nil, encoding: nil).entries.isEmpty)
     }
 }

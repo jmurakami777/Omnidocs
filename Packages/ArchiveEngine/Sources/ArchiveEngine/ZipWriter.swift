@@ -5,13 +5,6 @@ import Foundation
 /// Creates a ZIP file. If adding fails or the writer is dropped before `finish`, the file is removed.
 /// With a password every file is protected with AES-256. Names and sizes stay readable, in every ZIP file.
 public actor ZipWriter {
-    public enum Level: Int16, CaseIterable, Sendable {
-        case store = 0
-        case fast = 2
-        case normal = 6
-        case smallest = 9
-    }
-
     private enum State {
         case waiting
         case open(ZipWriteHandle)
@@ -24,46 +17,46 @@ public actor ZipWriter {
     public nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
     #endif
 
+    private static let chunkSize = 64 * 1024
+
     private let url: URL
     private let password: String?
-    private let level: Level
+    private let level: CompressionLevel
     private var state = State.waiting
 
-    public init(url: URL, password: String? = nil, level: Level = .normal) {
+    public init(url: URL, password: String? = nil, level: CompressionLevel = .normal) {
         self.url = url
         self.password = password
         self.level = level
     }
 
-    /// Packs files, and folders with everything inside. Returns the names of links, which are left out.
-    public func add(_ sources: [URL], progress: @escaping ArchiveProgress) throws -> [String] {
+    /// Packs files, and folders with everything inside.
+    public func add(_ list: PackingList, progress: @escaping ArchiveProgress) throws {
         try adding { handle in
-            let scan = try FileScan(sources)
-            var bytes = ByteProgress(total: scan.items.reduce(0) { $0 + $1.size }, report: progress)
-            for item in scan.items {
+            var bytes = ByteProgress(total: list.size, report: progress)
+            for item in list.items {
                 if item.isFolder {
                     try handle.addFolder(item.path, modified: item.modified)
                     continue
                 }
                 try handle.addFile(item.path, size: item.size, modified: item.modified) { write in
-                    try FileScan.forEachChunk(of: item.url) { chunk in
+                    try PackingList.forEachChunk(of: item.url) { chunk in
                         try write(chunk)
                         bytes.add(chunk.count)
                     }
                 }
             }
-            return scan.links
         }
     }
 
     public func add(_ data: Data, at path: EntryPath, modified: Date = .now) throws {
         try adding { handle in
             try handle.addFile(path, size: Int64(data.count), modified: modified) { write in
-                var offset = data.startIndex
-                while offset < data.endIndex {
-                    let end = min(offset + FileScan.chunkSize, data.endIndex)
-                    try data[offset..<end].withUnsafeBytes(write)
-                    offset = end
+                try data.withUnsafeBytes { bytes in
+                    for start in stride(from: 0, to: bytes.count, by: Self.chunkSize) {
+                        let end = min(start + Self.chunkSize, bytes.count)
+                        try write(UnsafeRawBufferPointer(rebasing: bytes[start..<end]))
+                    }
                 }
             }
         }

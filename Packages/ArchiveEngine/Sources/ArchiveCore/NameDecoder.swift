@@ -62,24 +62,40 @@ public enum NameDecoder {
         return scores
     }
 
-    private static let commonLetters = Set("оеаинтсрвлкмдпуяыьзбгчйхж".unicodeScalars)
-        .union("äçöüýňşžğıÄÇÖÜÝŇŞŽĞİ".unicodeScalars)
+    private static let cyrillic: ClosedRange<Unicode.Scalar> = "\u{400}"..."\u{4FF}"
+    private static let commonLetters: Set<Unicode.Scalar> = {
+        let russian = "оеаинтсрвлкмдпуяыьзбгчйхжё"
+        return Set((russian + russian.uppercased() + "äçöüýňşžğıÄÇÖÜÝŇŞŽĞİ").unicodeScalars)
+    }()
 
+    /// 1 for a letter that is common in the languages of these encodings, less for others, and -1 for what
+    /// nobody writes: "дОГОВОР", Russian and Latin letters in one word, or four accented letters in a row.
     private static func scores(_ text: String) -> [Double] {
+        let scalars = Array(text.unicodeScalars)
         var scores: [Double] = []
-        var previous: Unicode.Scalar?
-        for scalar in text.unicodeScalars {
-            defer { previous = scalar }
-            if scalar.isASCII { continue }
-            let isLetter = scalar.properties.isAlphabetic
-            if isLetter, scalar.properties.isUppercase, previous?.properties.isLowercase == true {
-                scores.append(-1) // "дОГОВОР" is not how people write.
-            } else if commonLetters.contains(scalar) {
-                scores.append(1)
+        var run = 0
+        for (index, scalar) in scalars.enumerated() {
+            if scalar.isASCII {
+                run = 0
+                continue
+            }
+            run += 1
+            let previous = index > 0 ? scalars[index - 1] : nil
+            let next = index + 1 < scalars.count ? scalars[index + 1] : nil
+            let isRussian = cyrillic.contains(scalar)
+            if !scalar.properties.isAlphabetic
+                || (scalar.properties.isUppercase && previous?.properties.isLowercase == true)
+                || (isRussian && (isLatin(previous) || isLatin(next)))
+                || (!isRussian && run > 3) {
+                scores.append(-1)
             } else {
-                scores.append(isLetter ? 0.5 : -1)
+                scores.append(commonLetters.contains(scalar) ? 1 : 0.5)
             }
         }
         return scores
+    }
+
+    private static func isLatin(_ scalar: Unicode.Scalar?) -> Bool {
+        scalar.map { $0.isASCII && $0.properties.isAlphabetic } ?? false
     }
 }

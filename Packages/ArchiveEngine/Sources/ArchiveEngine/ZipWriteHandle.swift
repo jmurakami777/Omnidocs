@@ -23,7 +23,7 @@ final class ZipWriteHandle {
     private var zip: UnsafeMutableRawPointer?
 
     init(url: URL, password: String?, level: Int16) throws {
-        self.password = try ZipPassword.normalized(password)
+        self.password = try ArchivePassword.normalized(password)
         self.level = level
         isProtected = self.password != nil
         file = mz_stream_os_create()
@@ -102,7 +102,7 @@ final class ZipWriteHandle {
         // minizip copies the name while opening the entry.
         let status = name.withCString { name in
             info.filename = name
-            return ZipPassword.withCString(password) { mz_zip_entry_write_open(zip, &info, level, 0, $0) }
+            return ArchivePassword.withCString(password) { mz_zip_entry_write_open(zip, &info, level, 0, $0) }
         }
         guard status == MZ_OK else { throw errno == ENOSPC ? ArchiveError.noSpace : ArchiveError.cannotWrite }
     }

@@ -50,6 +50,11 @@ struct NameDecoderTests {
             encoding: .western, names: ["Übersicht.pdf", "modèle réduit.doc"],
             hex: ["9a62657273696368742e706466", "6d6f648a6c65207282647569742e646f63"]
         ),
+        // Single words that look like something else at first sight.
+        Case(encoding: .russianDOS, names: ["МЕМОРАНДУМ"], hex: ["8c858c8e90808d84938c"]),
+        Case(encoding: .russianDOS, names: ["счёт"], hex: ["e1e7f1e2"]),
+        Case(encoding: .russianWindows, names: ["ЗАПИСЬ"], hex: ["c7c0cfc8d1dc"]),
+        Case(encoding: .western, names: ["año"], hex: ["61a46f"]),
     ]
 
     @Test(arguments: cases)

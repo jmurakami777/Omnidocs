@@ -2,6 +2,7 @@ import Foundation
 
 public enum ArchiveError: Error, Equatable, Sendable {
     case cannotOpen
+    case notAnArchive
     case damaged
     case passwordRequired
     case wrongPassword
@@ -21,6 +22,7 @@ extension ArchiveError: LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .cannotOpen: "This archive cannot be opened."
+        case .notAnArchive: "This file is not a ZIP or RAR archive, or its beginning is damaged."
         case .damaged: "This archive is damaged or a part of it is missing."
         case .passwordRequired: "This archive is protected. Enter the password."
         case .wrongPassword: "The password is wrong, or the archive is damaged."

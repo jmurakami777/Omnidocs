@@ -29,7 +29,7 @@ struct ZipTests {
         try bytes.write(to: archive)
     }
 
-    private func writeArchive(password: String?, level: ZipWriter.Level = .normal) async throws {
+    private func writeArchive(password: String?, level: CompressionLevel = .normal) async throws {
         let writer = ZipWriter(url: archive, password: password, level: level)
         for name in Sample.names {
             try await writer.add(Sample.content(of: name), at: EntryPath(name))
@@ -37,8 +37,8 @@ struct ZipTests {
         try await writer.finish()
     }
 
-    @Test(arguments: ZipWriter.Level.allCases)
-    func readsBackWhatItWrote(level: ZipWriter.Level) async throws {
+    @Test(arguments: CompressionLevel.allCases)
+    func readsBackWhatItWrote(level: CompressionLevel) async throws {
         try await writeArchive(password: nil, level: level)
 
         let reader = ZipReader(url: archive)

@@ -23,31 +23,54 @@ struct RawZip {
         return copy
     }
 
-    /// The part that is the same in front of the content and in the table of contents.
-    private var header: Data {
-        let size = UInt32(content.count)
-        return .bytes(flags, UInt16(0), UInt16(0), UInt16(0x5C21)) // stored, 1 January 2026
-            + .bytes(crc32(content), size, declaredSize ?? size) + .bytes(UInt16(name.count), UInt16(0))
+    static func file(_ entries: [RawZip]) -> Data {
+        var file = Bytes(), directory = Bytes()
+        for entry in entries {
+            let position = UInt32(file.data.count)
+            directory.add32(0x0201_4B50)
+            directory.add16(3 << 8 | 20, 20) // made on Unix, needs version 2.0
+            entry.addDescription(to: &directory)
+            directory.add16(0, 0, 0)
+            directory.add32(entry.mode << 16, position)
+            directory.add(entry.name)
+
+            file.add32(0x0403_4B50)
+            file.add16(20)
+            entry.addDescription(to: &file)
+            file.add(entry.name)
+            file.add(entry.content)
+        }
+        let start = UInt32(file.data.count), count = UInt16(entries.count)
+        file.add(directory.data)
+        file.add32(0x0605_4B50)
+        file.add16(0, 0, count, count)
+        file.add32(UInt32(directory.data.count), start)
+        file.add16(0)
+        return file.data
     }
 
-    static func file(_ entries: [RawZip]) -> Data {
-        var file = Data(), directory = Data()
-        for entry in entries {
-            directory += .bytes(UInt32(0x0201_4B50)) + .bytes(UInt16(3 << 8 | 20), UInt16(20)) + entry.header
-                + .bytes(UInt16(0), UInt16(0), UInt16(0)) + .bytes(entry.mode << 16, UInt32(file.count)) + entry.name
-            file += .bytes(UInt32(0x0403_4B50)) + .bytes(UInt16(20)) + entry.header + entry.name + entry.content
-        }
-        let count = UInt16(entries.count)
-        let end = Data.bytes(UInt32(0x0605_4B50)) + .bytes(UInt16(0), UInt16(0), count, count)
-            + .bytes(UInt32(directory.count), UInt32(file.count)) + .bytes(UInt16(0))
-        return file + directory + end
+    /// The part that is the same in front of the content and in the table of contents.
+    private func addDescription(to bytes: inout Bytes) {
+        let size = UInt32(content.count)
+        bytes.add16(flags, 0, 0, 0x5C21) // stored, 1 January 2026
+        bytes.add32(crc32(content), size, declaredSize ?? size)
+        bytes.add16(UInt16(name.count), 0)
     }
 }
 
-extension Data {
-    fileprivate static func bytes<Number: FixedWidthInteger>(_ numbers: Number...) -> Data {
-        numbers.reduce(into: Data()) { data, number in
-            Swift.withUnsafeBytes(of: number.littleEndian) { data.append(contentsOf: $0) }
-        }
+/// Numbers in ZIP files start with the lowest byte.
+private struct Bytes {
+    private(set) var data = Data()
+
+    mutating func add16(_ numbers: UInt16...) {
+        for number in numbers { withUnsafeBytes(of: number.littleEndian) { data.append(contentsOf: $0) } }
+    }
+
+    mutating func add32(_ numbers: UInt32...) {
+        for number in numbers { withUnsafeBytes(of: number.littleEndian) { data.append(contentsOf: $0) } }
+    }
+
+    mutating func add(_ bytes: some Sequence<UInt8>) {
+        data.append(contentsOf: bytes)
     }
 }

@@ -1,25 +1,25 @@
-import ArchiveCore
 import Foundation
 
 /// Everything that belongs to the files and folders the user chose, in the order in which it is packed.
-struct FileScan {
-    struct Item {
-        let url: URL
-        let path: EntryPath
-        let isFolder: Bool
-        let size: Int64
-        let modified: Date
+public struct PackingList: Sendable {
+    public struct Item: Sendable {
+        public let url: URL
+        public let path: EntryPath
+        public let isFolder: Bool
+        public let size: Int64
+        public let modified: Date
     }
 
-    static let chunkSize = 64 * 1024
+    private static let chunkSize = 64 * 1024
     /// Windows puts these files everywhere, macOS those. Nobody misses them.
     private static let clutter: Set<String> = [".DS_Store", "Thumbs.db", "desktop.ini"]
 
-    private(set) var items: [Item] = []
+    public private(set) var items: [Item] = []
     /// Links are left out: what they point to can lie anywhere, or be gone.
-    private(set) var links: [String] = []
+    public private(set) var links: [String] = []
+    public var size: Int64 { items.reduce(0) { $0 + $1.size } }
 
-    init(_ sources: [URL]) throws {
+    public init(_ sources: [URL]) throws {
         var taken = Set<String>()
         for source in sources {
             // Files from different folders can have the same name.
@@ -63,7 +63,8 @@ struct FileScan {
         name.replacingOccurrences(of: "\\", with: "_").replacingOccurrences(of: ":", with: "_")
     }
 
-    static func forEachChunk(of url: URL, _ consume: (UnsafeRawBufferPointer) throws -> Void) throws {
+    /// Reads a file in pieces, so that it never has to fit into the memory.
+    public static func forEachChunk(of url: URL, _ consume: (UnsafeRawBufferPointer) throws -> Void) throws {
         let descriptor = open(url.path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)
         guard descriptor >= 0 else { throw ArchiveError.cannotRead(url.lastPathComponent) }
         defer { close(descriptor) }

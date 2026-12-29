@@ -22,18 +22,7 @@ enum ZipStatus {
     }
 }
 
-enum ZipPassword {
-    /// Limit of the AES extension in minizip-ng.
-    static let maximumLength = 128
-
-    /// Accented and Korean letters can be typed in two binary forms. Other ZIP tools use the composed one.
-    static func normalized(_ password: String?) throws -> String? {
-        guard let password, !password.isEmpty else { return nil }
-        let composed = password.precomposedStringWithCanonicalMapping
-        guard composed.utf8.count <= maximumLength else { throw ArchiveError.passwordTooLong }
-        return composed
-    }
-
+extension ArchivePassword {
     static func withCString<Result>(
         _ password: String?,
         _ body: (UnsafePointer<CChar>?) throws -> Result

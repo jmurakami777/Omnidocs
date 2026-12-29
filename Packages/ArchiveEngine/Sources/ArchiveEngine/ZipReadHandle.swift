@@ -55,11 +55,11 @@ final class ZipReadHandle {
     func read(_ entry: ArchiveEntry, password: String?, consume: (UnsafeRawBufferPointer) throws -> Void) throws {
         try ZipStatus.check(mz_zip_goto_entry(zip, entry.id))
         let isProtected = entry.protection != .none
-        let password = try isProtected ? ZipPassword.normalized(password) : nil
+        let password = try isProtected ? ArchivePassword.normalized(password) : nil
         if isProtected, password == nil { throw ArchiveError.passwordRequired }
 
         // minizip derives its keys while opening, so the C string is not needed afterwards.
-        let opened = ZipPassword.withCString(password) { mz_zip_entry_read_open(zip, 0, $0) }
+        let opened = ArchivePassword.withCString(password) { mz_zip_entry_read_open(zip, 0, $0) }
         try ZipStatus.check(opened, isProtected: isProtected)
 
         var isOpen = true

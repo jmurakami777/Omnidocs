@@ -4,7 +4,7 @@ import Testing
 
 struct ArchiveErrorTests {
     static let all: [ArchiveError] = [
-        .cannotOpen, .damaged, .passwordRequired, .wrongPassword, .passwordTooLong,
+        .cannotOpen, .notAnArchive, .damaged, .passwordRequired, .wrongPassword, .passwordTooLong,
         .unsafePath("../secret.txt"), .unsupported, .tooManyFiles, .noSpace, .cannotWrite,
         .cannotRead("보고서.txt"), .notProtected,
     ]

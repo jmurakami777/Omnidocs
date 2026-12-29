@@ -26,6 +26,25 @@ public protocol ArchiveReading: Sendable {
     ) async throws
 }
 
+/// Opens and creates archives. The screens do not know which library does the work.
+public protocol ArchiveTools: Sendable {
+    /// Looks at the content of the file, not at its name.
+    func reader(for archive: URL) async throws -> any ArchiveReading
+
+    /// Creates a ZIP file. With a password every file in it is protected with AES-256.
+    func pack(
+        _ list: PackingList, into archive: URL, level: CompressionLevel, password: String?,
+        progress: @escaping ArchiveProgress
+    ) async throws
+}
+
+public enum CompressionLevel: Int16, CaseIterable, Sendable {
+    case store = 0
+    case fast = 2
+    case normal = 6
+    case smallest = 9
+}
+
 /// Turns a number of bytes into a fraction of the whole.
 public struct ByteProgress {
     private let total: Int64
