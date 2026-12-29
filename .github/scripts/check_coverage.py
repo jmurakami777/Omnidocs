@@ -1,13 +1,18 @@
-"""Print the line coverage of each target in a Swift coverage report. Fails below the given minimum."""
+"""Print the line coverage of each target of a package. Fails below the given minimum.
+
+check_coverage.py <report> <folder of the package> <minimum in percent>
+"""
 import json
+import os
 import re
 import sys
 
 
-def lines_per_target(report):
+def lines_per_target(report, package):
     totals = {}
     for file in report["data"][0]["files"]:
-        match = re.search(r"/Sources/([^/]+)/|/(App)/(?!Tests/)", file["filename"])
+        # Other packages are measured by their own tests.
+        match = re.match(r"Sources/([^/]+)/|(App)/(?!Tests/)", os.path.relpath(file["filename"], package))
         if not match:
             continue
         target = match[1] or match[2]
@@ -17,9 +22,9 @@ def lines_per_target(report):
     return totals
 
 
-def main(path, minimum):
+def main(path, package, minimum):
     with open(path, encoding="utf-8") as file:
-        totals = lines_per_target(json.load(file))
+        totals = lines_per_target(json.load(file), package)
     if not totals:
         print("::error::the coverage report names no target")
         return 1
@@ -34,4 +39,4 @@ def main(path, minimum):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1], float(sys.argv[2])))
+    sys.exit(main(sys.argv[1], sys.argv[2], float(sys.argv[3])))

@@ -12,6 +12,10 @@ permissions:
 concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: true
+# Without this, a failure in front of a pipe goes unnoticed.
+defaults:
+  run:
+    shell: bash
 jobs:
   # Needs no Mac, so this answers within minutes.
   core:
@@ -54,7 +58,7 @@ jobs:
       - name: Check the test coverage
         run: |
           REPORT=$(swift test --package-path "${{ matrix.path }}" --show-codecov-path)
-          python3 .github/scripts/check_coverage.py "$REPORT" 80 | tee -a "$LOG"
+          python3 .github/scripts/check_coverage.py "$REPORT" "${{ matrix.path }}" 80 | tee -a "$LOG"
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
@@ -69,6 +73,9 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v8
         with:
           pattern: linux-*
@@ -82,7 +89,7 @@ jobs:
         run: |
           TAG="linux-${GITHUB_REF_NAME//\//-}"
           echo "$RESULT" > out/summary.txt
-          (cd out && ls > files.txt)
+          .github/scripts/name_by_commit.sh out
           gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes 2> /dev/null || true
           gh release create "$TAG" out/* --repo "$GITHUB_REPOSITORY" --prerelease \
             --target "$GITHUB_SHA" --title "$TITLE" --notes "Automatic. The next build of this branch replaces it."

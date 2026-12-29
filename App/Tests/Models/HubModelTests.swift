@@ -84,7 +84,7 @@ struct HubModelTests {
         #expect(await eventually { hub.tags == [tag] })
         hub.section = .collection(.tag(tag.id))
 
-        await hub.update(Tag(id: tag.id, name: "Möhüm", color: .blue))
+        await hub.update(StorageCore.Tag(id: tag.id, name: "Möhüm", color: .blue))
         #expect(await eventually { hub.tags.first?.color == .blue })
         #expect(hub.section == .collection(.tag(tag.id)))
 
