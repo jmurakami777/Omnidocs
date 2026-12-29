@@ -41,7 +41,7 @@ final class PDFPreferences {
         }
     }
 
-    private static let layoutKey = "pdfLayout", paperKey = "pdfPaper"
+    private static let layoutKey = "pdfLayout", paperKey = "pdfPaper", stylesKey = "pdfStyles"
 
     var layout: Layout {
         didSet { store.set(layout.rawValue, forKey: Self.layoutKey) }
@@ -50,11 +50,22 @@ final class PDFPreferences {
         didSet { store.set(paper.rawValue, forKey: Self.paperKey) }
     }
 
+    /// Colour and size that the user has chosen, by the name of the tool.
+    private var styles: [String: PDFTool.Style]
     @ObservationIgnored private let store: UserDefaults
 
     init(store: UserDefaults = .standard) {
         self.store = store
         layout = store.string(forKey: Self.layoutKey).flatMap(Layout.init) ?? .continuous
         paper = store.string(forKey: Self.paperKey).flatMap(Paper.init) ?? .original
+        let stored = store.data(forKey: Self.stylesKey)
+        styles = stored.flatMap { try? JSONDecoder().decode([String: PDFTool.Style].self, from: $0) } ?? [:]
+    }
+
+    func style(of tool: PDFTool) -> PDFTool.Style { styles[tool.rawValue] ?? tool.defaultStyle }
+
+    func setStyle(_ style: PDFTool.Style, of tool: PDFTool) {
+        styles[tool.rawValue] = style
+        store.set(try? JSONEncoder().encode(styles), forKey: Self.stylesKey)
     }
 }
