@@ -1,0 +1,165 @@
+name: Build
+on:
+  push:
+    # try/: only the Linux tests. mac/: also one quick test run on a Mac. main: the full check.
+    branches: [main, "try/**", "mac/**"]
+    tags: ["milestone-*"]
+    # Text files start no build, except the licences, which are part of the app.
+    paths: ["**", "!**.md", "THIRD-PARTY.md"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+# Without this, a failure in front of a pipe goes unnoticed.
+defaults:
+  run:
+    shell: bash
+jobs:
+  # Needs no Mac, so this answers within minutes.
+  core:
+    name: core (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: ArchiveEngine, path: Packages/ArchiveEngine}
+          - {name: CoreStorage, path: Packages/CoreStorage}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      LOG: ${{ matrix.name }}.log
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Test the parts that need no Apple framework
+        run: |
+          swift --version
+          if ! swift test --package-path "${{ matrix.path }}" --enable-code-coverage > "$LOG" 2>&1; then
+            cat "$LOG"
+            grep -E "^error:|: error:|recorded an issue" "$LOG" | sort -u | head -40 | python3 .github/scripts/annotate.py
+            exit 1
+          fi
+          cat "$LOG"
+          grep -E 'Test run with [0-9]+ tests' "$LOG" | sed 's/^/::notice::/'
+      - name: No warnings in our own code
+        run: |
+          grep -E "^$GITHUB_WORKSPACE/(App|Packages)/.*\.swift:[0-9:]+ warning:" "$LOG" | sort -u > warnings.txt || true
+          cat warnings.txt
+          head -10 warnings.txt | python3 .github/scripts/annotate.py
+          test ! -s warnings.txt
+      - name: Check the test coverage
+        run: |
+          REPORT=$(swift test --package-path "${{ matrix.path }}" --show-codecov-path)
+          python3 .github/scripts/check_coverage.py "$REPORT" "${{ matrix.path }}" 80 | tee -a "$LOG"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: linux-${{ matrix.name }}
+          path: ${{ env.LOG }}
+
+  # Trial builds publish their complete output, so that it can be read without signing in.
+  trial-logs:
+    needs: core
+    if: ${{ !cancelled() && (startsWith(github.ref, 'refs/heads/try/') || startsWith(github.ref, 'refs/heads/mac/')) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: linux-*
+          path: out
+          merge-multiple: true
+      - name: Publish the output
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: Linux tests of ${{ github.ref_name }} (${{ needs.core.result }})
+          RESULT: ${{ needs.core.result }}
+        run: |
+          TAG="linux-${GITHUB_REF_NAME//\//-}"
+          echo "$RESULT" > out/summary.txt
+          .github/scripts/name_by_commit.sh out
+          gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes 2> /dev/null || true
+          gh release create "$TAG" out/* --repo "$GITHUB_REPOSITORY" --prerelease \
+            --target "$GITHUB_SHA" --title "$TITLE" --notes "Automatic. The next build of this branch replaces it."
+
+  # Results of trial builds are of no use once the work is on main.
+  tidy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Remove the results of trial builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --json tagName \
+            --jq '.[].tagName | select(startswith("linux-") or startswith("trial"))' | while read -r TAG; do
+            gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
+          done
+
+  # One Mac, tests only. For work in progress.
+  trial:
+    if: startsWith(github.ref, 'refs/heads/mac/')
+    permissions: &may-publish
+      contents: write
+    uses: ./.github/workflows/mac.yml
+    with:
+      kind: trial
+      runner: macos-15-intel
+      xcode: /Applications/Xcode_26.3.app
+      device: iPhone 16
+      ios: "18.6"
+      full: false
+
+  # The lowest iOS that can be tested. This build is the one for the phone.
+  # Free Macs are scarce and GitHub drops a job after 15 minutes of waiting. Apple and Intel
+  # Macs are separate pools, so both try and the first good result is enough.
+  ios18:
+    if: github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {kind: ios18-apple, runner: macos-15}
+          - {kind: ios18-intel, runner: macos-15-intel}
+    permissions: *may-publish
+    uses: ./.github/workflows/mac.yml
+    with:
+      kind: ${{ matrix.kind }}
+      runner: ${{ matrix.runner }}
+      xcode: /Applications/Xcode_26.3.app
+      device: iPhone 16
+      ios: "18.6"
+
+  # Finished milestones also run on the current iOS. Only one pool of Macs offers it. When none
+  # was free, there is no result ("app" is empty) and the next try takes over.
+  ios27:
+    if: github.ref_type == 'tag'
+    permissions: *may-publish
+    uses: ./.github/workflows/mac.yml
+    with: &ios27
+      kind: ios27
+      runner: xcode-27
+      xcode: /Applications/Xcode_27.2.app
+      device: iPhone 17
+      ios: "27.2"
+  ios27-second:
+    needs: ios27
+    if: ${{ !cancelled() && needs.ios27.result != 'skipped' && needs.ios27.outputs.app == '' }}
+    permissions: *may-publish
+    uses: ./.github/workflows/mac.yml
+    with: *ios27
+  ios27-third:
+    needs: ios27-second
+    if: ${{ !cancelled() && needs.ios27-second.result != 'skipped' && needs.ios27-second.outputs.app == '' }}
+    permissions: *may-publish
+    uses: ./.github/workflows/mac.yml
+    with: *ios27
