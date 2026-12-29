@@ -1,7 +1,7 @@
 import Foundation
 
 /// The folders of an archive, built from its flat list of entries.
-public struct ArchiveTree: Equatable, Sendable {
+public struct ArchiveTree: Sendable {
     public struct Node: Identifiable, Hashable, Sendable {
         /// An archive can hold the same path twice, so a path would not be unique.
         public let id: Int
@@ -46,10 +46,10 @@ public struct ArchiveTree: Equatable, Sendable {
             }
         }
         // Children always stand behind their parents, so one pass from the end adds everything up.
-        for node in nodes.reversed() {
-            guard let parent = node.parent else { continue }
-            nodes[parent].size += node.size
-            nodes[parent].isProtected = nodes[parent].isProtected || node.isProtected
+        for index in nodes.indices.reversed() {
+            guard let parent = nodes[index].parent else { continue }
+            nodes[parent].size = nodes[parent].size.addingWithoutOverflow(nodes[index].size)
+            if nodes[index].isProtected { nodes[parent].isProtected = true }
         }
     }
 

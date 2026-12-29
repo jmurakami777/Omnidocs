@@ -10,12 +10,14 @@ public enum ArchiveWarning: Equatable, Sendable {
 }
 
 extension Sequence<ArchiveEntry> {
-    /// Sizes come from the archive and can be false, so the sum stops at the largest number.
-    public var totalSize: Int64 {
-        reduce(0) { sum, entry in
-            let (result, overflow) = sum.addingReportingOverflow(Swift.max(0, entry.size))
-            return overflow ? .max : result
-        }
+    public var totalSize: Int64 { reduce(0) { $0.addingWithoutOverflow($1.size) } }
+}
+
+extension Int64 {
+    /// Sizes come from the archive and can be false, so a sum stops at the largest number.
+    func addingWithoutOverflow(_ size: Int64) -> Int64 {
+        let (sum, overflow) = addingReportingOverflow(Swift.max(0, size))
+        return overflow ? .max : sum
     }
 }
 
