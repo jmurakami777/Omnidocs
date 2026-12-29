@@ -26,6 +26,7 @@ jobs:
         include:
           - {name: ArchiveEngine, path: Packages/ArchiveEngine}
           - {name: CoreStorage, path: Packages/CoreStorage}
+          - {name: TextCore, path: Packages/TextCore}
           # The screen logic, without the screens.
           - {name: App, path: .}
     runs-on: ubuntu-24.04

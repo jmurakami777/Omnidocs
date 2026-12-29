@@ -10,19 +10,24 @@ public final class Library: FileLibrary {
     let markStore: MarkStore
     private let tagStore: TagStore
     let placeStore: PlaceStore
-    private let changes = ChangeBroadcaster()
+    let changes = ChangeBroadcaster()
+    let indexer: SearchIndexer
     /// Lists stay quick while the other worker is busy.
     let reader = FileWorker()
     /// Everything that changes something goes through this one, one after the other.
     private let writer = FileWorker()
+    let searcher = FileWorker()
 
     /// `workspace` is the folder the user sees, `support` a hidden one for the database and the trash.
     /// Both must be on the same volume.
-    public static func open(workspace: URL, support: URL) async throws -> Library {
-        try await FileWorker().run { try Library(workspace: workspace, support: support) }
+    /// - Parameter texts: how the search reads files.
+    public static func open(
+        workspace: URL, support: URL, texts: [any TextSource] = [PlainTextSource()]
+    ) async throws -> Library {
+        try await FileWorker().run { try Library(workspace: workspace, support: support, texts: texts) }
     }
 
-    private init(workspace: URL, support: URL) throws {
+    private init(workspace: URL, support: URL, texts: [any TextSource]) throws {
         for folder in [workspace, support] {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         }
@@ -33,6 +38,7 @@ public final class Library: FileLibrary {
         placeStore = PlaceStore(database: database)
         locations = Locations(workspace: workspace, places: placeStore)
         inbox = Inbox(in: workspace)
+        indexer = SearchIndexer(index: try SearchIndex(in: support), locations: locations, sources: texts)
     }
 
     // MARK: Lists
@@ -44,21 +50,20 @@ public final class Library: FileLibrary {
     }
 
     public func items(in collection: FileCollection) async throws -> [FileItem] {
-        try await reader.run { [self] in
-            // A file that was deleted elsewhere, or whose folder cannot be opened right now, is left out.
-            try items(markStore.paths(in: collection).compactMap { path in
-                guard let url = try? locations.url(of: path), let entry = FolderListing.entry(at: url)
-                else { return nil }
-                return (path, entry)
-            })
-        }
+        try await reader.run { [self] in try items(at: markStore.paths(in: collection)) }
+    }
+
+    /// A file that was deleted elsewhere, or whose folder cannot be opened right now, is left out.
+    func items(at paths: [FilePath]) throws -> [FileItem] {
+        try items(paths.compactMap { path in
+            guard let url = try? locations.url(of: path), let entry = FolderListing.entry(at: url) else { return nil }
+            return (path, entry)
+        })
     }
 
     public func item(at path: FilePath) async throws -> FileItem {
         try await reader.run { [self] in
-            guard let item = try items(entries([path]).map { ($0.key, $0.value) }).first else {
-                throw StorageError.notFound(path.name)
-            }
+            guard let item = try items(at: [path]).first else { throw StorageError.notFound(path.name) }
             return item
         }
     }

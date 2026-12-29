@@ -13,9 +13,10 @@ struct SearchIndex: Sendable {
     /// Around a match, in characters. Folding can shift the place a little.
     private static let window = 500
 
-    private let database: DatabasePool
+    private let database: any DatabaseWriter
 
-    /// A damaged index is replaced by an empty one.
+    /// A damaged index is replaced by an empty one. If even that fails, for example because the storage is full,
+    /// the index stays in the memory: the user must be able to delete files in any case.
     init(in support: URL) throws {
         let folder = support.appendingPathComponent(Self.folderName, isDirectory: true)
         if let database = try? Self.open(folder) {
@@ -23,10 +24,15 @@ struct SearchIndex: Sendable {
             return
         }
         try? FileManager.default.removeItem(at: folder)
-        database = try Self.open(folder)
+        if let database = try? Self.open(folder) {
+            self.database = database
+            return
+        }
+        database = try DatabaseQueue()
+        try Self.migrator.migrate(database)
     }
 
-    private static func open(_ folder: URL) throws -> DatabasePool {
+    private static func open(_ folder: URL) throws -> any DatabaseWriter {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         #if canImport(Darwin)
         // Nobody needs this in a backup.
@@ -35,7 +41,12 @@ struct SearchIndex: Sendable {
         var excluded = folder
         try excluded.setResourceValues(values)
         #endif
-        let database = try DatabasePool(path: folder.appendingPathComponent("index.sqlite").path)
+        var configuration = Configuration()
+        // The index repeats what is in the files. When one is deleted, its text has to go as well.
+        configuration.prepareDatabase { try $0.execute(sql: "PRAGMA secure_delete = ON") }
+        let database = try DatabasePool(
+            path: folder.appendingPathComponent("index.sqlite").path, configuration: configuration
+        )
         try migrator.migrate(database)
         return database
     }
@@ -61,6 +72,7 @@ struct SearchIndex: Sendable {
                 CREATE VIRTUAL TABLE words USING fts5(
                     name, text, original UNINDEXED, tokenize = 'trigram case_sensitive 1', detail = none
                 );
+                INSERT INTO words (words, rank) VALUES ('secure-delete', 1);
                 """)
         }
         return migrator
@@ -101,17 +113,21 @@ struct SearchIndex: Sendable {
         }
     }
 
+    /// Forgets a file, or a folder with everything in it.
+    func remove(_ path: FilePath) throws {
+        try write { database in
+            let tree = Subtree(path)
+            for sql in [
+                "DELETE FROM words WHERE rowid IN (SELECT id FROM file WHERE \(tree.condition))",
+                "DELETE FROM file WHERE \(tree.condition)",
+            ] { try database.execute(sql: sql, arguments: tree.arguments) }
+        }
+    }
+
     /// Forgets the folders outside the app that the user has removed.
     func keepOnly(_ places: Set<Place>) throws {
-        let kept = Set(places.map(\.description))
-        try write { database in
-            for place in try String.fetchAll(database, sql: "SELECT DISTINCT place FROM file") where !kept.contains(place) {
-                try database.execute(
-                    sql: "DELETE FROM words WHERE rowid IN (SELECT id FROM file WHERE place = ?)", arguments: [place]
-                )
-                try database.execute(sql: "DELETE FROM file WHERE place = ?", arguments: [place])
-            }
-        }
+        let known = try read { try String.fetchAll($0, sql: "SELECT DISTINCT place FROM file").compactMap(Place.init) }
+        for place in known where !places.contains(place) { try remove(FilePath(place)) }
     }
 
     /// Files whose text is still to be read.
@@ -223,17 +239,19 @@ struct SearchIndex: Sendable {
     // MARK: Database
 
     private func read<Value>(_ work: (Database) throws -> Value) throws -> Value {
-        try Self.translated { try database.read(work) }
+        try guarded { try database.read(work) }
     }
 
     private func write(_ work: (Database) throws -> Void) throws {
-        try Self.translated { try database.write(work) }
+        try guarded { try database.write(work) }
     }
 
-    private static func translated<Value>(_ work: () throws -> Value) throws -> Value {
+    private func guarded<Value>(_ work: () throws -> Value) throws -> Value {
         do {
             return try work()
-        } catch is DatabaseError {
+        } catch let error as DatabaseError {
+            // Damage shows only when a part is read. The next search then starts from the files again.
+            if error.isDamage, (try? database.erase()) != nil { try? Self.migrator.migrate(database) }
             throw StorageError.searchUnavailable
         }
     }

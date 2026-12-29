@@ -20,6 +20,8 @@ extension Library {
                 }
                 try markStore.remove(path)
                 try placeStore.removeFile(path.place)
+                // The text of a deleted file must not stay in the index.
+                try? indexer.index.remove(path)
             }
         }
     }

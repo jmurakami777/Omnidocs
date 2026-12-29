@@ -132,7 +132,8 @@ struct FileOperationsTests {
 
     @Test(arguments: [
         StorageError.notFound("보고서"), .invalidName, .nameTooLong, .nameTaken("보고서"), .movesIntoItself("보고서"),
-        .noAccess("보고서"), .noSpace, .incomplete("보고서"), .changed("보고서"), .tagsUnavailable, .failed("보고서"),
+        .noAccess("보고서"), .noSpace, .incomplete("보고서"), .changed("보고서"), .tagsUnavailable,
+        .searchUnavailable, .failed("보고서"),
     ])
     func everyErrorHasAMessage(error: StorageError) {
         #expect(error.localizedDescription == error.errorDescription)

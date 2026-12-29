@@ -1,0 +1,199 @@
+@testable import CoreStorage
+import Foundation
+import GRDB
+import StorageCore
+import StorageTestSupport
+import Testing
+
+struct LibrarySearchTests {
+    private let folder: TemporaryFolder
+    private let library: Library
+
+    init() async throws {
+        folder = try TemporaryFolder()
+        library = try await Self.open(folder)
+    }
+
+    private static func open(_ folder: TemporaryFolder, limit: Int = 1_000) async throws -> Library {
+        try await Library.open(
+            workspace: folder.url.appendingPathComponent("Documents"),
+            support: folder.url.appendingPathComponent("Support"), texts: [PlainTextSource(limit: limit)]
+        )
+    }
+
+    private func path(_ string: String) -> FilePath {
+        FilePath(.workspace, string: string)
+    }
+
+    /// Waits until all files have been read.
+    private func search(
+        _ text: String, in folder: FilePath? = nil, _ library: Library? = nil
+    ) async throws -> SearchResults {
+        for try await results in (library ?? self.library).search(for: text, in: folder) where results.isComplete {
+            return results
+        }
+        throw StorageError.searchUnavailable
+    }
+
+    private func found(_ text: String, in folder: FilePath? = nil) async throws -> [String] {
+        try await search(text, in: folder).hits.map(\.item.path.string)
+    }
+
+    // MARK: Finding
+
+    @Test func findsNamesAndTexts() async throws {
+        try folder.file("Documents/Справка о проекте.txt", "Пример текста: ёж, подъезд.")
+        try folder.file("Documents/x/보고서.txt", "예시 회의 문서입니다.")
+        try folder.file("Documents/x/Çözgüt.csv", "Möhüm;1\nIkinji;2")
+        // Not a text, whatever it contains.
+        try folder.file("Documents/회의 자료/photo.png", "подъезд")
+
+        #expect(try await found("справка") == ["Справка о проекте.txt"])
+        #expect(try await found("ПОДЪЕЗД") == ["Справка о проекте.txt"])
+        #expect(try await found("еж") == ["Справка о проекте.txt"])
+        // Two syllables are shorter than the parts the index is made of. A name counts more than a text.
+        #expect(try await found("회의") == ["회의 자료", "x/보고서.txt"])
+        #expect(try await found("cozgut") == ["x/Çözgüt.csv"])
+        #expect(try await found("ikinji  MOHUM") == ["x/Çözgüt.csv"])
+        #expect(try await found("проекте текст") == ["Справка о проекте.txt"])
+        #expect(try await found("möhüm подъезд").isEmpty)
+        #expect(try await found("  ").isEmpty)
+    }
+
+    @Test func showsWhereTheWordIs() async throws {
+        try folder.file("Documents/a.txt", "Начало. " + String(repeating: "слово ", count: 50) + "Çözgüt taslamasy")
+        let excerpt = try #require(try await search("ÇÖZGÜT").hits.first?.excerpt)
+        #expect(excerpt.text == "…слово слово слово слово Çözgüt taslamasy")
+        #expect(excerpt.pieces.filter(\.isMatch).map(\.text) == ["Çözgüt"])
+        // The name is enough here.
+        #expect(try await search("a.txt").hits.first?.excerpt == nil)
+    }
+
+    @Test func staysInTheChosenFolder() async throws {
+        for name in ["a/1.txt", "a/b/2.txt", "a 2/3.txt", "ab/4.txt", "a0/5.txt", "6.txt"] {
+            try folder.file("Documents/\(name)", "möhüm")
+        }
+        #expect(try await Set(found("möhüm", in: path("a"))) == ["a/1.txt", "a/b/2.txt"])
+        #expect(try await found("möhüm", in: path("a/b")) == ["a/b/2.txt"])
+        #expect(try await found("möhüm").count == 6)
+        #expect(try await found("möhüm", in: path("missing")).isEmpty)
+    }
+
+    /// These signs have a meaning in databases.
+    @Test(arguments: ["\"цитата\"", "100%", "a_b", "x*", "'; DROP TABLE file; --", "NOT", "(", "a\"b"])
+    func signsAreOnlySigns(text: String) async throws {
+        try folder.file("Documents/1.txt", "Hier: \(text) Ende")
+        try folder.file("Documents/2.txt", "цитата 100 aXb x DROP TABLE file ab")
+        #expect(try await found(text) == ["1.txt"])
+    }
+
+    @Test func namesComeFirstAndThenTheNewest() async throws {
+        let files = ["old.txt": 3.0, "new.txt": 1.0, "möhüm.txt": 9.0]
+        for (name, days) in files {
+            let file = try folder.file("Documents/\(name)", "möhüm")
+            let date = Date.now.addingTimeInterval(-days * 86_400)
+            try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: file.path)
+        }
+        #expect(try await found("möhüm") == ["möhüm.txt", "new.txt", "old.txt"])
+    }
+
+    @Test func aLongListIsCut() async throws {
+        for number in 0..<Library.maximumHits { try folder.file("Documents/n\(number).txt") }
+        #expect(try await !search("n").hasMore)
+        try folder.file("Documents/x/n.txt")
+        let results = try await search("n")
+        #expect(results.hasMore)
+        #expect(results.hits.count == Library.maximumHits)
+    }
+
+    @Test func tellsWhenOnlyTheBeginningWasRead() async throws {
+        let library = try await Self.open(folder, limit: 40)
+        try folder.file("Documents/a.txt", "beginning " + String(repeating: "x", count: 50) + " end")
+        try folder.file("Documents/b.txt", "end")
+        #expect(try await search("beginning", library).hits.count == 1)
+        let results = try await search("end", library)
+        #expect(results.hits.map(\.item.name) == ["b.txt"])
+        #expect(results.partlyRead == 1)
+    }
+
+    // MARK: Changes
+
+    @Test(.timeLimit(.minutes(1))) func followsChanges() async throws {
+        var step = 0
+        for try await results in library.search(for: "möhüm", in: nil) where results.isComplete {
+            let names = results.hits.map(\.item.name)
+            switch step {
+            case 0:
+                #expect(names.isEmpty)
+                try folder.file("Documents/a.txt", "Möhüm")
+                try await library.refresh()
+            case 1:
+                #expect(names == ["a.txt"])
+                _ = try await library.rename(path("a.txt"), to: "b.txt")
+            case 2:
+                #expect(names == ["b.txt"])
+                try folder.file("Documents/b.txt", "Another text")
+                try await library.refresh()
+            default:
+                #expect(names.isEmpty)
+                return
+            }
+            step += 1
+        }
+    }
+
+    /// What the user deletes must not live on in the index.
+    @Test func aDeletedTextLeavesNoTrace() async throws {
+        try folder.file("Documents/x/a.txt", "Gizlin maglumat 12345")
+        try folder.file("Documents/b.txt", "Other")
+        #expect(try await found("maglumat") == ["x/a.txt"])
+        try await library.moveToTrash([path("x")])
+
+        let file = folder.url.appendingPathComponent("Support/Search/index.sqlite")
+        let index = try DatabaseQueue(path: file.path)
+        #expect(try await index.read { try Int.fetchOne($0, sql: "SELECT count(*) FROM words") } == 1)
+        try await index.writeWithoutTransaction { _ = try $0.checkpoint(.truncate) }
+        let bytes = try Data(contentsOf: file)
+        for text in ["Gizlin maglumat", "gizlin maglumat"] { #expect(bytes.range(of: Data(text.utf8)) == nil) }
+
+        #expect(try await found("maglumat").isEmpty)
+        try await library.restore(library.trash())
+        #expect(try await found("maglumat") == ["x/a.txt"])
+    }
+
+    // MARK: Outside the app
+
+    @Test func searchesInAddedFolders() async throws {
+        try folder.file("Cloud/sub/a.txt", "möhüm")
+        let place = try await library.addPlace(folder.url.appendingPathComponent("Cloud"))
+        let single = try await library.receive(folder.file("Mail/b.txt", "möhüm"))
+        try folder.file("Mail/c.txt", "möhüm")
+        let hits = try await search("möhüm").hits.map(\.item.path)
+        #expect(Set(hits) == [place.appending("sub").appending("a.txt"), single])
+
+        guard case .outside(let id) = place.place else { return #expect(Bool(false), "not outside") }
+        try await library.removePlace(id)
+        #expect(try await search("möhüm").hits.map(\.item.path) == [single])
+        let index = try DatabaseQueue(path: folder.url.appendingPathComponent("Support/Search/index.sqlite").path)
+        #expect(try await index.read { try Int.fetchOne($0, sql: "SELECT count(*) FROM file") } == 1)
+    }
+
+    // MARK: Damage
+
+    @Test func aDamagedIndexIsReplaced() async throws {
+        let folder = try TemporaryFolder()
+        try folder.file("Support/Search/index.sqlite", String(repeating: "no database ", count: 1_000))
+        try folder.file("Documents/a.txt", "möhüm")
+        let library = try await Self.open(folder)
+        #expect(try await search("möhüm", library).hits.count == 1)
+    }
+
+    /// A full disk must not keep the user away from the files.
+    @Test func worksWithoutAPlaceOnTheDisk() throws {
+        let index = try SearchIndex(in: URL(fileURLWithPath: "/dev/null"))
+        let entry = FolderEntry(name: "보고서.txt", isFolder: false)
+        try index.compare(FilePath(), with: Scan(files: [path("보고서.txt"): entry])) { _ in true }
+        #expect(try index.matches(SearchQuery("보고"), in: nil, limit: 10).map(\.path) == [path("보고서.txt")])
+        #expect(try index.waiting(in: nil, limit: 10).count == 1)
+    }
+}

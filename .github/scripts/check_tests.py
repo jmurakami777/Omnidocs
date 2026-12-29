@@ -15,6 +15,8 @@ REQUIRED = [
     "joinsAllPartsOfAnArchive",
     "neverOverwritesAFile",
     "remembersAFolderOutside",
+    "findsNamesAndTexts",
+    "readsOldEncodings",
 ]
 
 
