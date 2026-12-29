@@ -58,6 +58,23 @@ struct FileOperationsTests {
         #expect(try folder.names("target").isEmpty)
     }
 
+    /// For a drive or a cloud service that offers no folder for unfinished work.
+    @Test func unfinishedWorkIsHidden() throws {
+        let source = try folder.file("source/보고서.txt", "1")
+        let target = try folder.folder("target")
+        let work = try WorkFolder(hiddenIn: target)
+        let copy = try work.copy(source)
+        #expect(try FolderListing.entries(in: target).isEmpty)
+
+        #expect(try FileOperations.move(copy, into: target).lastPathComponent == "보고서.txt")
+        work.remove()
+        #expect(try folder.names("target") == ["보고서.txt"])
+        #expect(try folder.content("target/보고서.txt") == "1")
+
+        let missing = folder.url.appendingPathComponent("missing")
+        #expect(throws: StorageError.notFound("missing")) { try WorkFolder(hiddenIn: missing) }
+    }
+
     @Test(arguments: names)
     func renames(name: String) throws {
         let file = try folder.file("a.txt", "1")
@@ -103,7 +120,7 @@ struct FileOperationsTests {
 
     @Test(arguments: [
         StorageError.notFound("보고서"), .invalidName, .nameTooLong, .nameTaken("보고서"), .movesIntoItself("보고서"),
-        .noAccess("보고서"), .noSpace, .incomplete("보고서"), .tagsUnavailable, .failed("보고서"),
+        .noAccess("보고서"), .noSpace, .incomplete("보고서"), .changed("보고서"), .tagsUnavailable, .failed("보고서"),
     ])
     func everyErrorHasAMessage(error: StorageError) {
         #expect(error.localizedDescription == error.errorDescription)
