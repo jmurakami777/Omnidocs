@@ -84,9 +84,10 @@ struct FileOperationsTests {
 
     @Test func twoNamesThatDifferOnlyInCaseStayTwoFiles() throws {
         let file = try folder.file("report.txt", "1")
+        // On a Mac, and so in the simulator, both names mean the same file.
+        let other = folder.url.appendingPathComponent("Report.txt")
+        guard !FileManager.default.fileExists(atPath: other.path) else { return }
         try folder.file("Report.txt", "2")
-        // On a Mac, and so in the simulator, these are one file.
-        guard try folder.names().count == 2 else { return }
         #expect(throws: StorageError.nameTaken("Report.txt")) { try FileOperations.rename(file, to: "Report.txt") }
         #expect(try folder.names() == ["Report.txt", "report.txt"])
         #expect(try folder.content("report.txt") == "1")
