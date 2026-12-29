@@ -48,7 +48,7 @@ targets += [
     ),
     .testTarget(
         name: "ArchiveEngineTests",
-        dependencies: ["ArchiveEngine", "ArchiveCore"],
+        dependencies: ["ArchiveEngine", "ArchiveCore", .product(name: "UnrarKit", package: "UnrarKit")],
         resources: [.copy("Samples")]
     ),
 ]

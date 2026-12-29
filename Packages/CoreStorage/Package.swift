@@ -23,7 +23,9 @@ let package = Package(
         ),
         .target(name: "StorageTestSupport", path: "Tests/StorageTestSupport"),
         .testTarget(name: "StorageCoreTests", dependencies: ["StorageCore", "StorageTestSupport"]),
-        .testTarget(name: "CoreStorageTests", dependencies: ["CoreStorage", "StorageCore", "StorageTestSupport"]),
+        .testTarget(name: "CoreStorageTests", dependencies: [
+            "CoreStorage", "StorageCore", "StorageTestSupport", .product(name: "GRDB", package: "GRDB.swift"),
+        ]),
     ],
     swiftLanguageModes: [.v6]
 )

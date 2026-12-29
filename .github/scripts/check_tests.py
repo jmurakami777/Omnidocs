@@ -3,7 +3,15 @@ import json
 import sys
 
 # One test from each group. Without this check a run that skips a package looks like a success.
-REQUIRED = ["systemKnowsTheType", "staysInsideTheTargetFolder", "protectsWithAES256", "joinsAllPartsOfAnArchive"]
+REQUIRED = [
+    "systemKnowsTheType",
+    "testShowsTheStartScreen",
+    "staysInsideTheTargetFolder",
+    "protectsWithAES256",
+    "joinsAllPartsOfAnArchive",
+    "neverOverwritesAFile",
+    "remembersAFolderOutside",
+]
 
 
 def test_cases(node):

@@ -35,7 +35,7 @@ jobs:
             exit 1
           fi
           cat test.log
-          echo "::notice::$(grep -E 'Test run with [0-9]+ tests' test.log | tail -1)"
+          grep -E 'Test run with [0-9]+ tests' test.log | sed 's/^/::notice::/'
       - name: No warnings in our own code
         run: |
           grep -E "/Packages/${{ matrix.package }}/(Sources|Tests)/.*\.swift:[0-9:]+ warning:" test.log | sort -u > warnings.txt || true
