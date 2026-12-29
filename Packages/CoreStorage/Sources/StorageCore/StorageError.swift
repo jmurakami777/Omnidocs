@@ -10,6 +10,8 @@ public enum StorageError: Error, Equatable, Sendable {
     case noSpace
     /// A copy that lacks something, so the original must stay.
     case incomplete(String)
+    /// Another app saved something while the file was moved, so the original must stay.
+    case changed(String)
     case tagsUnavailable
     case failed(String)
 
@@ -42,6 +44,7 @@ extension StorageError: LocalizedError {
         case .noAccess(let name): "OmniDocs has no access to \"\(name)\"."
         case .noSpace: "There is not enough free space."
         case .incomplete(let name): "\"\(name)\" could not be copied completely. Parts of it may still be in the cloud."
+        case .changed(let name): "\"\(name)\" was changed while it was moved. The original is still there."
         case .tagsUnavailable: "Tags and favourites could not be read or saved."
         case .failed(let name): "This did not work with \"\(name)\"."
         }

@@ -49,6 +49,12 @@ public struct Scan: Equatable, Sendable {
     public var totalSize: Int64 { files.values.reduce(0) { $0 + $1.size } }
 }
 
+/// What an item looked like at one moment. Saving, adding or removing anything makes it different.
+public struct ItemState: Equatable, Sendable {
+    fileprivate let entry: FolderEntry
+    fileprivate let content: Scan?
+}
+
 public enum FolderListing {
     /// Hidden files and links are left out.
     public static func entries(in folder: URL) throws -> [FolderEntry] {
@@ -103,6 +109,11 @@ public enum FolderListing {
             }
         }
         return Scan(files: files, isComplete: isComplete)
+    }
+
+    public static func state(of item: URL) throws -> ItemState {
+        guard let entry = entry(at: item) else { throw StorageError.notFound(item.lastPathComponent) }
+        return try ItemState(entry: entry, content: entry.isFolder ? scan(item) : nil)
     }
 
     /// Compares names and sizes, on every level. False when something is missing, or when only a
