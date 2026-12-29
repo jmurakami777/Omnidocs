@@ -50,8 +50,9 @@ jobs:
           test ! -s warnings.txt
       - name: Check the test coverage
         run: |
+          set -o pipefail
           REPORT=$(swift test --package-path "${{ matrix.path }}" --show-codecov-path)
-          python3 .github/scripts/check_coverage.py "$REPORT" 80 | tee -a "$LOG"
+          python3 .github/scripts/check_coverage.py "$REPORT" "${{ matrix.path }}" 80 | tee -a "$LOG"
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
