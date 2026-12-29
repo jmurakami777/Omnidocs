@@ -4,9 +4,8 @@ import StorageCore
 
 /// The file storage of the app: files on disk, tags and favourites in a database, deleted files in the trash.
 public final class Library: FileLibrary {
-    private static let inboxName = "Inbox"
-
     private let locations: Locations
+    private let inbox: Inbox
     private let trashStore: TrashStore
     private let markStore: MarkStore
     private let tagStore: TagStore
@@ -33,6 +32,7 @@ public final class Library: FileLibrary {
         tagStore = TagStore(database: database)
         placeStore = PlaceStore(database: database)
         locations = Locations(workspace: workspace, places: placeStore)
+        inbox = Inbox(in: workspace)
     }
 
     // MARK: Lists
@@ -113,21 +113,21 @@ public final class Library: FileLibrary {
     }
 
     public func duplicate(_ paths: [FilePath]) async throws {
-        try await each(paths) { path in
+        try await paths.each { path in
             let folder = try await reader.run { [locations] in try locations.folder(of: path) }
             try await copy(location(of: path), to: folder)
         }
     }
 
     public func copy(_ paths: [FilePath], to folder: FilePath) async throws {
-        try await each(paths) { path in
+        try await paths.each { path in
             try await reader.run { [locations] in try locations.refuseLoop(path, into: folder) }
             try await copy(location(of: path), to: folder)
         }
     }
 
     public func move(_ paths: [FilePath], to folder: FilePath) async throws {
-        try await each(paths) { path in
+        try await paths.each { path in
             guard let parent = path.parent else { throw StorageError.invalidName }
             let isThere = try await reader.run { [locations] in
                 try locations.refuseLoop(path, into: folder)
@@ -144,15 +144,18 @@ public final class Library: FileLibrary {
 
     public func add(_ files: [URL], to folder: FilePath) async throws -> [FilePath] {
         var added: [FilePath] = []
-        try await each(files) { file in
-            let path = try await isInInbox(file) ? takeFromInbox(file, to: folder) : copy(file, to: folder).path
-            added.append(path)
+        try await files.each { file in
+            added.append(try await inbox.contains(file) ? take(file, to: folder) : copy(file, to: folder).path)
         }
         return added
     }
 
     public func receive(_ file: URL) async throws -> FilePath {
-        try await isInInbox(file) ? takeFromInbox(file, to: FilePath()) : addPlace(file)
+        try await inbox.contains(file) ? take(file, to: FilePath()) : addPlace(file)
+    }
+
+    private func take(_ file: URL, to folder: FilePath) async throws -> FilePath {
+        try await addItem(to: folder) { [inbox] in try inbox.move(file, into: $0) }
     }
 
     private func moveWithinPlace(_ path: FilePath, to folder: FilePath) async throws {
@@ -222,34 +225,7 @@ public final class Library: FileLibrary {
     }
 
     public func freeSpace(in folder: FilePath) async -> Int64? {
-        guard let url = try? await location(of: folder) else { return nil }
-        #if canImport(Darwin)
-        // Counts what iOS would clear away for something the user wants.
-        let key = URLResourceKey.volumeAvailableCapacityForImportantUsageKey
-        let space = try? url.resourceValues(forKeys: [key]).volumeAvailableCapacityForImportantUsage
-        #else
-        let attributes = try? FileManager.default.attributesOfFileSystem(forPath: url.path)
-        let space = (attributes?[.systemFreeSize] as? NSNumber)?.int64Value
-        #endif
-        // Cloud services and network drives say 0 when they do not know.
-        return space.flatMap { $0 > 0 ? $0 : nil }
-    }
-
-    /// Files that another app sent with "Copy to OmniDocs". iOS puts them there and leaves them to us.
-    private func isInInbox(_ file: URL) -> Bool {
-        file.deletingLastPathComponent()
-            .isSameFile(as: locations.workspace.appendingPathComponent(Self.inboxName, isDirectory: true))
-    }
-
-    private func takeFromInbox(_ file: URL, to folder: FilePath) async throws -> FilePath {
-        try await addItem(to: folder) { target in
-            let moved = try FileOperations.move(file, into: target)
-            let inbox = file.deletingLastPathComponent()
-            if try FileManager.default.contentsOfDirectory(atPath: inbox.path).isEmpty {
-                try? FileManager.default.removeItem(at: inbox)
-            }
-            return moved
-        }
+        try? await location(of: folder).freeSpace
     }
 
     /// `work` puts something new into the folder and returns it.
@@ -271,7 +247,7 @@ public final class Library: FileLibrary {
     }
 
     public func moveToTrash(_ paths: [FilePath]) async throws {
-        try await each(paths) { path in
+        try await paths.each { path in
             guard !path.isRoot else { throw StorageError.invalidName }
             // A file in the cloud has to be here before it can be kept.
             let url = try await url(for: path)
@@ -288,7 +264,7 @@ public final class Library: FileLibrary {
     }
 
     public func restore(_ items: [TrashedItem]) async throws {
-        try await each(items) { item in
+        try await items.each { item in
             try await change { [self] in
                 let folder = originalFolder(of: item)
                 try releaseNames(in: folder)
@@ -311,7 +287,7 @@ public final class Library: FileLibrary {
     }
 
     public func deleteForever(_ items: [TrashedItem]) async throws {
-        try await each(items) { item in
+        try await items.each { item in
             try await change { [self] in try trashStore.delete(item) }
         }
     }
@@ -411,19 +387,5 @@ public final class Library: FileLibrary {
     private func change<Value: Sendable>(_ work: @Sendable () throws -> Value) async throws -> Value {
         defer { changes.send() }
         return try await writer.run(work)
-    }
-
-    /// Goes on after a failure and reports the first one at the end.
-    private func each<Element>(_ elements: [Element], _ work: (Element) async throws -> Void) async throws {
-        var firstError: (any Error)?
-        for element in elements {
-            try Task.checkCancellation()
-            do {
-                try await work(element)
-            } catch {
-                firstError = firstError ?? error
-            }
-        }
-        if let firstError { throw firstError }
     }
 }
