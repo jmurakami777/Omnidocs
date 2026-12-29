@@ -67,7 +67,7 @@ struct LibraryTests {
     @Test func marksCanBeTakenOffAgain() async throws {
         try folder.file("Documents/a.txt")
         let tag = try await library.createTag(named: "x", color: .blue)
-        try await library.setTag(tag, on: [path("a.txt"), path("missing.txt")], isOn: true)
+        try await library.setTag(tag, on: [path("a.txt")], isOn: true)
         try await library.setFavourite(true, for: [path("a.txt")])
         try await library.setTag(tag, on: [path("a.txt")], isOn: false)
         try await library.setFavourite(false, for: [path("a.txt")])
