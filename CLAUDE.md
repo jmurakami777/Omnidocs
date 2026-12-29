@@ -73,7 +73,6 @@ omnidocs/
   App/
     OmniDocsApp.swift         entry point, scenes, dependency wiring
     Info.plist                written by XcodeGen from project.yml
-    PrivacyInfo.xcprivacy
     Features/                 one folder per screen group: view + view model
       FileHub/  ArchiveBrowser/  PDFReader/  WordEditor/
       SheetEditor/  SlideEditor/  Presenter/  Forms/  Convert/

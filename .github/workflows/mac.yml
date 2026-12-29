@@ -81,6 +81,12 @@ jobs:
             -destination "id=$DEVICE" -derivedDataPath build-test -enableCodeCoverage YES \
             -resultBundlePath result.xcresult CODE_SIGNING_ALLOWED=NO 2>&1 \
             | tee "$OUT/test.log" | grep -E "error:|✘|✔|Test run with|TEST"
+      - name: Prove that every test group ran
+        if: ${{ !cancelled() && steps.test.outcome != 'skipped' }}
+        run: |
+          set -o pipefail
+          xcrun xcresulttool get test-results tests --path result.xcresult > "$OUT/tests.json"
+          python3 .github/scripts/check_tests.py "$OUT/tests.json" | tee "$OUT/tests.txt"
       - name: Open our protected ZIP with 7-Zip
         if: ${{ !cancelled() && steps.test.outcome != 'skipped' }}
         run: |
@@ -131,5 +137,7 @@ jobs:
           SUMMARY: "Mac: ${{ needs.mac.result }}. App: ${{ needs.mac.outputs.app || 'not run' }}. Tests: ${{ needs.mac.outputs.tests || 'not run' }}."
         run: |
           echo "$SUMMARY" | tee out/summary.txt
+          # A release refuses empty files, such as an empty list of warnings.
+          find out -type f -empty -exec sh -c 'echo "(empty)" > "$1"' _ {} \;
           gh release create "$TAG" out/* --repo "$GITHUB_REPOSITORY" --prerelease \
             --target "$GITHUB_SHA" --title "$TITLE" --notes "Automatic build. $SUMMARY"
