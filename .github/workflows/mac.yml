@@ -4,7 +4,6 @@ on:
     inputs:
       kind: {type: string, required: true}
       runner: {type: string, required: true}
-      # Empty means: whatever the image offers as its newest.
       xcode: {type: string, required: true}
       device: {type: string, required: true}
       ios: {type: string, required: true}
@@ -30,22 +29,16 @@ jobs:
           IOS: ${{ inputs.ios }}
         run: |
           mkdir -p "$OUT"
-          if [ -n "$XCODE" ]; then
-            export DEVELOPER_DIR="$XCODE/Contents/Developer"
-            echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
-          fi
+          export DEVELOPER_DIR="$XCODE/Contents/Developer"
+          echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
           (uname -m; xcodebuild -version) | tee "$OUT/xcode.txt"
           DEVICE=$(xcrun simctl list devices available -j | python3 -c "
           import json, os, sys
           devices = json.load(sys.stdin)['devices']
-          model, ios = os.environ['MODEL'], os.environ['IOS'].replace('.', '-')
-          def version(key): return [int(n) for n in key.split('iOS-')[1].split('-')]
-          for key in sorted((k for k in devices if 'iOS-' in k), key=version, reverse=True):
-              if ios and not key.endswith('iOS-' + ios): continue
-              for d in devices[key]:
-                  if d['name'] == model or (not model and 'iPhone' in d['name']):
-                      print(d['udid']); sys.exit()
-          sys.exit('no matching simulator')
+          runtime = 'iOS-' + os.environ['IOS'].replace('.', '-')
+          matches = [d['udid'] for key in devices if key.endswith(runtime)
+                     for d in devices[key] if d['name'] == os.environ['MODEL']]
+          print(matches[0]) if matches else sys.exit('no matching simulator')
           ")
           echo "DEVICE=$DEVICE" >> "$GITHUB_ENV"
           xcrun simctl boot "$DEVICE"

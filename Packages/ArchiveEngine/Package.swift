@@ -13,7 +13,11 @@ var targets: [Target] = [
 // Everything that needs Apple frameworks. Linux only builds and tests ArchiveCore.
 #if os(macOS)
 products.append(.library(name: "ArchiveEngine", targets: ["ArchiveEngine"]))
-dependencies.append(.package(url: "https://github.com/abbeycode/UnrarKit.git", exact: "2.11.0-beta2"))
+// The commit of 2.11.0-beta2. A tag can be moved, a commit cannot.
+dependencies.append(.package(
+    url: "https://github.com/abbeycode/UnrarKit.git",
+    revision: "20b280e062395b559097e734d3af3500e5b78da9"
+))
 targets += [
     .target(
         name: "CMinizip",

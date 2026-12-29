@@ -20,6 +20,8 @@ targets:
     sources:
       - path: App
         excludes: [Tests, Info.plist]
+      - path: THIRD-PARTY.md
+        buildPhase: resources
     dependencies:
       - package: ArchiveEngine
         products: [ArchiveCore, ArchiveEngine]

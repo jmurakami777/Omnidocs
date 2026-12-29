@@ -1,6 +1,6 @@
 # OmniDocs roadmap
 
-Status: waiting for approval. Facts checked on 29 December 2026.
+Status: phase 1 in progress, gate 1.1 passed. Facts checked on 29 December 2026.
 
 ## 1. What to expect
 
@@ -33,7 +33,7 @@ This is a suite that commercial vendors build with teams. The plan is realistic 
 |---|---|---|---|---|
 | [GRDB](https://github.com/groue/GRDB.swift) | 7.12.1 | MIT | file database, full-text search | low |
 | [minizip-ng](https://github.com/zlib-ng/minizip-ng) | commit `e98091124cc1` (2026-12-25) | zlib | ZIP: list, extract one file, AES-256, levels | medium: C code, our own thin wrapper. Release 4.2.2 does not notice changed AES files and can overflow memory; move to the next release |
-| [UnrarKit](https://github.com/abbeycode/UnrarKit) | 2.11.0-beta2 | BSD-2 + UnRAR | RAR | medium, see below |
+| [UnrarKit](https://github.com/abbeycode/UnrarKit) | commit `20b280e06239` (2.11.0-beta2) | BSD-2 + UnRAR | RAR | medium, see below |
 | [ZIPFoundation](https://github.com/weichsel/ZIPFoundation) | 0.9.21 | MIT | the ZIP container of Office files, also on Linux | low |
 | [qpdf](https://github.com/qpdf/qpdf) | 12.4.4 | Apache-2.0 | PDF AES-256 | medium: C++ build for iOS, needs a JPEG library |
 | [libxls](https://github.com/libxls/libxls) | 1.6.4 | BSD-2 | import of `.xls` | medium: C code reading untrusted files |
@@ -63,7 +63,7 @@ Each phase ends with an app that can be installed and used.
 
 | Milestone | Content |
 |---|---|
-| 1.1 GATE | project skeleton, both build jobs, Mac images confirmed as free for a public repository; UnrarKit and minizip-ng build for iOS and open one encrypted file each |
+| 1.1 GATE, passed | project skeleton, both build jobs, standard Mac images (free for public repositories); UnrarKit and minizip-ng build for iOS and open one encrypted file each |
 | 1.2 | CoreStorage: workspace, folders, tags, favourites, trash with recovery, bookmarks to outside files |
 | 1.3 | hub screens for iPhone and iPad: sort, filter, multi-select, drag and drop, share, "Open in" |
 | 1.4 | ZIP: browse without unpacking, preview or extract one file, create with levels and AES-256; names without the UTF-8 mark (7-Zip on Windows writes "Türkmençe" in the old Windows encoding and the real name in the extra field 0x7075, Korean tools use CP949) |
@@ -74,6 +74,10 @@ Each phase ends with an app that can be installed and used.
 - **Does not deliver:** creating RAR (the licence forbids it).
 - **Accepted when:** a ZIP made here opens in 7-Zip and shows AES-256; a wrong password gives a clear message; cancelling leaves no partial files; an archive with `../` paths writes nothing outside its folder; Turkmen, Russian and Korean names survive.
 - **Known limit:** when one part of a multi-part RAR is opened from Files, iOS is expected to give access to that part only. The app then asks for the folder or for all parts. Tested in milestone 1.5.
+- **RAR, for milestone 1.5:** found while reading UnrarKit's source.
+  - Extraction never returns when a part of the archive is missing. Our reader lists all parts first, which reports the gap. A part deleted between the two steps can still block it.
+  - In solid and multi-part archives, a file without protection asks for the password if a protected file comes before it.
+  - A crafted name that cannot be decoded may crash UnrarKit's own list function. Our reader does not use that function. A test with such a file is still missing.
 
 ### Phase 2 - PDF
 

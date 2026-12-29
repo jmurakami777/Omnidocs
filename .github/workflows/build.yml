@@ -22,18 +22,23 @@ jobs:
       - name: Test the parts that need no Apple framework
         run: |
           swift --version
-          if ! swift test --package-path Packages/ArchiveEngine > test.log 2>&1; then
+          if ! swift test --package-path Packages/ArchiveEngine --enable-code-coverage > test.log 2>&1; then
             cat test.log
             grep -E "error:" test.log | sort -u | head -10 | sed 's/^/::error::/'
             exit 1
           fi
           cat test.log
           echo "::notice::$(grep -E 'Test run with [0-9]+ tests' test.log | tail -1)"
+      - name: Check the test coverage
+        run: |
+          REPORT=$(swift test --package-path Packages/ArchiveEngine --show-codecov-path)
+          python3 .github/scripts/check_coverage.py "$REPORT" 80
 
   # The lowest iOS that can be tested. This build is the one for the phone.
   # Free Macs are scarce and GitHub drops a job after 15 minutes of waiting. Apple and Intel
   # Macs are separate pools, so both try and the first good result is enough.
   ios18:
+    if: github.ref_type == 'branch'
     strategy:
       fail-fast: false
       matrix:
@@ -52,13 +57,13 @@ jobs:
 
   # Finished milestones also run on the current iOS.
   ios27:
-    if: startsWith(github.ref, 'refs/tags/milestone-')
+    if: github.ref_type == 'tag'
     permissions:
       contents: write
     uses: ./.github/workflows/mac.yml
     with:
       kind: ios27
       runner: xcode-27
-      xcode: ""
-      device: ""
-      ios: ""
+      xcode: /Applications/Xcode_27.2.app
+      device: iPhone 17
+      ios: "27.2"

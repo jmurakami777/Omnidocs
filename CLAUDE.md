@@ -4,7 +4,7 @@ Offline-first iPhone and iPad app to open, edit, convert and export Word, Excel,
 
 Target: iOS 18.0 and later, iPhone and iPad, with Stage Manager, several windows and Apple Pencil.
 
-Status: phase 1, milestone 1.1 (gate).
+Status: phase 1. Gate 1.1 passed on 29 December 2026 on the iOS 18.6 simulator. Next: milestone 1.2.
 
 - Phases, dependencies, acceptance tests: [docs/ROADMAP.md](docs/ROADMAP.md)
 - File types, permissions, entitlements: [docs/INFO-PLIST.md](docs/INFO-PLIST.md)
@@ -26,8 +26,9 @@ The development PC runs Windows: no Xcode and no Swift toolchain. `xcodebuild` r
 | Apple targets, app, simulator tests     | Mac job, `xcodebuild`    | slow, Macs are scarce |
 | Touch, Pencil, AirPlay, "Open in"       | real device, by the user | by hand               |
 
-- Every push: `macos-15` image, Xcode 26.3, iOS 18.6 simulator. This is the lowest iOS we can test and the build that ships. 18.0 itself is compiled for, not tested.
-- Every finished milestone: also the `xcode-27` image, iOS 27.2 simulator, the current iOS.
+- Every push of code: images `macos-15` and `macos-15-intel`, Xcode 26.3, iOS 18.6 simulator. Both try, the first good result is enough. This is the lowest iOS we can test and the build that ships. 18.0 itself is compiled for, not tested. A push that changes only `.md` files starts no build.
+- Every finished milestone: push a tag such as `milestone-1.2`. It starts the `xcode-27` image with Xcode 27.2 and the iOS 27.2 simulator.
+- Results of every Mac build: a pre-release in the repository with logs, test list, coverage and the unsigned IPA. Readable without signing in.
 - Select the Xcode version explicitly in the job. The default on `macos-15` is 16.4, which is too old for our dependencies.
 - Install on the phone: unsigned IPA from the Mac job, signed with Sideloadly.
 
@@ -36,8 +37,7 @@ The development PC runs Windows: no Xcode and no Swift toolchain. `xcodebuild` r
 Linux job:
 
 ```bash
-swift test --package-path Packages/OfficeEngine
-swift test --package-path Packages/ArchiveEngine --filter ArchiveCoreTests
+swift test --package-path Packages/ArchiveEngine --enable-code-coverage
 ```
 
 Mac job. Do not use `swift test` here: the Apple targets import UIKit and do not build for macOS.
@@ -59,7 +59,7 @@ xcodebuild build -project OmniDocs.xcodeproj -scheme OmniDocs -configuration Rel
   -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO
 ```
 
-These commands have not run yet. Milestone 1.1 confirms or corrects them; `-only-testing` needs the package test targets in the scheme.
+All of these ran in milestone 1.1, except "one package", which has not run yet. `-only-testing` needs the package test targets in the scheme. The exact steps are in `.github/workflows/mac.yml`.
 
 `$DEVICE` is the id of a simulator the job creates. Run the UI tests on one iPhone and one iPad.
 
@@ -81,9 +81,11 @@ omnidocs/
   Packages/
     CoreStorage/  ArchiveEngine/  PDFEngine/
     OfficeEngine/  FormsEngine/  ConversionEngine/
+                              sample files: <package>/Tests/<target>/Samples/, own or freely licensed only
   WebEditor/                  source of the web editor, npm lock file
-  TestFiles/                  sample documents, own or freely licensed only
-  .github/workflows/
+  THIRD-PARTY.md              licence texts, bundled in the app
+  .github/workflows/          build.yml (Linux, when to build), mac.yml (one Mac)
+  .github/scripts/            checks of test results and coverage
 ```
 
 Never edit `.pbxproj`. To add a file, put it in the right folder; to add a target or package, change `project.yml` or `Package.swift`.
@@ -141,10 +143,10 @@ Every opened file is hostile until proven otherwise.
 - Swift Testing (`@Test`, `#expect`). UI tests use XCTest, because Swift Testing does not cover them.
 - Write the test first for every parser, formula function and archive operation. At least 80% coverage in Core targets.
 - Round trip for every Office format: open, change one thing, save, reopen; every untouched part must be byte-identical or equal as XML.
-- Each fixed bug gets a sample file in `TestFiles/` and a test.
+- Each fixed bug gets a test, and a sample file in the `Samples` folder of the package where a file is needed. SwiftPM bundles only files inside the package.
 - Include Turkmen, Russian and Korean text and file names in tests of every format.
-- Never add the user's own documents to `TestFiles/`. If the repository is public, everything in it is public.
+- Never add the user's own documents. The repository is public, so everything in it is public.
 
 ## Dependencies
 
-Exact versions only, `Package.resolved` committed. A new dependency needs the user's approval. Licences are listed in the app under Acknowledgements; UnRAR's licence paragraph 2 must be included in full, and its code may not be used to create RAR files.
+Pinned by commit in `Package.swift`, because a tag can be moved and the generated project has no place for a committed `Package.resolved`. A new dependency needs the user's approval. Licence texts go into `THIRD-PARTY.md`, which is bundled in the app and shown under Acknowledgements; UnRAR's licence paragraph 2 must be included in full, and its code may not be used to create RAR files.
