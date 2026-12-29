@@ -50,6 +50,33 @@ struct HubModelTests {
         #expect(hub.folders.isEmpty)
     }
 
+    @Test func aSingleFileFromOutsideKeepsItsName() async throws {
+        let following = Task { await hub.follow() }
+        defer { following.cancel() }
+        try storage.file("a.txt")
+        await hub.receive(try storage.folder.file("Mail/b.txt"))
+        #expect(await eventually { hub.places.count == 1 })
+        let recent = try #require(try await storage.library.items(in: .recents).first)
+        #expect(!hub.isInOpenFolder(recent))
+        #expect(hub.isInOpenFolder(try await storage.item("a.txt")))
+    }
+
+    @Test func everyScreenHasATitle() async throws {
+        let following = Task { await hub.follow() }
+        defer { following.cancel() }
+        let tag = try #require(await hub.createTag(named: "Möhüm", color: .red))
+        await hub.addPlace(try storage.folder.folder("Şertnamalar"))
+        #expect(await eventually { hub.tags.count == 1 && hub.places.count == 1 })
+        let place = try #require(hub.places.first)
+
+        let titles: [(HubLocation, String)] = [
+            (.files, "Files"), (.folder(path("x/문서")), "문서"), (.folder(place.path), "Şertnamalar"),
+            (.collection(.recents), "Recents"), (.collection(.favourites), "Favourites"),
+            (.collection(.tag(tag.id)), "Möhüm"), (.trash, "Recently deleted"),
+        ]
+        for (location, title) in titles { #expect(hub.title(of: location) == title) }
+    }
+
     @Test func leavesTheScreenOfADeletedTag() async throws {
         let following = Task { await hub.follow() }
         defer { following.cancel() }
@@ -75,6 +102,11 @@ struct HubModelTests {
 
         await hub.removePlace(place)
         #expect(await eventually { hub.section == .files && hub.folders.isEmpty })
+
+        // A folder of the app is only opened.
+        await hub.addPlace(try storage.folder.folder("Documents/x/y"))
+        #expect(hub.path == [.folder(path("x")), .folder(path("x/y"))])
+        #expect(try await storage.library.places().isEmpty)
     }
 
     // MARK: Files

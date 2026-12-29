@@ -27,13 +27,24 @@ final class HubModel {
     init(library: any FileLibrary, jobs: JobCenter, start: FilePath = FilePath()) {
         self.library = library
         self.jobs = jobs
-        section = .folder(FilePath(start.place))
-        path = Self.steps(to: start)
+        show(start)
     }
 
-    /// Every folder on the way, so that "back" goes up one level at a time.
-    private static func steps(to folder: FilePath) -> [HubLocation] {
-        sequence(first: folder, next: \.parent).prefix { !$0.isRoot }.reversed().map(HubLocation.folder)
+    /// Opens every folder on the way, so that "back" goes up one level at a time.
+    func show(_ folder: FilePath) {
+        section = .folder(FilePath(folder.place))
+        path = sequence(first: folder, next: \.parent).prefix { !$0.isRoot }.reversed().map(HubLocation.folder)
+    }
+
+    func title(of location: HubLocation) -> String {
+        switch location {
+        case .folder(let folder) where !folder.isRoot: folder.name
+        case .folder(let folder): places.first { $0.path == folder }?.name ?? "Files"
+        case .collection(.recents): "Recents"
+        case .collection(.favourites): "Favourites"
+        case .collection(.tag(let id)): tags.first { $0.id == id }?.name ?? "Tag"
+        case .trash: "Recently deleted"
+        }
     }
 
     // MARK: Sidebar
@@ -104,6 +115,12 @@ final class HubModel {
 
     // MARK: Changing files
 
+    /// iOS gives access to a single file from outside, but not to its folder. So it can be moved into
+    /// the app, but not renamed or duplicated where it is.
+    func isInOpenFolder(_ item: FileItem) -> Bool {
+        !places.contains { !$0.isFolder && $0.path == item.path }
+    }
+
     func createFolder(named name: String, in folder: FilePath) async {
         await attempt { _ = try await library.createFolder(named: name, in: folder) }
     }
@@ -165,7 +182,7 @@ final class HubModel {
     // MARK: Places
 
     func addPlace(_ folder: URL) async {
-        await attempt { section = .folder(try await library.addPlace(folder).path) }
+        await attempt { show(try await library.addPlace(folder)) }
     }
 
     func removePlace(_ place: OutsidePlace) async {
