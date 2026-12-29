@@ -1,7 +1,8 @@
-name: Build OmniDocs
+name: Build
 on:
   push:
-    branches: [main]
+    # try/: only the Linux tests. mac/: also one quick test run on a Mac. main: the full check.
+    branches: [main, "try/**", "mac/**"]
     tags: ["milestone-*"]
     # Text files start no build, except the licences, which are part of the app.
     paths: ["**", "!**.md", "THIRD-PARTY.md"]
@@ -14,8 +15,13 @@ concurrency:
 jobs:
   # Needs no Mac, so this answers within minutes.
   core:
+    name: core (${{ matrix.package }})
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [ArchiveEngine, CoreStorage]
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
         with:
@@ -23,31 +29,50 @@ jobs:
       - name: Test the parts that need no Apple framework
         run: |
           swift --version
-          if ! swift test --package-path Packages/ArchiveEngine --enable-code-coverage > test.log 2>&1; then
+          if ! swift test --package-path "Packages/${{ matrix.package }}" --enable-code-coverage > test.log 2>&1; then
             cat test.log
-            grep -E "error:" test.log | sort -u | head -10 | sed 's/^/::error::/'
+            grep -E "error:|recorded an issue" test.log | sort -u | head -40 | python3 .github/scripts/annotate.py
             exit 1
           fi
           cat test.log
           echo "::notice::$(grep -E 'Test run with [0-9]+ tests' test.log | tail -1)"
+      - name: No warnings in our own code
+        run: |
+          grep -E "/Packages/${{ matrix.package }}/(Sources|Tests)/.*\.swift:[0-9:]+ warning:" test.log | sort -u > warnings.txt || true
+          cat warnings.txt
+          head -10 warnings.txt | python3 .github/scripts/annotate.py
+          test ! -s warnings.txt
       - name: Check the test coverage
         run: |
-          REPORT=$(swift test --package-path Packages/ArchiveEngine --show-codecov-path)
+          REPORT=$(swift test --package-path "Packages/${{ matrix.package }}" --show-codecov-path)
           python3 .github/scripts/check_coverage.py "$REPORT" 80
+
+  # One Mac, tests only. For work in progress.
+  trial:
+    if: startsWith(github.ref, 'refs/heads/mac/')
+    permissions: &may-publish
+      contents: write
+    uses: ./.github/workflows/mac.yml
+    with:
+      kind: trial
+      runner: macos-15-intel
+      xcode: /Applications/Xcode_26.3.app
+      device: iPhone 16
+      ios: "18.6"
+      full: false
 
   # The lowest iOS that can be tested. This build is the one for the phone.
   # Free Macs are scarce and GitHub drops a job after 15 minutes of waiting. Apple and Intel
   # Macs are separate pools, so both try and the first good result is enough.
   ios18:
-    if: github.ref_type == 'branch'
+    if: github.ref == 'refs/heads/main'
     strategy:
       fail-fast: false
       matrix:
         include:
           - {kind: ios18-apple, runner: macos-15}
           - {kind: ios18-intel, runner: macos-15-intel}
-    permissions:
-      contents: write
+    permissions: *may-publish
     uses: ./.github/workflows/mac.yml
     with:
       kind: ${{ matrix.kind }}
@@ -60,8 +85,7 @@ jobs:
   # was free, there is no result ("app" is empty) and the next try takes over.
   ios27:
     if: github.ref_type == 'tag'
-    permissions: &may-publish
-      contents: write
+    permissions: *may-publish
     uses: ./.github/workflows/mac.yml
     with: &ios27
       kind: ios27

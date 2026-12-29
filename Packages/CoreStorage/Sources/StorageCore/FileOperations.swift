@@ -1,0 +1,85 @@
+import Foundation
+
+/// Work on files, without any knowledge of tags or windows. Nothing here overwrites an existing file.
+/// Every function blocks until it is done.
+public enum FileOperations {
+    private static let maximumNumber = 10_000
+
+    public static func createFolder(named typed: String, in folder: URL) throws -> URL {
+        let name = try FileName.validated(typed)
+        let target = folder.appendingPathComponent(name, isDirectory: true)
+        do {
+            try FileManager.default.createDirectory(at: target, withIntermediateDirectories: false)
+        } catch {
+            throw StorageError(error, name: name)
+        }
+        return target
+    }
+
+    public static func rename(_ item: URL, to typed: String) throws -> URL {
+        let name = try FileName.validated(typed)
+        let oldName = item.lastPathComponent
+        guard name != oldName else { return item }
+
+        let folder = item.deletingLastPathComponent()
+        let target = folder.appendingPathComponent(name)
+        do {
+            guard name.lowercased() == oldName.lowercased() else {
+                try FileManager.default.moveItem(at: item, to: target)
+                return target
+            }
+            // Where case does not count, "Report" and "report" are the same file, so a step in between is needed.
+            let between = folder.appendingPathComponent(".\(UUID().uuidString)")
+            try FileManager.default.moveItem(at: item, to: between)
+            do {
+                try FileManager.default.moveItem(at: between, to: target)
+            } catch {
+                try FileManager.default.moveItem(at: between, to: item)
+                throw error
+            }
+            return target
+        } catch {
+            throw StorageError(error, name: name)
+        }
+    }
+
+    /// If the name is taken, the file gets a number.
+    ///
+    /// Tries one name after the other. Checking first which name is free would leave a gap
+    /// in which another app can take it.
+    public static func move(_ item: URL, into folder: URL, as name: String? = nil) throws -> URL {
+        let name = name ?? item.lastPathComponent
+        let isFolder = isFolder(item)
+        for number in 1...maximumNumber {
+            let target = folder.appendingPathComponent(FileName.numbered(name, number, isFolder: isFolder))
+            do {
+                try FileManager.default.moveItem(at: item, to: target)
+                return target
+            } catch let error as CocoaError where error.code == .fileWriteFileExists {
+                continue
+            } catch {
+                throw StorageError(error, name: name)
+            }
+        }
+        throw StorageError.nameTaken(name)
+    }
+
+    public static func copy(_ item: URL, into folder: URL, as name: String? = nil) throws -> URL {
+        let work = try WorkFolder(for: folder)
+        defer { work.remove() }
+        return try move(work.copy(item), into: folder, as: name)
+    }
+
+    public static func remove(_ item: URL) throws {
+        do {
+            try FileManager.default.removeItem(at: item)
+        } catch {
+            throw StorageError(error, name: item.lastPathComponent)
+        }
+    }
+
+    public static func isFolder(_ item: URL) -> Bool {
+        var isFolder: ObjCBool = false
+        return FileManager.default.fileExists(atPath: item.path, isDirectory: &isFolder) && isFolder.boolValue
+    }
+}

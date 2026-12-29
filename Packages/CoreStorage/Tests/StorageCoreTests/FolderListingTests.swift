@@ -1,0 +1,89 @@
+import Foundation
+import StorageCore
+import StorageTestSupport
+import Testing
+
+struct FolderListingTests {
+    private let folder: TemporaryFolder
+
+    init() throws {
+        folder = try TemporaryFolder()
+    }
+
+    @Test func describesFilesAndFolders() throws {
+        try folder.file("보고서.pdf", "12345")
+        try folder.folder("Türkmençe")
+        let entries = try FolderListing.entries(in: folder.url)
+
+        let file = try #require(entries.first { !$0.isFolder })
+        #expect(file.name == "보고서.pdf")
+        #expect(file.kind == .pdf)
+        #expect(file.size == 5)
+        #expect(file.isDownloaded)
+        #expect(file.number != 0)
+        #expect(abs(try #require(file.modified).timeIntervalSinceNow) < 60)
+        #expect(entries.first(where: \.isFolder)?.name == "Türkmençe")
+        #expect(entries.first(where: \.isFolder)?.kind == .folder)
+    }
+
+    @Test func leavesOutHiddenFilesAndLinks() throws {
+        let file = try folder.file("a.txt")
+        try folder.file(".hidden")
+        try FileManager.default.createSymbolicLink(
+            at: folder.url.appendingPathComponent("link.txt"), withDestinationURL: file
+        )
+        #expect(try FolderListing.entries(in: folder.url).map(\.name) == ["a.txt"])
+    }
+
+    @Test func showsFilesThatAreStillInTheCloud() throws {
+        try folder.file(".Справка.docx.icloud")
+        let entry = try #require(try FolderListing.entries(in: folder.url).first)
+        #expect(entry.name == "Справка.docx")
+        #expect(entry.kind == .word)
+        #expect(!entry.isDownloaded)
+        #expect(FolderListing.entry(at: folder.url.appendingPathComponent("Справка.docx")) == entry)
+    }
+
+    @Test func aFileKeepsItsNumberWhenItMoves() throws {
+        let old = try folder.file("a.txt")
+        let number = FolderListing.entry(at: old)?.number
+        let new = folder.url.appendingPathComponent("b.txt")
+        try FileManager.default.moveItem(at: old, to: new)
+        #expect(FolderListing.entry(at: new)?.number == number)
+        #expect(FolderListing.entry(at: old) == nil)
+    }
+
+    @Test func reportsAMissingFolder() {
+        let missing = folder.url.appendingPathComponent("missing")
+        #expect(throws: StorageError.notFound("missing")) { try FolderListing.entries(in: missing) }
+    }
+
+    @Test func scansAllLevels() throws {
+        try folder.file("a.txt", "1")
+        try folder.file("x/y/b.txt", "22")
+        let scan = try FolderListing.scan(folder.url)
+        #expect(Set(scan.files.keys.map(\.string)) == ["a.txt", "x", "x/y", "x/y/b.txt"])
+        #expect(scan.isComplete)
+        #expect(scan.totalSize == 3)
+    }
+
+    @Test func aFolderItCannotReadMakesTheScanIncomplete() throws {
+        try folder.file("a.txt")
+        let locked = try folder.folder("locked")
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path) }
+
+        let scan = try FolderListing.scan(folder.url)
+        #expect(!scan.isComplete)
+        #expect(scan.files.count == 2)
+    }
+
+    @Test func aScanCanBeCancelled() async throws {
+        let url = folder.url
+        let scan = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try FolderListing.scan(url)
+        }
+        await #expect(throws: CancellationError.self) { try await scan.value }
+    }
+}

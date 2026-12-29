@@ -7,6 +7,8 @@ on:
       xcode: {type: string, required: true}
       device: {type: string, required: true}
       ios: {type: string, required: true}
+      # false: only the tests, no app for the phone.
+      full: {type: boolean, default: true}
     outputs:
       app:
         description: Result of packaging the app. Empty when no Mac was free.
@@ -57,6 +59,7 @@ jobs:
           unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
           "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
       - name: Build app for iPhone and iPad (unsigned)
+        if: inputs.full
         run: |
           set -o pipefail
           xcodebuild build -project OmniDocs.xcodeproj -scheme OmniDocs -configuration Release \
@@ -64,6 +67,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$OUT/build.log" | grep -E "error:|warning:|BUILD"
       - name: Package IPA
         id: package
+        if: inputs.full
         run: |
           mkdir Payload && cp -R build/Build/Products/Release-iphoneos/OmniDocs.app Payload/
           zip -qry "$OUT/OmniDocs.ipa" Payload
@@ -96,7 +100,7 @@ jobs:
       - name: No warnings in our own code
         if: ${{ !cancelled() }}
         run: |
-          grep -hE "^$GITHUB_WORKSPACE/(App|Packages)/.*\.swift:[0-9:]+ warning:" "$OUT/build.log" "$OUT/test.log" \
+          grep -hsE "^$GITHUB_WORKSPACE/(App|Packages)/.*\.swift:[0-9:]+ warning:" "$OUT/build.log" "$OUT/test.log" \
             | sort -u > "$OUT/warnings.txt" || true
           cat "$OUT/warnings.txt"
           test ! -s "$OUT/warnings.txt"
@@ -125,12 +129,14 @@ jobs:
       - name: Publish results
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: build-${{ github.run_number }}-${{ github.run_attempt }}-${{ inputs.kind }}
+          # Trial builds replace each other, so that they do not pile up.
+          TAG: ${{ inputs.full && format('build-{0}-{1}-{2}', github.run_number, github.run_attempt, inputs.kind) || inputs.kind }}
           TITLE: Build ${{ github.run_number }} on ${{ inputs.kind }} (${{ needs.mac.result }})
           SUMMARY: "Mac: ${{ needs.mac.result }}. App: ${{ needs.mac.outputs.app || 'not run' }}. Tests: ${{ needs.mac.outputs.tests || 'not run' }}."
         run: |
           echo "$SUMMARY" | tee out/summary.txt
           # A release refuses empty files, such as an empty list of warnings.
           find out -type f -empty -exec sh -c 'echo "(empty)" > "$1"' _ {} \;
+          gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes 2> /dev/null || true
           gh release create "$TAG" out/* --repo "$GITHUB_REPOSITORY" --prerelease \
             --target "$GITHUB_SHA" --title "$TITLE" --notes "Automatic build. $SUMMARY"
