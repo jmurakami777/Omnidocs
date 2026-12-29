@@ -26,8 +26,8 @@ The development PC runs Windows: no Xcode and no Swift toolchain. `xcodebuild` r
 | Apple targets, app, simulator tests     | Mac job, `xcodebuild`    | slow, Macs are scarce |
 | Touch, Pencil, AirPlay, "Open in"       | real device, by the user | by hand               |
 
-- Every push of code: images `macos-15` and `macos-15-intel`, Xcode 26.3, iOS 18.6 simulator. Both try, the first good result is enough. This is the lowest iOS we can test and the build that ships. 18.0 itself is compiled for, not tested. A push that changes only `.md` files starts no build.
-- Every finished milestone: push a tag such as `milestone-1.2`. It starts the `xcode-27` image with Xcode 27.2 and the iOS 27.2 simulator.
+- Every push of code: images `macos-15` and `macos-15-intel`, Xcode 26.3, iOS 18.6 simulator. Both try, the first good result is enough. This is the lowest iOS we can test and the build that ships. 18.0 itself is compiled for, not tested. A push that changes only `.md` files starts no build, except for `THIRD-PARTY.md`, which is part of the app.
+- Every finished milestone: push a tag such as `milestone-1.2`. It starts the `xcode-27` image with Xcode 27.2 and the iOS 27.2 simulator. GitHub drops a job when no Mac is free for 15 minutes, so it tries up to three times. Judge by the job that ran: the run as a whole can show "cancelled" although a later try passed.
 - Results of every Mac build: a pre-release in the repository with logs, test list, coverage and the unsigned IPA. Readable without signing in.
 - Select the Xcode version explicitly in the job. The default on `macos-15` is 16.4, which is too old for our dependencies.
 - Install on the phone: unsigned IPA from the Mac job, signed with Sideloadly.

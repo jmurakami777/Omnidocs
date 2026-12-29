@@ -7,6 +7,10 @@ on:
       xcode: {type: string, required: true}
       device: {type: string, required: true}
       ios: {type: string, required: true}
+    outputs:
+      app:
+        description: Result of packaging the app. Empty when no Mac was free.
+        value: ${{ jobs.mac.outputs.app }}
 permissions:
   contents: read
 env:
@@ -109,20 +113,16 @@ jobs:
   # A separate job, so that only this one may write to the repository.
   publish:
     needs: mac
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && needs.mac.outputs.app != '' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      # There is nothing to publish when no Mac was free. Any other failure is real.
       - uses: actions/download-artifact@v8
-        id: results
-        continue-on-error: ${{ needs.mac.outputs.app == '' }}
         with:
           name: results-${{ inputs.kind }}
           path: out
       - name: Publish results
-        if: steps.results.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: build-${{ github.run_number }}-${{ github.run_attempt }}-${{ inputs.kind }}

@@ -63,7 +63,7 @@ Each phase ends with an app that can be installed and used.
 
 | Milestone | Content |
 |---|---|
-| 1.1 GATE, passed | project skeleton, both build jobs, standard Mac images (free for public repositories); UnrarKit and minizip-ng build for iOS and open one encrypted file each |
+| 1.1 GATE, passed | project skeleton, both build jobs, standard Mac images (free for public repositories according to GitHub's documentation); UnrarKit and minizip-ng build for iOS and open one encrypted file each |
 | 1.2 | CoreStorage: workspace, folders, tags, favourites, trash with recovery, bookmarks to outside files |
 | 1.3 | hub screens for iPhone and iPad: sort, filter, multi-select, drag and drop, share, "Open in" |
 | 1.4 | ZIP: browse without unpacking, preview or extract one file, create with levels and AES-256; names without the UTF-8 mark (7-Zip on Windows writes "Türkmençe" in the old Windows encoding and the real name in the extra field 0x7075, Korean tools use CP949) |
