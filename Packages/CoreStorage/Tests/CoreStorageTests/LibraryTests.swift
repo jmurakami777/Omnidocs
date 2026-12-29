@@ -172,6 +172,18 @@ struct LibraryTests {
         #expect(try await names().count == 2)
     }
 
+    @Test func knowsWhereAReceivedFileIs() async throws {
+        let own = try await library.receive(try folder.file("Documents/x/a.zip"))
+        #expect(own == path("x/a.zip"))
+
+        let sent = try await library.receive(try folder.file("Documents/Inbox/b.zip"))
+        #expect(sent == path("b.zip"))
+
+        let outside = try await library.receive(try folder.file("Cloud/c.zip", "1"))
+        #expect(outside.name == "c.zip")
+        #expect(try String(contentsOf: await library.url(for: outside), encoding: .utf8) == "1")
+    }
+
     @Test func duplicatesAndCopies() async throws {
         try folder.file("Documents/x/a.txt", "1")
         try await library.duplicate([path("x/a.txt")])

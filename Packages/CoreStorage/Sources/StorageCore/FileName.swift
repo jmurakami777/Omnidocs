@@ -24,6 +24,17 @@ public enum FileName {
         return (String(name[..<dot]), String(name[name.index(after: dot)...]))
     }
 
+    /// The new name when the user renames `name` without seeing its extension. "report.docx" and the
+    /// typed text "annex" give "annex.docx".
+    public static func renamed(_ name: String, to typed: String, isFolder: Bool = false) -> String {
+        let fileExtension = isFolder ? "" : split(name).fileExtension
+        let typed = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !typed.isEmpty, !fileExtension.isEmpty,
+              split(typed).fileExtension.lowercased() != fileExtension.lowercased()
+        else { return typed }
+        return "\(typed).\(fileExtension)"
+    }
+
     /// "report.docx" with number 2 becomes "report 2.docx". Folder names have no extension.
     public static func numbered(_ name: String, _ number: Int, isFolder: Bool = false) -> String {
         guard number > 1 else { return name }

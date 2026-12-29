@@ -131,6 +131,19 @@ public final class Library: FileLibrary {
         return added
     }
 
+    public func receive(_ file: URL) async throws -> FilePath {
+        if isInInbox(file) { return try await takeFromInbox(file, to: FilePath()) }
+        if let own = pathInWorkspace(file) { return own }
+        return try await addPlace(file).path
+    }
+
+    private func pathInWorkspace(_ file: URL) -> FilePath? {
+        let root = workspace.resolvingSymlinksInPath().pathComponents
+        let components = file.resolvingSymlinksInPath().pathComponents
+        guard components.count > root.count, components.starts(with: root) else { return nil }
+        return FilePath(.workspace, Array(components.dropFirst(root.count)))
+    }
+
     private func moveWithinPlace(_ path: FilePath, to folder: FilePath) async throws {
         try await change { [self] in
             let target = try location(folder)

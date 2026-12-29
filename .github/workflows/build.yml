@@ -31,7 +31,7 @@ jobs:
           swift --version
           if ! swift test --package-path "Packages/${{ matrix.package }}" --enable-code-coverage > test.log 2>&1; then
             cat test.log
-            grep -E "error:|recorded an issue" test.log | sort -u | head -40 | python3 .github/scripts/annotate.py
+            grep -E "^error:|: error:|recorded an issue" test.log | sort -u | head -40 | python3 .github/scripts/annotate.py
             exit 1
           fi
           cat test.log

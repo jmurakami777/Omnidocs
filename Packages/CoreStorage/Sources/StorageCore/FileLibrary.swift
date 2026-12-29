@@ -41,6 +41,8 @@ public protocol FileLibrary: Sendable {
     func copy(_ paths: [FilePath], to folder: FilePath) async throws
     /// Copies files from other apps. Files in the system's own drop folder are moved instead.
     func add(_ files: [URL], to folder: FilePath) async throws -> [FilePath]
+    /// Where a file is that another app opened with OmniDocs. It stays in its place, unless iOS sent a copy.
+    func receive(_ file: URL) async throws -> FilePath
 
     func trash() async throws -> [TrashedItem]
     func moveToTrash(_ paths: [FilePath]) async throws

@@ -38,6 +38,18 @@ struct FileNameTests {
         #expect(parts.fileExtension == fileExtension)
     }
 
+    @Test(arguments: [
+        ("report.docx", "annex", "annex.docx"),
+        ("report.docx", " annex.DOCX ", "annex.DOCX"),
+        ("report.docx", "v1.0", "v1.0.docx"),
+        ("README", "LIESMICH", "LIESMICH"),
+        ("report.docx", " ", ""),
+    ])
+    func keepsTheExtensionWhenRenaming(name: String, typed: String, expected: String) {
+        #expect(FileName.renamed(name, to: typed) == expected)
+        #expect(FileName.renamed("v1.0", to: "v2", isFolder: true) == "v2")
+    }
+
     @Test func numbersBeforeTheExtension() {
         #expect(FileName.numbered("report.docx", 1) == "report.docx")
         #expect(FileName.numbered("report.docx", 2) == "report 2.docx")
