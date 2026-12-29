@@ -42,7 +42,7 @@ public struct PDFInfo: Equatable, Sendable {
     public func page(named typed: String) -> Int? {
         let name = typed.trimmingCharacters(in: .whitespaces)
         if let page = labels?.firstIndex(where: { $0.lowercased() == name.lowercased() }), !name.isEmpty { return page }
-        guard let number = Int(name), (1...max(1, pageCount)).contains(number) else { return nil }
+        guard let number = Int(name), number >= 1, number <= pageCount else { return nil }
         return number - 1
     }
 }

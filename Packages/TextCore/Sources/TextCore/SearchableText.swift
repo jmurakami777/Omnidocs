@@ -99,11 +99,10 @@ public struct SearchableText: Sendable {
         if Self.hyphens.contains(units[position]), position + 1 < units.count, units[position + 1] == Self.lineEnd {
             return position + 2
         }
-        if units[position] == Self.lineEnd, position > 0, position + 1 < units.count,
-           Self.needsNoHyphen(units[position - 1]), Self.needsNoHyphen(units[position + 1]) {
-            return position + 1
-        }
-        return position
+        guard units[position] == Self.lineEnd, position > 0, position + 1 < units.count else { return position }
+        let last = units[position - 1], next = units[position + 1]
+        let goesOn = Self.hyphens.contains(last) || (Self.needsNoHyphen(last) && Self.needsNoHyphen(next))
+        return goesOn ? position + 1 : position
     }
 
     private static func needsNoHyphen(_ unit: UInt16) -> Bool {
