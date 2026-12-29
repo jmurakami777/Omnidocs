@@ -9,6 +9,9 @@ on:
       ios: {type: string, required: true}
       # false: only the tests, no app for the phone.
       full: {type: boolean, default: true}
+      # Which tests run. "unit/...": without those that walk through the screens, which take most of the time.
+      # "ui/<name>": only this group of screen tests. Anything else: all.
+      tests: {type: string, default: ""}
     outputs:
       app:
         description: Result of packaging the app. Empty when no Mac was free.
@@ -24,7 +27,7 @@ defaults:
 jobs:
   mac:
     runs-on: ${{ inputs.runner }}
-    timeout-minutes: 60
+    timeout-minutes: 80
     outputs:
       app: ${{ steps.package.outcome }}
       tests: ${{ steps.test.outcome }}
@@ -73,25 +76,41 @@ jobs:
       - name: Test in the simulator
         id: test
         if: ${{ !cancelled() }}
-        timeout-minutes: 35
+        timeout-minutes: 50
+        env:
+          TESTS: ${{ inputs.tests }}
         run: |
+          case "$TESTS" in
+            unit/*) CHOICE=(-skip-testing:OmniDocsUITests) ;;
+            ui/*) CHOICE=("-only-testing:OmniDocsUITests/${TESTS#ui/}") ;;
+          esac
+          .github/scripts/watch_app.sh "$OUT/test.log" "$OUT" &
           TEST_RUNNER_SAMPLE_DIR="$OUT" xcodebuild test -project OmniDocs.xcodeproj -scheme OmniDocs \
             -destination "id=$DEVICE" -derivedDataPath build-test -enableCodeCoverage YES \
-            -resultBundlePath result.xcresult CODE_SIGNING_ALLOWED=NO 2>&1 \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 600 \
+            -resultBundlePath result.xcresult CODE_SIGNING_ALLOWED=NO "${CHOICE[@]}" 2>&1 \
             | tee "$OUT/test.log" | grep -E "error:|✘|✔|Test run with|TEST"
       - name: Test the screens on an iPad
-        if: ${{ !cancelled() && steps.test.outcome == 'success' }}
-        timeout-minutes: 20
+        if: ${{ !cancelled() && !startsWith(inputs.tests, 'unit/') && steps.test.outcome == 'success' }}
+        timeout-minutes: 30
+        env:
+          TESTS: ${{ inputs.tests }}
         run: |
+          CHOICE=OmniDocsUITests
+          case "$TESTS" in ui/*) CHOICE="OmniDocsUITests/${TESTS#ui/}" ;; esac
           xcrun simctl shutdown "$DEVICE" && xcrun simctl boot "$IPAD"
           TEST_RUNNER_SAMPLE_DIR="$OUT" xcodebuild test-without-building -project OmniDocs.xcodeproj -scheme OmniDocs \
-            -only-testing:OmniDocsUITests -destination "id=$IPAD" -derivedDataPath build-test \
+            -only-testing:"$CHOICE" -destination "id=$IPAD" -derivedDataPath build-test \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 600 \
             -resultBundlePath result-ipad.xcresult 2>&1 \
             | tee "$OUT/test-ipad.log" | grep -E "error:|passed|failed|TEST"
           xcrun xcresulttool get test-results tests --path result-ipad.xcresult > "$OUT/tests-ipad.json"
-          python3 .github/scripts/check_tests.py "$OUT/tests-ipad.json" testShowsTheFiles testChangesFiles
+          test "$CHOICE" != OmniDocsUITests \
+            || python3 .github/scripts/check_tests.py "$OUT/tests-ipad.json" testShowsTheFiles testChangesFiles
       - name: Prove that every test group ran
-        if: ${{ !cancelled() && steps.test.outcome != 'skipped' }}
+        if: >-
+          ${{ !cancelled() && steps.test.outcome != 'skipped' && !startsWith(inputs.tests, 'unit/')
+          && !startsWith(inputs.tests, 'ui/') }}
         run: |
           xcrun xcresulttool get test-results tests --path result.xcresult > "$OUT/tests.json"
           python3 .github/scripts/check_tests.py "$OUT/tests.json" | tee "$OUT/tests.txt"
