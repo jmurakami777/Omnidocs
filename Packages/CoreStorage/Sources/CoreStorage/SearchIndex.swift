@@ -5,8 +5,10 @@ import StorageCore
 /// What the search knows about the names and texts of files. All of it can be built again from the files.
 struct SearchIndex: Sendable {
     struct Match {
+        let id: Int64
         let path: FilePath
-        let excerpt: Excerpt?
+        /// Whether the name is enough, without the text.
+        let isNamed: Bool
     }
 
     private static let folderName = "Search"
@@ -84,8 +86,8 @@ struct SearchIndex: Sendable {
     // MARK: Files
 
     /// Takes over what is new or different in a folder and on every level below.
-    /// - Parameter isReadable: whether there is a text to wait for.
-    func compare(_ folder: FilePath, with scan: Scan, isReadable: (FolderEntry) -> Bool) throws {
+    /// - Parameter reader: the version of what can read the text of a file. Nil when there is no text to wait for.
+    func compare(_ folder: FilePath, with scan: Scan, reader: (FolderEntry) -> Int?) throws {
         try writeAndClean { database in
             let tree = Subtree(inside: folder)
             let rows = try Row.fetchAll(
@@ -96,13 +98,14 @@ struct SearchIndex: Sendable {
 
             for (path, entry) in scan.files {
                 let old = known.removeValue(forKey: path.key)
-                if old?.version == entry.version { continue }
+                let reader = reader(entry), version = "\(entry.version) \(reader ?? 0)"
+                if old?.version == version { continue }
                 if let old { try Self.remove(old.id, in: database) }
                 try database.execute(
                     sql: "INSERT INTO file (place, path, version, modified, isWaiting) VALUES (?, ?, ?, ?, ?)",
                     arguments: [
-                        path.place.description, path.key, entry.version, entry.modified?.timeIntervalSince1970,
-                        isReadable(entry),
+                        path.place.description, path.key, version, entry.modified?.timeIntervalSince1970,
+                        reader != nil,
                     ]
                 )
                 try database.execute(
@@ -144,7 +147,14 @@ struct SearchIndex: Sendable {
         }
     }
 
-    /// Nil when there is no text, or when it could not be read.
+    /// The text could not be read now. The next search tries again.
+    func postpone(_ id: Int64) throws {
+        try write { database in
+            try database.execute(sql: "UPDATE file SET isWaiting = FALSE, version = '' WHERE id = ?", arguments: [id])
+        }
+    }
+
+    /// Nil when there is no text.
     func store(_ text: FileText?, for id: Int64) throws {
         let original = text?.content.precomposedStringWithCanonicalMapping ?? ""
         let folded = SearchText.folded(original)
@@ -187,32 +197,44 @@ struct SearchIndex: Sendable {
             arguments += tree.arguments
         }
         // All SQL fragments are constants of this package. What the user typed only ever goes into `arguments`.
+        let isNamed = words.map { _ in "instr(name, ?) > 0" }.joined(separator: " AND ")
         let sql = """
-            SELECT file.id, place, path, \(words.map { _ in "instr(name, ?) > 0" }.joined(separator: " AND ")) AS isNamed
+            SELECT file.id, place, path, \(isNamed) AS isNamed
             FROM words JOIN file ON file.id = words.rowid
             WHERE \(conditions.joined(separator: " AND "))
             ORDER BY isNamed DESC, modified DESC, path LIMIT ?
             """
         return try read { database in
             try Row.fetchAll(database, sql: sql, arguments: arguments + [limit]).compactMap { row in
-                guard let path = Self.path(row) else { return nil }
-                let excerpt = try row["isNamed"] ? nil : Self.excerpt(of: row["id"], path.name, words, in: database)
-                return Match(path: path, excerpt: excerpt)
+                Self.path(row).map { Match(id: row["id"], path: $0, isNamed: row["isNamed"]) }
             }
         }
+    }
+
+    /// Around the first word that is not in the name. Nil when all are.
+    func excerpt(of match: Match, _ query: SearchQuery) throws -> Excerpt? {
+        let name = SearchText.folded(match.path.name)
+        guard !match.isNamed, let word = query.words.first(where: { !name.contains($0) }) else { return nil }
+        let text = try read { database in
+            try String.fetchOne(
+                database, sql: "SELECT substr(original, max(1, instr(text, ?) - ?), 2 * ?) FROM words WHERE rowid = ?",
+                arguments: [word, Self.window, Self.window, match.id]
+            )
+        }
+        return text.flatMap { Excerpt(of: $0, words: query.words) }
     }
 
     /// How many files in the folder were too large to be read to the end, and how many were not read at all.
     func gaps(in folder: FilePath?) throws -> (partlyRead: Int, unread: Int) {
         let tree = folder.map(Subtree.init(inside:))
         return try read { database in
-            func count(_ column: String) throws -> Int {
+            func count(_ column: String) throws -> Int { // Never anything from outside.
                 try Int.fetchOne(
-                    database, sql: "SELECT count(*) FROM file WHERE \(column) AND \(tree?.condition ?? "TRUE")",
+                    database, sql: "SELECT count(*) FROM file WHERE (\(column)) AND \(tree?.condition ?? "TRUE")",
                     arguments: tree?.arguments ?? []
                 ) ?? 0
             }
-            return try (count("isPartial"), count("isWaiting"))
+            return try (count("isPartial"), count("isWaiting OR version = ''"))
         }
     }
 
@@ -227,19 +249,6 @@ struct SearchIndex: Sendable {
         }
         if groups.isEmpty { return nil }
         return Set(groups).map { "\"\($0.replacingOccurrences(of: "\"", with: "\"\""))\"" }.joined(separator: " AND ")
-    }
-
-    /// Around the first word that is not in the name.
-    private static func excerpt(
-        of id: Int64, _ name: String, _ words: [String], in database: Database
-    ) throws -> Excerpt? {
-        let name = SearchText.folded(name)
-        guard let word = words.first(where: { !name.contains($0) }) else { return nil }
-        let text = try String.fetchOne(
-            database, sql: "SELECT substr(original, max(1, instr(text, ?) - ?), 2 * ?) FROM words WHERE rowid = ?",
-            arguments: [word, window, window, id]
-        )
-        return text.flatMap { Excerpt(of: $0, words: words) }
     }
 
     private static func path(_ row: Row) -> FilePath? {

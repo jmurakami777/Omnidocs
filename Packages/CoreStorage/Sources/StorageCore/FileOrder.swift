@@ -60,7 +60,7 @@ public struct FileOrder: Equatable, Codable, Sendable {
     }
 }
 
-public struct FileFilter: Equatable, Sendable {
+public struct FileFilter: Hashable, Sendable {
     public var kinds: Set<FileKind>
     public var tags: Set<Tag.ID>
     public var isFavourite: Bool

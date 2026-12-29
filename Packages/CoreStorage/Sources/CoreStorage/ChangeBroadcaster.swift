@@ -3,7 +3,7 @@ import Synchronization
 
 /// Tells every open window that files, tags or places may have changed.
 final class ChangeBroadcaster: Sendable {
-    private let listeners = Mutex<[UUID: AsyncStream<Void>.Continuation]>([:])
+    let listeners = Mutex<[UUID: AsyncStream<Void>.Continuation]>([:])
 
     func send() {
         for listener in listeners.withLock({ Array($0.values) }) {
@@ -11,9 +11,16 @@ final class ChangeBroadcaster: Sendable {
         }
     }
 
-    /// With `folder`, also reports what other apps add, rename or remove directly inside it.
-    func stream(watching folder: URL?) -> AsyncStream<Void> {
+    /// For work that can fail before it listens.
+    func whileListening(_ work: (AsyncStream<Void>) async throws -> Void) async throws {
         let id = UUID()
+        let stream = stream(watching: nil, id: id)
+        defer { listeners.withLock { $0[id] }?.finish() }
+        try await work(stream)
+    }
+
+    /// With `folder`, also reports what other apps add, rename or remove directly inside it.
+    func stream(watching folder: URL?, id: UUID = UUID()) -> AsyncStream<Void> {
         // Several changes in a row are one reason to reload, not many.
         let (stream, continuation) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
         #if canImport(Darwin)

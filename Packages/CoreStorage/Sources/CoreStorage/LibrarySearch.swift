@@ -5,16 +5,24 @@ import StorageCore
 extension Library {
     /// Nobody reads a longer list. One more word is quicker.
     static let maximumHits = 200
+    /// So many files are looked at to find those that fit the filter.
+    private static let maximumMatches = 10_000
     private static let reportInterval = Duration.seconds(1)
 
-    public func search(for text: String, in folder: FilePath?) -> AsyncThrowingStream<SearchResults, any Error> {
-        let query = SearchQuery(text)
+    public func search(
+        for text: String, in folder: FilePath?, filter: FileFilter
+    ) -> AsyncThrowingStream<SearchResults, any Error> {
+        let search = Search(query: SearchQuery(text), folder: folder, filter: filter)
         let (stream, continuation) = AsyncThrowingStream.makeStream(
             of: SearchResults.self, bufferingPolicy: .bufferingNewest(1)
         )
         let task = Task {
             do {
-                try await search(query, in: folder) { continuation.yield($0) }
+                // Listening starts before the first look, so that no change is missed.
+                try await changes.whileListening { changes in
+                    var changes = changes.makeAsyncIterator()
+                    repeat { try await run(search) { continuation.yield($0) } } while await changes.next() != nil
+                }
                 continuation.finish()
             } catch {
                 continuation.finish(throwing: error)
@@ -24,36 +32,51 @@ extension Library {
         return stream
     }
 
-    /// What is known already comes first. Then the index is brought up to date, now and after every change.
-    private func search(
-        _ query: SearchQuery, in folder: FilePath?, send: @Sendable (SearchResults) -> Void
-    ) async throws {
-        // Listening starts before the first look, so that no change is missed.
-        let updates = changes.stream(watching: nil)
-        send(try await results(query, in: folder, isComplete: false))
-        repeat {
-            var lastReport = ContinuousClock.now
-            try await indexer.update(folder) {
-                guard ContinuousClock.now - lastReport > Self.reportInterval else { return }
-                send(try await results(query, in: folder, isComplete: false))
-                lastReport = .now
-            }
-            send(try await results(query, in: folder, isComplete: true))
-        } while await updates.first { _ in true } != nil
+    /// What is known already comes first. Then the index is brought up to date.
+    private func run(_ search: Search, send: @Sendable (SearchResults) -> Void) async throws {
+        send(try await results(of: search, isComplete: false))
+        var lastReport = ContinuousClock.now, pause = Self.reportInterval
+        try await indexer.update(search.folder) {
+            let start = ContinuousClock.now
+            guard start - lastReport > pause else { return }
+            send(try await results(of: search, isComplete: false))
+            lastReport = .now
+            // Short words have to be looked for in every text. Reading must not wait for that most of the time.
+            pause = max(Self.reportInterval, (lastReport - start) * 4)
+        }
+        send(try await results(of: search, isComplete: true))
     }
 
-    private func results(_ query: SearchQuery, in folder: FilePath?, isComplete: Bool) async throws -> SearchResults {
+    private func results(of search: Search, isComplete: Bool) async throws -> SearchResults {
         try await searcher.run { [self] in
             let index = indexer.index
-            let matches = try index.matches(query, in: folder, limit: Self.maximumHits + 1)
-            let listed = matches.prefix(Self.maximumHits)
-            let excerpts = Dictionary(listed.map { ($0.path, $0.excerpt) }) { first, _ in first }
-            let gaps = try index.gaps(in: folder)
+            let matches = try index.matches(search.query, in: search.folder, limit: Self.maximumMatches)
+            var found: [(item: FileItem, match: SearchIndex.Match)] = []
+            var next = 0
+            while next < matches.count, found.count <= Self.maximumHits {
+                try Task.checkCancellation()
+                let batch = matches[next..<min(next + Self.maximumHits, matches.count)]
+                next = batch.endIndex
+                let known = Dictionary(batch.map { ($0.path, $0) }) { first, _ in first }
+                for item in search.filter.matching(try items(at: batch.map(\.path))) {
+                    if let match = known[item.path] { found.append((item, match)) }
+                }
+            }
+            let gaps = try index.gaps(in: search.folder)
             return SearchResults(
-                hits: try items(at: listed.map(\.path)).map { SearchHit(item: $0, excerpt: excerpts[$0.path] ?? nil) },
-                hasMore: matches.count > listed.count, isComplete: isComplete,
-                partlyRead: gaps.partlyRead, unread: isComplete ? gaps.unread : 0
+                hits: try found.prefix(Self.maximumHits).map { item, match in
+                    SearchHit(item: item, excerpt: try index.excerpt(of: match, search.query))
+                },
+                hasMore: found.count > Self.maximumHits || matches.count == Self.maximumMatches,
+                isComplete: isComplete, partlyRead: gaps.partlyRead, unread: isComplete ? gaps.unread : 0
             )
         }
     }
+}
+
+private struct Search {
+    let query: SearchQuery
+    /// Nil for everything the user can see.
+    let folder: FilePath?
+    let filter: FileFilter
 }

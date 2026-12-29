@@ -5,8 +5,14 @@ import TextCore
 public protocol TextSource: Sendable {
     /// In lower case, without the dot.
     var fileExtensions: Set<String> { get }
+    /// Goes up when more text is found than before. Then all files are read again.
+    var version: Int { get }
     /// Nil when the file holds no text.
     func text(of file: URL) throws -> FileText?
+}
+
+extension TextSource {
+    public var version: Int { 1 }
 }
 
 public struct FileText: Equatable, Sendable {

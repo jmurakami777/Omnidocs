@@ -31,7 +31,9 @@ struct SearchIndexer: Sendable {
     func update(_ folder: FilePath?, onProgress: () async throws -> Void) async throws {
         try await worker.run {
             for (folder, scan) in try scans(folder) {
-                try index.compare(folder, with: scan) { !$0.isFolder && $0.isDownloaded && source(for: $0.name) != nil }
+                try index.compare(folder, with: scan) { entry in
+                    entry.isFolder || !entry.isDownloaded ? nil : source(for: entry.name)?.version
+                }
             }
         }
         while true {
@@ -42,7 +44,10 @@ struct SearchIndexer: Sendable {
             for file in files {
                 try await worker.run {
                     try Task.checkCancellation()
-                    try index.store(text(of: file.path), for: file.id)
+                    guard let text = Result(catching: { try text(of: file.path) }).success else {
+                        return try index.postpone(file.id)
+                    }
+                    try index.store(text, for: file.id)
                 }
             }
             try await onProgress()
@@ -81,12 +86,16 @@ struct SearchIndexer: Sendable {
         sources[FileName.split(name).fileExtension.lowercased()]
     }
 
-    /// Nil for a file without text, and for one that cannot be read. It is tried again when it has changed.
-    private func text(of path: FilePath) -> FileText? {
-        guard let source = source(for: path.name), let url = try? locations.url(of: path),
-              // Reading would start a download.
-              FolderListing.entry(at: url)?.isDownloaded == true
-        else { return nil }
-        return try? source.text(of: url)
+    /// Nil for a file without text.
+    private func text(of path: FilePath) throws -> FileText? {
+        guard let source = source(for: path.name) else { return nil }
+        let url = try locations.url(of: path)
+        // Reading would start a download.
+        guard FolderListing.entry(at: url)?.isDownloaded == true else { return nil }
+        return try source.text(of: url)
     }
+}
+
+private extension Result {
+    var success: Success? { try? get() }
 }

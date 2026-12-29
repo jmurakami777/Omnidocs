@@ -36,7 +36,9 @@ public protocol FileLibrary: Sendable {
     func refresh() async throws
     /// Files in `folder` and below, or everywhere, whose names and texts contain all words. Sends the results
     /// again while files are still being read and whenever something has changed, until the search is over.
-    func search(for text: String, in folder: FilePath?) -> AsyncThrowingStream<SearchResults, any Error>
+    func search(
+        for text: String, in folder: FilePath?, filter: FileFilter
+    ) -> AsyncThrowingStream<SearchResults, any Error>
 
     func createFolder(named name: String, in folder: FilePath) async throws -> FilePath
     func rename(_ path: FilePath, to name: String) async throws -> FilePath

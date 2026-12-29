@@ -27,6 +27,8 @@ final class FolderModel {
         let text: String
         /// Nil for everything the user can see.
         let folder: FilePath?
+        /// Without the text.
+        var filter = FileFilter()
     }
 
     /// So long nothing starts while the user is typing.
@@ -54,6 +56,8 @@ final class FolderModel {
         didSet { updateFound() }
     }
     private(set) var searchProblem: String?
+    /// What `results` belong to.
+    @ObservationIgnored private var answered: SearchRequest?
 
     private var items: [FileItem] = [] {
         didSet { arrange() }
@@ -121,22 +125,36 @@ final class FolderModel {
     /// Nil while nothing is typed. In a collection typing only filters the names.
     var request: SearchRequest? {
         guard let folder, !SearchQuery(filter.text).isEmpty else { return nil }
-        return SearchRequest(text: filter.text, folder: scope == .folder ? folder : nil)
+        return SearchRequest(text: filter.text, folder: scope == .folder ? folder : nil, filter: filterForFound)
     }
 
     var isSearching: Bool { request != nil }
+    /// When there are more files than were looked at, something may still fit.
     var hasFoundNothing: Bool {
-        results?.isComplete == true && visibleItems.isEmpty && found.isEmpty && !isArranging
+        guard let results, results.isComplete, !results.hasMore, !isArranging else { return false }
+        return visibleItems.isEmpty && found.isEmpty
+    }
+
+    /// The search takes care of the text.
+    private var filterForFound: FileFilter {
+        var filter = filter
+        filter.text = ""
+        return filter
     }
 
     /// Runs until the user types something else. The list grows while texts are being read.
     func search() async {
         searchProblem = nil
-        results = nil
+        let request = request
+        // With another filter the old results are still right, only some may be missing.
+        if request?.text != answered?.text || request?.folder != answered?.folder { results = nil }
+        answered = request
         guard let request else { return }
         do {
             try await Task.sleep(for: Self.typingPause)
-            for try await results in library.search(for: request.text, in: request.folder) { self.results = results }
+            for try await results in library.search(for: request.text, in: request.folder, filter: request.filter) {
+                self.results = results
+            }
         } catch is CancellationError {
             return
         } catch {
@@ -151,9 +169,7 @@ final class FolderModel {
             return
         }
         let listed = Set(visibleItems.map(\.path))
-        var others = filter
-        others.text = ""
-        found = others.matching(results.hits, by: \.item).filter { !listed.contains($0.item.path) }
+        found = filterForFound.matching(results.hits, by: \.item).filter { !listed.contains($0.item.path) }
     }
 
     // MARK: Selection

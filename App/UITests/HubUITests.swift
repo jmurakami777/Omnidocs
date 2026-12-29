@@ -163,8 +163,10 @@ final class HubUITests: XCTestCase {
         file("Приложения", in: app).tap()
         XCTAssertTrue(file("Таблица.csv", in: app).waitForExistence(timeout: Self.patience))
         try savePicture("rar")
-        goBack(app)
-        goBack(app)
+        app.navigationBars["Приложения"].buttons.firstMatch.tap()
+        XCTAssertTrue(file("Приложения", in: app).waitForExistence(timeout: Self.patience))
+        app.navigationBars["Материалы.rar"].buttons.firstMatch.tap()
+        XCTAssertTrue(file("Материалы.rar", in: app).waitForExistence(timeout: Self.patience))
 
         file("Scans.part1.rar", in: app).tap()
         XCTAssertTrue(app.buttons["Choose the other parts"].waitForExistence(timeout: Self.patience))
@@ -263,7 +265,7 @@ final class HubUITests: XCTestCase {
     @MainActor
     private func openSidebar(_ app: XCUIApplication) {
         guard !app.descendants(matching: .any)["sidebar.trash"].firstMatch.isHittable else { return }
-        goBack(app)
+        app.navigationBars.buttons.firstMatch.tap()
     }
 
     /// For everything that iOS draws in its own time.

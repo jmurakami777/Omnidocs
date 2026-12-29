@@ -2,6 +2,7 @@
 import Foundation
 import StorageCore
 import StorageTestSupport
+import Synchronization
 import Testing
 
 struct LibrarySearchTests {
@@ -13,10 +14,12 @@ struct LibrarySearchTests {
         library = try await Self.open(folder)
     }
 
-    private static func open(_ folder: TemporaryFolder, limit: Int = 1_000) async throws -> Library {
+    private static func open(
+        _ folder: TemporaryFolder, _ texts: [any TextSource] = [PlainTextSource(limit: 1_000)]
+    ) async throws -> Library {
         try await Library.open(
             workspace: folder.url.appendingPathComponent("Documents"),
-            support: folder.url.appendingPathComponent("Support"), texts: [PlainTextSource(limit: limit)]
+            support: folder.url.appendingPathComponent("Support"), texts: texts
         )
     }
 
@@ -26,9 +29,10 @@ struct LibrarySearchTests {
 
     /// Waits until all files have been read.
     private func search(
-        _ text: String, in folder: FilePath? = nil, _ library: Library? = nil
+        _ text: String, in folder: FilePath? = nil, filter: FileFilter = FileFilter(), _ library: Library? = nil
     ) async throws -> SearchResults {
-        for try await results in (library ?? self.library).search(for: text, in: folder) where results.isComplete {
+        let library = library ?? self.library
+        for try await results in library.search(for: text, in: folder, filter: filter) where results.isComplete {
             return results
         }
         throw StorageError.searchUnavailable
@@ -105,8 +109,20 @@ struct LibrarySearchTests {
         #expect(results.hits.count == Library.maximumHits)
     }
 
+    /// Otherwise the user would believe that there is none.
+    @Test func filtersBeforeTheListIsCut() async throws {
+        let file = try folder.file("Documents/z/möhüm.txt")
+        try FileManager.default.setAttributes([.modificationDate: Date.distantPast], ofItemAtPath: file.path)
+        for number in 0...Library.maximumHits { try folder.file("Documents/m\(number).txt") }
+        #expect(try await !search("m").hits.contains { $0.item.name == "möhüm.txt" })
+        try await library.setFavourite(true, for: [path("z/möhüm.txt")])
+        let results = try await search("m", filter: FileFilter(isFavourite: true))
+        #expect(results.hits.map(\.item.name) == ["möhüm.txt"])
+        #expect(!results.hasMore)
+    }
+
     @Test func tellsWhenOnlyTheBeginningWasRead() async throws {
-        let library = try await Self.open(folder, limit: 40)
+        let library = try await Self.open(folder, [PlainTextSource(limit: 40)])
         try folder.file("Documents/a.txt", "beginning " + String(repeating: "x", count: 50) + " end")
         try folder.file("Documents/b.txt", "end")
         #expect(try await search("beginning", library).hits.count == 1)
@@ -119,7 +135,8 @@ struct LibrarySearchTests {
 
     @Test(.timeLimit(.minutes(1))) func followsChanges() async throws {
         var step = 0
-        for try await results in library.search(for: "möhüm", in: nil) where results.isComplete {
+        for try await results in library.search(for: "möhüm", in: nil, filter: FileFilter())
+        where results.isComplete {
             let names = results.hits.map(\.item.name)
             switch step {
             case 0:
@@ -190,6 +207,49 @@ struct LibrarySearchTests {
         #expect(try library.indexer.index.textSize() == 0)
     }
 
+    // MARK: Reading
+
+    /// Cannot be read at first, like a file in a cloud without a connection.
+    private final class LateSource: TextSource {
+        let fileExtensions: Set<String> = ["txt"]
+        private let attempts = Mutex(0)
+
+        func text(of file: URL) throws -> FileText? {
+            if attempts.withLock({ $0 += 1; return $0 }) == 1 { throw StorageError.noAccess(file.lastPathComponent) }
+            return FileText("möhüm")
+        }
+    }
+
+    @Test func triesAgainWhatCouldNotBeRead() async throws {
+        let library = try await Self.open(folder, [LateSource()])
+        try folder.file("Documents/a.txt")
+        let first = try await search("möhüm", library)
+        #expect(first.hits.isEmpty)
+        #expect(first.unread == 1)
+        let second = try await search("möhüm", library)
+        #expect(second.hits.count == 1)
+        #expect(second.unread == 0)
+    }
+
+    /// With an update OmniDocs can learn to read more formats.
+    @Test func readsKnownFilesWhenItCanReadMore() async throws {
+        try folder.file("Documents/a.txt", "möhüm")
+        let old = try await Self.open(folder, [])
+        #expect(try await search("möhüm", old).hits.isEmpty)
+        #expect(try await search("möhüm").hits.count == 1)
+    }
+
+    @Test func aCancelledSearchLeavesNoListener() async throws {
+        for number in 0..<30 { try folder.file("Documents/\(number).txt", "möhüm") }
+        let task = Task { try await search("möhüm") }
+        task.cancel()
+        _ = await task.result
+        for _ in 0..<100 where library.changes.listeners.withLock({ !$0.isEmpty }) {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(library.changes.listeners.withLock(\.isEmpty))
+    }
+
     // MARK: Limits
 
     @Test func stopsBeforeTheIndexGetsTooLarge() async throws {
@@ -223,7 +283,7 @@ struct LibrarySearchTests {
     @Test func worksWithoutAPlaceOnTheDisk() throws {
         let index = SearchIndex(in: URL(fileURLWithPath: "/dev/null"))
         let entry = FolderEntry(name: "보고서.txt", isFolder: false)
-        try index.compare(FilePath(), with: Scan(files: [path("보고서.txt"): entry])) { _ in true }
+        try index.compare(FilePath(), with: Scan(files: [path("보고서.txt"): entry])) { _ in 1 }
         #expect(try index.matches(SearchQuery("보고"), in: nil, limit: 10).map(\.path) == [path("보고서.txt")])
         #expect(try index.waiting(in: nil, limit: 10).count == 1)
     }

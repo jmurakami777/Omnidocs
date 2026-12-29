@@ -19,7 +19,11 @@ final class HubModel {
     }
 
     var section: HubLocation? {
-        didSet { if section != oldValue { path = [] } }
+        didSet {
+            guard section != oldValue else { return }
+            opening?.task.cancel()
+            path = []
+        }
     }
     var path: [HubLocation] = [] {
         didSet { if path != oldValue { opening?.task.cancel() } }

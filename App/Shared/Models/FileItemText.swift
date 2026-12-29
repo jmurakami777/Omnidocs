@@ -45,7 +45,7 @@ extension SearchResults {
         if partlyRead > 1 { notes.append("\(partlyRead) files are so long that only their beginning was searched.") }
         if unread > 0 {
             let files = unread == 1 ? "One file was" : "\(unread) files were"
-            notes.append("\(files) searched by name only, because there is no room for more texts.")
+            notes.append("\(files) searched by name only. The text could not be read, or there is no room for it.")
         }
         return notes
     }
