@@ -9,6 +9,8 @@ on:
       ios: {type: string, required: true}
       # false: only the tests, no app for the phone.
       full: {type: boolean, default: true}
+      # false: without the tests that walk through the screens. They take most of the time.
+      screens: {type: boolean, default: true}
     outputs:
       app:
         description: Result of packaging the app. Empty when no Mac was free.
@@ -74,13 +76,15 @@ jobs:
         id: test
         if: ${{ !cancelled() }}
         timeout-minutes: 35
+        env:
+          SKIP: ${{ !inputs.screens && '-skip-testing:OmniDocsUITests' || '' }}
         run: |
           TEST_RUNNER_SAMPLE_DIR="$OUT" xcodebuild test -project OmniDocs.xcodeproj -scheme OmniDocs \
             -destination "id=$DEVICE" -derivedDataPath build-test -enableCodeCoverage YES \
-            -resultBundlePath result.xcresult CODE_SIGNING_ALLOWED=NO 2>&1 \
+            -resultBundlePath result.xcresult CODE_SIGNING_ALLOWED=NO $SKIP 2>&1 \
             | tee "$OUT/test.log" | grep -E "error:|✘|✔|Test run with|TEST"
       - name: Test the screens on an iPad
-        if: ${{ !cancelled() && steps.test.outcome == 'success' }}
+        if: ${{ !cancelled() && inputs.screens && steps.test.outcome == 'success' }}
         timeout-minutes: 20
         run: |
           xcrun simctl shutdown "$DEVICE" && xcrun simctl boot "$IPAD"
@@ -91,7 +95,7 @@ jobs:
           xcrun xcresulttool get test-results tests --path result-ipad.xcresult > "$OUT/tests-ipad.json"
           python3 .github/scripts/check_tests.py "$OUT/tests-ipad.json" testShowsTheFiles testChangesFiles
       - name: Prove that every test group ran
-        if: ${{ !cancelled() && steps.test.outcome != 'skipped' }}
+        if: ${{ !cancelled() && inputs.screens && steps.test.outcome != 'skipped' }}
         run: |
           xcrun xcresulttool get test-results tests --path result.xcresult > "$OUT/tests.json"
           python3 .github/scripts/check_tests.py "$OUT/tests.json" | tee "$OUT/tests.txt"

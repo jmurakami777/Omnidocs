@@ -77,7 +77,7 @@ void write(QPDF &pdf, const char *target, QpdfProgress progress, void *context, 
         QPDFWriter writer(pdf, target);
         setup(writer);
         // Pictures and texts stay as they are packed. Only their protection changes.
-        writer.setDecodeLevel(qpdf_dl_none);
+        writer.setStreamDataMode(qpdf_s_preserve);
         writer.registerProgressReporter(std::make_shared<Reporter>(progress, context));
         writer.write();
     } catch (const QPDFSystemError &error) {
