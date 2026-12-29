@@ -43,6 +43,13 @@ public protocol FileLibrary: Sendable {
     func add(_ files: [URL], to folder: FilePath) async throws -> [FilePath]
     /// Where a file is that another app opened with OmniDocs. It stays in its place, unless iOS sent a copy.
     func receive(_ file: URL) async throws -> FilePath
+    /// Makes something new out of sight and shows it when all of it is complete. `work` gets an empty folder
+    /// and returns what of its content belongs into `folder`. A name that is taken gets a number.
+    func create(
+        in folder: FilePath, _ work: @escaping @Sendable (URL) async throws -> [URL]
+    ) async throws -> [FilePath]
+    /// In bytes, or nil if the place does not tell.
+    func freeSpace(in folder: FilePath) async -> Int64?
 
     func trash() async throws -> [TrashedItem]
     func moveToTrash(_ paths: [FilePath]) async throws

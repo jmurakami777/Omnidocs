@@ -163,20 +163,54 @@ public final class Library: FileLibrary {
         }
     }
 
-    /// Copies on a worker of its own, because this can take long, and shows the result only when it is complete.
     private func copy(_ source: URL, to folder: FilePath) async throws -> FilePath {
-        let target = try await location(of: folder)
-        let worker = FileWorker()
-        let work = try await worker.run { try WorkFolder(for: target) }
-        defer { work.remove() }
-        let complete = try await worker.run {
-            try source.withAccess {
-                try Coordination.download(source)
-                return try Coordination.reading(source) { try work.copy($0) }
+        let copies = try await build(in: folder) { work in
+            // This can take long, so it gets a worker of its own.
+            try await FileWorker().run {
+                try source.withAccess {
+                    try Coordination.download(source)
+                    return [try Coordination.reading(source) { try work.copy($0) }]
+                }
             }
         }
+        guard let copy = copies.first else { throw StorageError.failed(source.lastPathComponent) }
+        return copy
+    }
+
+    public func create(
+        in folder: FilePath, _ work: @escaping @Sendable (URL) async throws -> [URL]
+    ) async throws -> [FilePath] {
+        try await build(in: folder) { try await work($0.url) }
+    }
+
+    /// Slow work happens in a hidden folder. Then everything moves to its place at once, or nothing does.
+    private func build(
+        in folder: FilePath, _ work: @Sendable (WorkFolder) async throws -> [URL]
+    ) async throws -> [FilePath] {
+        let target = try await location(of: folder)
+        let workFolder = try await FileWorker().run { try WorkFolder(for: target) }
+        defer { workFolder.remove() }
+        let complete = try await work(workFolder)
         try Task.checkCancellation()
-        return try await addItem(to: folder) { try FileOperations.move(complete, into: $0) }
+        var added: [FilePath] = []
+        for item in complete {
+            added.append(try await addItem(to: folder) { try FileOperations.move(item, into: $0) })
+        }
+        return added
+    }
+
+    public func freeSpace(in folder: FilePath) async -> Int64? {
+        guard let url = try? await location(of: folder) else { return nil }
+        #if canImport(Darwin)
+        // Counts what iOS would clear away for something the user wants.
+        let key = URLResourceKey.volumeAvailableCapacityForImportantUsageKey
+        let space = try? url.resourceValues(forKeys: [key]).volumeAvailableCapacityForImportantUsage
+        #else
+        let attributes = try? FileManager.default.attributesOfFileSystem(forPath: url.path)
+        let space = (attributes?[.systemFreeSize] as? NSNumber)?.int64Value
+        #endif
+        // Cloud services and network drives say 0 when they do not know.
+        return space.flatMap { $0 > 0 ? $0 : nil }
     }
 
     /// Files that another app sent with "Copy to OmniDocs". iOS puts them there and leaves them to us.

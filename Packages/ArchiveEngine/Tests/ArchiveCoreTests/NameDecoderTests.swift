@@ -2,33 +2,61 @@
 import Testing
 
 struct NameDecoderTests {
+    struct Case: Sendable {
+        let encoding: NameEncoding
+        let names: [String]
+        let hex: [String]
+    }
+
     /// The bytes were made with Python.
-    @Test(arguments: [
-        (NameEncoding.korean, ["보고서.txt"],
-         ["bab8b0edbcad2e747874"]),
-        (NameEncoding.korean, ["2026년 예산안 (최종).xlsx", "회의록/제1차 회의.hwp"],
-         ["32303236b3e220bfb9bbeabec82028c3d6c1be292e786c7378", "c8b8c0c7b7cf2fc1a631c2f720c8b8c0c72e687770"]),
-        (NameEncoding.russianDOS, ["Справка о проекте.docx"],
-         ["91afe0a0a2aaa020ae20afe0aea5aae2a52e646f6378"]),
-        (NameEncoding.russianDOS, ["ДОГОВОР.pdf", "акт.doc"],
-         ["848e838e828e902e706466", "a0aae22e646f63"]),
-        (NameEncoding.russianWindows, ["Справка о проекте.docx"],
-         ["d1eff0e0e2eae020ee20eff0eee5eaf2e52e646f6378"]),
-        (NameEncoding.russianWindows, ["ДОГОВОР.pdf", "договоры.doc"],
-         ["c4cec3cec2ced02e706466", "e4eee3eee2eef0fb2e646f63"]),
-        (NameEncoding.turkmen, ["Şertnama ýazgy.doc", "Möhüm maglumat.txt"],
-         ["b86572746e616d6120ec617a67792e646f63", "4d9468816d206d61676c756d61742e747874"]),
-        (NameEncoding.turkmen, ["Aşgabat şäheriniň çözgüdi.pdf"],
-         ["41ad676162617420ad84686572696e69e52087947a678164692e706466"]),
-        (NameEncoding.turkish, ["değişiklik.txt", "ışık.pdf"],
-         ["6465a7699f696b6c696b2e747874", "8d9f8d6b2e706466"]),
-        (NameEncoding.western, ["Übersicht.pdf", "modèle réduit.doc"],
-         ["9a62657273696368742e706466", "6d6f648a6c65207282647569742e646f63"]),
-    ])
-    func guessesTheEncoding(encoding: NameEncoding, names: [String], hex: [String]) {
-        let stored = hex.map { StoredName(bytes: bytes($0)) }
-        #expect(NameDecoder.guess(for: stored) == encoding)
-        #expect(stored.map { NameDecoder.decode($0, as: encoding) } == names)
+    static let cases: [Case] = [
+        Case(
+            encoding: .korean, names: ["보고서.txt"],
+            hex: ["bab8b0edbcad2e747874"]
+        ),
+        Case(
+            encoding: .korean, names: ["2026년 예산안 (최종).xlsx", "회의록/제1차 회의.hwp"],
+            hex: ["32303236b3e220bfb9bbeabec82028c3d6c1be292e786c7378", "c8b8c0c7b7cf2fc1a631c2f720c8b8c0c72e687770"]
+        ),
+        Case(
+            encoding: .russianDOS, names: ["Справка о проекте.docx"],
+            hex: ["91afe0a0a2aaa020ae20afe0aea5aae2a52e646f6378"]
+        ),
+        Case(
+            encoding: .russianDOS, names: ["ДОГОВОР.pdf", "акт.doc"],
+            hex: ["848e838e828e902e706466", "a0aae22e646f63"]
+        ),
+        Case(
+            encoding: .russianWindows, names: ["Справка о проекте.docx"],
+            hex: ["d1eff0e0e2eae020ee20eff0eee5eaf2e52e646f6378"]
+        ),
+        Case(
+            encoding: .russianWindows, names: ["ДОГОВОР.pdf", "договоры.doc"],
+            hex: ["c4cec3cec2ced02e706466", "e4eee3eee2eef0fb2e646f63"]
+        ),
+        Case(
+            encoding: .turkmen, names: ["Şertnama ýazgy.doc", "Möhüm maglumat.txt"],
+            hex: ["b86572746e616d6120ec617a67792e646f63", "4d9468816d206d61676c756d61742e747874"]
+        ),
+        Case(
+            encoding: .turkmen, names: ["Aşgabat şäheriniň çözgüdi.pdf"],
+            hex: ["41ad676162617420ad84686572696e69e52087947a678164692e706466"]
+        ),
+        Case(
+            encoding: .turkish, names: ["değişiklik.txt", "ışık.pdf"],
+            hex: ["6465a7699f696b6c696b2e747874", "8d9f8d6b2e706466"]
+        ),
+        Case(
+            encoding: .western, names: ["Übersicht.pdf", "modèle réduit.doc"],
+            hex: ["9a62657273696368742e706466", "6d6f648a6c65207282647569742e646f63"]
+        ),
+    ]
+
+    @Test(arguments: cases)
+    func guessesTheEncoding(example: Case) {
+        let stored = example.hex.map { StoredName(bytes: bytes($0)) }
+        #expect(NameDecoder.guess(for: stored) == example.encoding)
+        #expect(stored.map { NameDecoder.decode($0, as: example.encoding) } == example.names)
     }
 
     @Test func knowsUnicodeWithoutAMark() {

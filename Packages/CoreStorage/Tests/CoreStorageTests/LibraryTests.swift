@@ -33,6 +33,50 @@ struct LibraryTests {
         return try #require(try await library.items(in: parent).first { $0.path == path(string) })
     }
 
+    // MARK: New files
+
+    @Test func showsNewFilesOnlyWhenTheyAreComplete() async throws {
+        try folder.file("Documents/보고서/old.txt")
+        let library = library
+        let created = try await library.create(in: FilePath()) { work in
+            #expect(try FileManager.default.contentsOfDirectory(atPath: work.path).isEmpty)
+            let new = work.appendingPathComponent("보고서", isDirectory: true)
+            try FileManager.default.createDirectory(at: new, withIntermediateDirectories: false)
+            try Data("x".utf8).write(to: new.appendingPathComponent("new.txt"))
+            try Data("x".utf8).write(to: work.appendingPathComponent("draft.txt"))
+            #expect(try await library.items(in: FilePath()).map(\.name) == ["보고서"])
+            return [new]
+        }
+        #expect(created == [path("보고서 2")])
+        #expect(try await names() == ["보고서", "보고서 2"])
+        #expect(try folder.names("Documents/보고서 2") == ["new.txt"])
+    }
+
+    @Test func leavesNothingBehindWhenCreatingFails() async throws {
+        let library = library, folder = folder
+        await #expect(throws: StorageError.noSpace) {
+            try await library.create(in: FilePath()) { work in
+                try Data("x".utf8).write(to: work.appendingPathComponent("half.txt"))
+                throw StorageError.noSpace
+            }
+        }
+        let task = Task {
+            try await library.create(in: FilePath()) { work in
+                let file = work.appendingPathComponent("complete.txt")
+                try Data("x".utf8).write(to: file)
+                withUnsafeCurrentTask { $0?.cancel() }
+                return [file]
+            }
+        }
+        await #expect(throws: CancellationError.self) { try await task.value }
+        #expect(try folder.names("Documents").isEmpty)
+    }
+
+    @Test func knowsTheFreeSpace() async throws {
+        #expect(try await #require(library.freeSpace(in: FilePath())) > 0)
+        #expect(await library.freeSpace(in: FilePath(.outside(UUID()))) == nil)
+    }
+
     // MARK: Tags and favourites
 
     @Test func marksFollowAFileThroughRenamedAndMovedFolders() async throws {
