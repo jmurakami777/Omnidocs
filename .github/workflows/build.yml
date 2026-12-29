@@ -2,10 +2,10 @@ name: Build
 on:
   push:
     # try/: only the Linux tests. mac/: also one quick test run on a Mac. main: the full check.
+    # A commit that changes only documents says "[skip ci]". A filter by file names would also skip a
+    # new branch without new commits.
     branches: [main, "try/**", "mac/**"]
     tags: ["milestone-*"]
-    # Text files start no build, except the licences, which are part of the app.
-    paths: ["**", "!**.md", "THIRD-PARTY.md"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -107,19 +107,38 @@ jobs:
             gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
           done
 
-  # One Mac, tests only. For work in progress.
+  # One Mac, tests only. For work in progress. GitHub drops a job after 15 minutes of waiting for a Mac.
+  # Then "app" is empty and the next try takes over, on the other kind of Mac.
   trial:
     if: startsWith(github.ref, 'refs/heads/mac/')
     permissions: &may-publish
       contents: write
     uses: ./.github/workflows/mac.yml
-    with:
+    with: &trial
       kind: trial
       runner: macos-15-intel
       xcode: /Applications/Xcode_26.3.app
       device: iPhone 16
       ios: "18.6"
       full: false
+  trial-second:
+    needs: trial
+    if: ${{ !cancelled() && needs.trial.result != 'skipped' && needs.trial.outputs.app == '' }}
+    permissions: *may-publish
+    uses: ./.github/workflows/mac.yml
+    with:
+      kind: trial
+      runner: macos-15
+      xcode: /Applications/Xcode_26.3.app
+      device: iPhone 16
+      ios: "18.6"
+      full: false
+  trial-third:
+    needs: trial-second
+    if: ${{ !cancelled() && needs.trial-second.result != 'skipped' && needs.trial-second.outputs.app == '' }}
+    permissions: *may-publish
+    uses: ./.github/workflows/mac.yml
+    with: *trial
 
   # The lowest iOS that can be tested. This build is the one for the phone.
   # Free Macs are scarce and GitHub drops a job after 15 minutes of waiting. Apple and Intel
