@@ -46,5 +46,8 @@ struct FileItemTextTests {
             "2 files are so long that only their beginning was searched.",
         ])
         #expect(SearchResults(partlyRead: 1).notes == ["One file is so long that only its beginning was searched."])
+        #expect(SearchResults(unread: 1).notes == [
+            "One file was searched by name only, because there is no room for more texts.",
+        ])
     }
 }

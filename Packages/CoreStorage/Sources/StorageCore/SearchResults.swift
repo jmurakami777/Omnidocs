@@ -19,11 +19,16 @@ public struct SearchResults: Equatable, Sendable {
     public let isComplete: Bool
     /// Files so large that only their beginning was searched.
     public let partlyRead: Int
+    /// Files whose text was not searched, because there is no room to remember it.
+    public let unread: Int
 
-    public init(hits: [SearchHit] = [], hasMore: Bool = false, isComplete: Bool = false, partlyRead: Int = 0) {
+    public init(
+        hits: [SearchHit] = [], hasMore: Bool = false, isComplete: Bool = false, partlyRead: Int = 0, unread: Int = 0
+    ) {
         self.hits = hits
         self.hasMore = hasMore
         self.isComplete = isComplete
         self.partlyRead = partlyRead
+        self.unread = unread
     }
 }

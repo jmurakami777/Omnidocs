@@ -35,6 +35,8 @@ final class FolderModel {
     let source: Source
     private(set) var state = State.loading
     private(set) var visibleItems: [FileItem] = []
+    /// A long list takes a moment. Until then `visibleItems` is what was there before.
+    private(set) var isArranging = false
     private(set) var selection: Set<FilePath> = []
     private(set) var isSelecting = false
 
@@ -103,13 +105,15 @@ final class FolderModel {
 
     private func arrange() {
         let items = items, filter = filter, order = hasFixedOrder ? nil : order
-        arranger.arrange(items.count) {
+        let isReady = arranger.arrange(items.count) {
             let matching = filter.matching(items)
             return order?.sorted(matching) ?? matching
         } show: { [weak self] in
             self?.visibleItems = $0
+            self?.isArranging = false
             self?.updateFound()
         }
+        isArranging = !isReady
     }
 
     // MARK: Search
@@ -121,7 +125,9 @@ final class FolderModel {
     }
 
     var isSearching: Bool { request != nil }
-    var hasFoundNothing: Bool { results?.isComplete == true && visibleItems.isEmpty && found.isEmpty }
+    var hasFoundNothing: Bool {
+        results?.isComplete == true && visibleItems.isEmpty && found.isEmpty && !isArranging
+    }
 
     /// Runs until the user types something else. The list grows while texts are being read.
     func search() async {

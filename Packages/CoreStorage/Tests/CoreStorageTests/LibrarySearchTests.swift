@@ -1,6 +1,5 @@
 @testable import CoreStorage
 import Foundation
-import GRDB
 import StorageCore
 import StorageTestSupport
 import Testing
@@ -149,12 +148,12 @@ struct LibrarySearchTests {
         #expect(try await found("maglumat") == ["x/a.txt"])
         try await library.moveToTrash([path("x")])
 
-        let file = folder.url.appendingPathComponent("Support/Search/index.sqlite")
-        let index = try DatabaseQueue(path: file.path)
-        #expect(try await index.read { try Int.fetchOne($0, sql: "SELECT count(*) FROM words") } == 1)
-        try await index.writeWithoutTransaction { _ = try $0.checkpoint(.truncate) }
-        let bytes = try Data(contentsOf: file)
-        for text in ["Gizlin maglumat", "gizlin maglumat"] { #expect(bytes.range(of: Data(text.utf8)) == nil) }
+        #expect(try library.indexer.index.textSize() == "Other".utf8.count)
+        let files = folder.url.appendingPathComponent("Support/Search")
+        for name in try FileManager.default.contentsOfDirectory(atPath: files.path) {
+            let bytes = try Data(contentsOf: files.appendingPathComponent(name))
+            for text in ["Gizlin maglumat", "gizlin maglumat"] { #expect(bytes.range(of: Data(text.utf8)) == nil) }
+        }
 
         #expect(try await found("maglumat").isEmpty)
         try await library.restore(library.trash())
@@ -173,9 +172,41 @@ struct LibrarySearchTests {
 
         guard case .outside(let id) = place.place else { return #expect(Bool(false), "not outside") }
         try await library.removePlace(id)
+        #expect(try library.indexer.index.textSize() == "möhüm".utf8.count)
         #expect(try await search("möhüm").hits.map(\.item.path) == [single])
-        let index = try DatabaseQueue(path: folder.url.appendingPathComponent("Support/Search/index.sqlite").path)
-        #expect(try await index.read { try Int.fetchOne($0, sql: "SELECT count(*) FROM file") } == 1)
+    }
+
+    /// Another app can delete a file at any time.
+    @Test func forgetsWhatIsGone() async throws {
+        let single = try folder.file("Mail/b.txt", "möhüm")
+        try folder.file("Cloud/a.txt", "möhüm")
+        _ = try await library.receive(single)
+        _ = try await library.addPlace(folder.url.appendingPathComponent("Cloud"))
+        #expect(try await search("möhüm").hits.count == 2)
+        for name in ["Mail/b.txt", "Cloud"] {
+            try FileManager.default.removeItem(at: folder.url.appendingPathComponent(name))
+        }
+        #expect(try await search("möhüm").hits.isEmpty)
+        #expect(try library.indexer.index.textSize() == 0)
+    }
+
+    // MARK: Limits
+
+    @Test func stopsBeforeTheIndexGetsTooLarge() async throws {
+        for number in 0..<30 { try folder.file("Documents/\(number).txt", "möhüm") }
+        let index = library.indexer.index
+        let indexer = SearchIndexer(
+            index: index, locations: library.locations, sources: [PlainTextSource()], maximumText: 10
+        )
+        try await indexer.update(nil) {}
+        // It looks after every 20 files.
+        #expect(try index.textSize() == 20 * "möhüm".utf8.count)
+        #expect(try index.gaps(in: nil).unread == 10)
+        #expect(try index.matches(SearchQuery("29"), in: nil, limit: 10).count == 1)
+        // With more room the others follow.
+        let results = try await search("möhüm")
+        #expect(results.hits.count == 30)
+        #expect(results.unread == 0)
     }
 
     // MARK: Damage

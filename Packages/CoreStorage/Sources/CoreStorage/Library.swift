@@ -325,6 +325,8 @@ public final class Library: FileLibrary {
         try await change { [self] in
             try markStore.remove(FilePath(.outside(id)))
             try placeStore.remove(id)
+            // The next search would notice it, too. But nobody expects that something is left until then.
+            try? indexer.index.remove(FilePath(.outside(id)))
         }
     }
 

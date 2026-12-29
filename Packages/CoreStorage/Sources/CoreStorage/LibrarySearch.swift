@@ -48,10 +48,11 @@ extension Library {
             let matches = try index.matches(query, in: folder, limit: Self.maximumHits + 1)
             let listed = matches.prefix(Self.maximumHits)
             let excerpts = Dictionary(listed.map { ($0.path, $0.excerpt) }) { first, _ in first }
+            let gaps = try index.gaps(in: folder)
             return SearchResults(
                 hits: try items(at: listed.map(\.path)).map { SearchHit(item: $0, excerpt: excerpts[$0.path] ?? nil) },
                 hasMore: matches.count > listed.count, isComplete: isComplete,
-                partlyRead: try index.partlyRead(in: folder)
+                partlyRead: gaps.partlyRead, unread: isComplete ? gaps.unread : 0
             )
         }
     }

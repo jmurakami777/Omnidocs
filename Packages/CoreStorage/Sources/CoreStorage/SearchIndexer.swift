@@ -4,16 +4,24 @@ import StorageCore
 /// Brings the search index up to date: compares it with the files and reads what is new or has changed.
 struct SearchIndexer: Sendable {
     private static let batchSize = 20
+    /// Text in bytes, about 50,000 pages. The index needs twice as much room.
+    static let maximumText = 100_000_000
+    /// What the device must have left for other things.
+    private static let minimumSpace: Int64 = 500_000_000
 
     let index: SearchIndex
     let locations: Locations
+    private let maximumText: Int
     private let sources: [String: any TextSource]
     /// Searching goes on while this one is reading.
     private let worker = FileWorker()
 
-    init(index: SearchIndex, locations: Locations, sources: [any TextSource]) {
+    init(
+        index: SearchIndex, locations: Locations, sources: [any TextSource], maximumText: Int = Self.maximumText
+    ) {
         self.index = index
         self.locations = locations
+        self.maximumText = maximumText
         let pairs = sources.flatMap { source in source.fileExtensions.map { ($0, source) } }
         self.sources = Dictionary(pairs) { first, _ in first }
     }
@@ -27,7 +35,9 @@ struct SearchIndexer: Sendable {
             }
         }
         while true {
-            let files = try await worker.run { try index.waiting(in: folder, limit: Self.batchSize) }
+            let files = try await worker.run {
+                try hasRoom() ? index.waiting(in: folder, limit: Self.batchSize) : []
+            }
             if files.isEmpty { return }
             for file in files {
                 try await worker.run {
@@ -39,6 +49,11 @@ struct SearchIndexer: Sendable {
         }
     }
 
+    private func hasRoom() throws -> Bool {
+        if try index.textSize() >= maximumText { return false }
+        return locations.workspace.freeSpace.map { $0 >= Self.minimumSpace } ?? true
+    }
+
     private func scans(_ folder: FilePath?) throws -> [(folder: FilePath, scan: Scan)] {
         if let folder { return try [scan(folder)].compactMap { $0 } }
         let places = try locations.places.all()
@@ -46,10 +61,16 @@ struct SearchIndexer: Sendable {
         return try ([FilePath()] + places.map(\.path)).compactMap(scan)
     }
 
-    /// Nil when the folder is out of reach at the moment, for example on a drive that is not connected.
+    /// Nil when there is nothing. Nobody can tell whether it was deleted or is on a drive that will come back,
+    /// so the index forgets it.
     private func scan(_ path: FilePath) throws -> (folder: FilePath, scan: Scan)? {
-        guard let root = try? locations.url(of: FilePath(path.place)) else { return nil }
-        guard let entry = FolderListing.entry(at: path.url(in: root)), !entry.isFolder, let folder = path.parent else {
+        let root = try? locations.url(of: FilePath(path.place))
+        let entry = root.flatMap { FolderListing.entry(at: path.url(in: $0)) }
+        guard let root, entry != nil || FileManager.default.fileExists(atPath: path.url(in: root).path) else {
+            try index.remove(path)
+            return nil
+        }
+        guard let entry, !entry.isFolder, let folder = path.parent else {
             return try (path, FolderListing.scan(root, from: path))
         }
         // A single file from outside. iOS shows nothing else of its folder.

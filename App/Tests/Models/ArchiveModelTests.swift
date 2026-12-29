@@ -279,7 +279,8 @@ struct ArchiveModelTests {
         let away = try storage.folder.folder("Away").appendingPathComponent(parts[1].lastPathComponent)
         try FileManager.default.moveItem(at: parts[1], to: away)
         // This folder has the right name, but another archive in it.
-        try storage.file("Şertnama/Şertnama.part1.rar", "other")
+        let size = try #require(Data(base64Encoded: Self.parts[0])).count
+        try storage.file("Şertnama/Şertnama.part1.rar", String(repeating: "x", count: size))
         // The second time, the folder from the first time is used.
         for _ in 0..<2 {
             hub.path = []

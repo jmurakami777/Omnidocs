@@ -95,7 +95,9 @@ struct FolderModelTests {
         // Only the last word counts.
         model.filter.text = "119"
         model.filter.text = "1198"
+        #expect(model.isArranging)
         #expect(await eventually { names(model) == ["1198.txt"] })
+        #expect(!model.isArranging)
         #expect(names(model) == ["1198.txt"])
     }
 

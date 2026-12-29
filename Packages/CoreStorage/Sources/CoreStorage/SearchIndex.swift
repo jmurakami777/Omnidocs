@@ -61,13 +61,14 @@ struct SearchIndex: Sendable {
             // and the search looks into the texts themselves anyway.
             try database.execute(sql: """
                 CREATE TABLE file (
-                    id INTEGER PRIMARY KEY,
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
                     place TEXT NOT NULL,
                     path TEXT NOT NULL,
                     version TEXT NOT NULL,
                     modified DOUBLE,
                     isWaiting BOOLEAN NOT NULL,
                     isPartial BOOLEAN NOT NULL DEFAULT FALSE,
+                    size INTEGER NOT NULL DEFAULT 0,
                     UNIQUE (place, path)
                 );
                 CREATE INDEX waitingFile ON file (place, path) WHERE isWaiting;
@@ -85,7 +86,7 @@ struct SearchIndex: Sendable {
     /// Takes over what is new or different in a folder and on every level below.
     /// - Parameter isReadable: whether there is a text to wait for.
     func compare(_ folder: FilePath, with scan: Scan, isReadable: (FolderEntry) -> Bool) throws {
-        try write { database in
+        try writeAndClean { database in
             let tree = Subtree(inside: folder)
             let rows = try Row.fetchAll(
                 database, sql: "SELECT id, path, version FROM file WHERE \(tree.condition)", arguments: tree.arguments
@@ -109,15 +110,14 @@ struct SearchIndex: Sendable {
                     arguments: [database.lastInsertedRowID, SearchText.folded(path.name)]
                 )
             }
-            // When a folder could not be read, a missing file proves nothing.
-            guard scan.isComplete else { return }
+            // Also when a folder could not be read. Reading a text once more is better than keeping one that is gone.
             for old in known.values { try Self.remove(old.id, in: database) }
         }
     }
 
     /// Forgets a file, or a folder with everything in it.
     func remove(_ path: FilePath) throws {
-        try write { database in
+        try writeAndClean { database in
             let tree = Subtree(path)
             for sql in [
                 "DELETE FROM words WHERE rowid IN (SELECT id FROM file WHERE \(tree.condition))",
@@ -150,13 +150,18 @@ struct SearchIndex: Sendable {
         let folded = SearchText.folded(original)
         try write { database in
             try database.execute(
-                sql: "UPDATE file SET isWaiting = FALSE, isPartial = ? WHERE id = ?",
-                arguments: [text?.isComplete == false, id]
+                sql: "UPDATE file SET isWaiting = FALSE, isPartial = ?, size = ? WHERE id = ?",
+                arguments: [text?.isComplete == false, original.utf8.count, id]
             )
             try database.execute(
                 sql: "UPDATE words SET text = ?, original = ? WHERE rowid = ?", arguments: [folded, original, id]
             )
         }
+    }
+
+    /// How much text the index holds, in bytes.
+    func textSize() throws -> Int {
+        try read { try Int.fetchOne($0, sql: "SELECT sum(size) FROM file") ?? 0 }
     }
 
     private static func remove(_ id: Int64, in database: Database) throws {
@@ -197,14 +202,17 @@ struct SearchIndex: Sendable {
         }
     }
 
-    /// How many files in the folder were too large to be read to the end.
-    func partlyRead(in folder: FilePath?) throws -> Int {
+    /// How many files in the folder were too large to be read to the end, and how many were not read at all.
+    func gaps(in folder: FilePath?) throws -> (partlyRead: Int, unread: Int) {
         let tree = folder.map(Subtree.init(inside:))
         return try read { database in
-            try Int.fetchOne(
-                database, sql: "SELECT count(*) FROM file WHERE isPartial AND \(tree?.condition ?? "TRUE")",
-                arguments: tree?.arguments ?? []
-            ) ?? 0
+            func count(_ column: String) throws -> Int {
+                try Int.fetchOne(
+                    database, sql: "SELECT count(*) FROM file WHERE \(column) AND \(tree?.condition ?? "TRUE")",
+                    arguments: tree?.arguments ?? []
+                ) ?? 0
+            }
+            return try (count("isPartial"), count("isWaiting"))
         }
     }
 
@@ -246,6 +254,19 @@ struct SearchIndex: Sendable {
 
     private func write(_ work: (Database) throws -> Void) throws {
         try with { try $0.write(work) }
+    }
+
+    /// For work that can remove texts. They stay in the log of the database until that is emptied.
+    private func writeAndClean(_ work: (Database) throws -> Void) throws {
+        try with { database in
+            let hasChanges = try database.write { database in
+                let before = database.totalChangesCount
+                try work(database)
+                return database.totalChangesCount > before
+            }
+            // Not possible while another search is reading. Then the next one does it.
+            if hasChanges { try? database.writeWithoutTransaction { _ = try $0.checkpoint(.truncate) } }
+        }
     }
 
     private func with<Value>(_ work: (any DatabaseWriter) throws -> Value) throws -> Value {

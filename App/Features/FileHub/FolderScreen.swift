@@ -72,7 +72,7 @@ struct FolderScreen: View {
             }
         case .loaded where model.isEmpty:
             EmptyFolder(source: model.source) { isImporting = true }
-        case .loaded where model.visibleItems.isEmpty:
+        case .loaded where model.visibleItems.isEmpty && !model.isArranging:
             ContentUnavailableView {
                 Label("Nothing fits the filter", systemImage: "line.3.horizontal.decrease")
             } actions: {

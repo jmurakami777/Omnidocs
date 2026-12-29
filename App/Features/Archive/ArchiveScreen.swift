@@ -67,7 +67,7 @@ struct ArchiveScreen: View {
             }
         case .open where list.isEmpty:
             ContentUnavailableView("Nothing here", systemImage: "archivebox", description: rejected.map { Text($0) })
-        case .open where list.isLoaded && list.visibleLines.isEmpty:
+        case .open where list.isLoaded && list.visibleLines.isEmpty && !list.isArranging:
             ContentUnavailableView {
                 Label("Nothing fits the filter", systemImage: "line.3.horizontal.decrease")
             } actions: {

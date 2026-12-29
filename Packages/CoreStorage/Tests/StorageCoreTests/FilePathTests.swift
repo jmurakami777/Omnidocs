@@ -31,6 +31,13 @@ struct FilePathTests {
         #expect(Array(composed.key.utf8) == Array(split.key.utf8))
     }
 
+    /// Archives can hold such names.
+    @Test func splitsBeforeAnAccent() {
+        let path = FilePath(.workspace, ["a", "\u{301}b"])
+        #expect(FilePath(.workspace, string: path.string) == path)
+        #expect(FilePath(.workspace, string: path.key).components.count == 2)
+    }
+
     @Test func knowsParentAndName() {
         let path = FilePath(.workspace, string: "a/b.txt")
         #expect(path.name == "b.txt")
