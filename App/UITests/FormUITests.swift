@@ -95,4 +95,18 @@ final class FormUITests: UITestCase {
         tap(app.buttons["Close"].firstMatch)
         XCTAssertTrue(file("Visitors - answers.xlsx", in: app).waitForExistence(timeout: patience))
     }
+
+    /// Only the page before the internet. Nothing is sent to Microsoft.
+    @MainActor
+    func testOffersMicrosoftForms() throws {
+        let app = launch()
+        openSidebar(app)
+        tap(app.descendants(matching: .any)["sidebar.microsoftForms"].firstMatch)
+        XCTAssertTrue(app.buttons["Open Microsoft Forms"].firstMatch.waitForExistence(timeout: patience))
+        let fill = app.buttons["Fill in this form"].firstMatch
+        XCTAssertFalse(fill.isEnabled)
+        write("forms.office.com/r/abc", into: "form link", in: app)
+        XCTAssertTrue(waitUntil { fill.isEnabled })
+        try savePicture("form-microsoft")
+    }
 }

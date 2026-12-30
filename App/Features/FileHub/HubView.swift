@@ -8,6 +8,7 @@ struct HubView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.horizontalSizeClass) private var width
     @State private var hub: HubModel
+    @State private var microsoftForms = MicrosoftFormsPage()
     @State private var column = NavigationSplitViewColumn.detail
     /// Files that other apps opened with OmniDocs and that no window has shown yet.
     @Binding private var received: [URL]
@@ -81,6 +82,7 @@ struct HubView: View {
         case .folder(let path): FolderScreen(source: .folder(path), services: services)
         case .collection(let collection): FolderScreen(source: .collection(collection), services: services)
         case .trash: TrashScreen(services: services, hub: hub)
+        case .microsoftForms: MicrosoftFormsScreen(page: microsoftForms)
         case .archive(let archive, let folder): ArchiveScreen(archive: archive, folder: folder)
         }
     }

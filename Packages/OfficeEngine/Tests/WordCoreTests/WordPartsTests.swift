@@ -164,8 +164,10 @@ struct WordPartsTests {
             #"<w:fldSimple w:instr="\#(code)"><w:r><w:t>1</w:t></w:r></w:fldSimple>"#
         }
         let long = """
-        <w:r><w:fldChar w:fldCharType="begin"/><w:instrText> numpages \\* MERGEFORMAT </w:instrText>\
-        <w:fldChar w:fldCharType="separate"/><w:t>1</w:t><w:fldChar w:fldCharType="end"/></w:r>
+        <w:r><w:fldChar w:fldCharType="begin"/></w:r>\
+        <w:r><w:instrText> numpages \\* MERGEFORMAT </w:instrText></w:r>\
+        <w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r>\
+        <w:r><w:fldChar w:fldCharType="end"/></w:r>
         """
         func control(_ content: String) -> String { "<w:sdt><w:sdtContent>\(content)</w:sdtContent></w:sdt>" }
         let file = try TestWord.file("""
@@ -177,7 +179,8 @@ struct WordPartsTests {
         }
         #expect(kinds == [.pageNumber, .pageCount, .field, .pageNumber, .control, .control])
         // What nobody has changed is written as it was.
-        #expect(try TestWord.saved(file) { $0 = file.body.blocks }.body.root == file.body.root)
+        let same = try TestWord.saved(file) { $0 = file.body.blocks }
+        #expect(same.body.root == file.body.root)
     }
 
     @Test func knowsWhichHeadersAreEmpty() throws {

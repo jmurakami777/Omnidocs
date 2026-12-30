@@ -45,7 +45,7 @@ public struct FormExport: Sendable {
         for scalar in name.unicodeScalars { scalars.append(isHarmful(scalar) ? "-" : scalar) }
         let name = String(scalars)
         let dot = name.lastIndex(of: ".") ?? name.endIndex
-        let ending = name[dot...].count <= 12 ? String(name[dot...]) : ""
+        let ending = (2...12).contains(name[dot...].count) ? String(name[dot...]) : ""
         var stem = "", length = 0
         for character in name.dropLast(ending.count) {
             length += character.utf8.count

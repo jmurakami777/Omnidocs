@@ -82,6 +82,7 @@ final class HubModel {
         case .collection(.favourites): "Favourites"
         case .collection(.tag(let id)): tags.first { $0.id == id }?.name ?? "Tag"
         case .trash: "Recently deleted"
+        case .microsoftForms: "Microsoft Forms"
         case .archive(let archive, let folder): folder.flatMap { archive.tree.node($0)?.name } ?? archive.name
         }
     }

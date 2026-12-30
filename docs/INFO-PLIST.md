@@ -119,7 +119,9 @@ Only RAR is imported. Apple does not list a RAR type; the identifier below is th
 
 ## Exported types (`UTExportedTypeDeclarations`)
 
-Only `com.omnidocs.file-path`: it tells our own windows which file is being dragged, so that a file dropped inside the app is moved and not copied. No file has this type. Form templates live in the app's database and have no file format of their own.
+- `com.omnidocs.form` (`.omniform`): a form with its questions and answers. One file for each form, so that it can be moved, copied and shared like every other file.
+- `com.omnidocs.file-path` tells our own windows which file is being dragged, so that a file dropped inside the app is moved and not copied. No file has this type.
+- `com.omnidocs.pdf-pages` does the same for pages of a PDF file.
 
 ## Other keys
 

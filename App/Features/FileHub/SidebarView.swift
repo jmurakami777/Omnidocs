@@ -48,6 +48,7 @@ struct SidebarView: View {
                         }
                     }
             }
+            link(.microsoftForms, "globe").accessibilityIdentifier("sidebar.microsoftForms")
             Button("Add a folder", systemImage: "plus") { isAddingFolder = true }
         }
         Section("Tags") {

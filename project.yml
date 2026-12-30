@@ -64,6 +64,8 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSSupportsOpeningDocumentsInPlace: true
         UIFileSharingEnabled: true
+        NSCameraUsageDescription: OmniDocs uses the camera when you add a photo to a form.
+        NSMicrophoneUsageDescription: OmniDocs uses the microphone when you record a video for a form.
         UILaunchScreen: {}
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: true

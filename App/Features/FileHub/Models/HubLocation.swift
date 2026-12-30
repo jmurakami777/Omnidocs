@@ -6,6 +6,8 @@ enum HubLocation: Hashable, Sendable {
     case folder(FilePath)
     case collection(FileCollection)
     case trash
+    /// A web page. Everything else works without the internet.
+    case microsoftForms
     /// A folder inside an archive, or its top level.
     case archive(ArchiveModel, folder: ArchiveTree.Node.ID?)
 
