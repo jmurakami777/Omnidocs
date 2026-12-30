@@ -8,7 +8,7 @@ shift 3
 LOG="$OUT/test$SUFFIX.log"
 
 run() { # <action> <suffix> <options>
-  TEST_RUNNER_SAMPLE_DIR="$OUT" xcodebuild "$1" -project OmniDocs.xcodeproj -scheme OmniDocs \
+  TEST_RUNNER_SAMPLE_DIR="$OUT" xcodebuild "$1" -project OmniDocs.xcodeproj -scheme OmniDocs -configuration Release \
     -destination "id=$DEVICE" -derivedDataPath build-test -enableCodeCoverage YES \
     -test-timeouts-enabled YES -default-test-execution-time-allowance 600 \
     -resultBundlePath "result$2.xcresult" CODE_SIGNING_ALLOWED=NO "${@:3}" 2>&1 \

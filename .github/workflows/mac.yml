@@ -89,7 +89,7 @@ jobs:
         if: ${{ !cancelled() }}
         timeout-minutes: 80
         run: |
-          xcodebuild build-for-testing -project OmniDocs.xcodeproj -scheme OmniDocs \
+          xcodebuild build-for-testing -project OmniDocs.xcodeproj -scheme OmniDocs -configuration Release ENABLE_TESTABILITY=YES \
             -destination "id=$DEVICE" -derivedDataPath build-test -enableCodeCoverage YES \
             COMPILATION_CACHE_ENABLE_CACHING=YES COMPILATION_CACHE_CAS_PATH="$COMPILED" \
             CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$OUT/test.log" | grep -E "error:|warning:|BUILD"
