@@ -5,7 +5,7 @@ import WordCore
 /// An invented report for the UI tests, with everything that the Word screen can show.
 enum DemoWord {
     static func write(to url: URL) throws {
-        let file = WordFile()
+        let file = try WordFile()
         func style(_ level: Int) -> String? { file.paragraphStyles.first { $0.heading == level }?.id }
         var edits = WordEdits()
         edits.body = [
