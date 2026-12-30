@@ -187,6 +187,12 @@ extension Workbook {
 
     // MARK: Filling
 
+    /// Repeats some cells until an area is full. Formulas go along.
+    public mutating func copy(_ source: CellRange, to target: CellRange, of id: Int) throws {
+        guard source != target, let clip = try clip(source, of: id) else { return }
+        try paste(clip, at: target, of: id)
+    }
+
     /// Goes on with the pattern of some cells into the cells next to them.
     /// - Parameter target: contains the source, and is larger in one direction.
     public mutating func fill(from source: CellRange, to target: CellRange, of id: Int) throws {

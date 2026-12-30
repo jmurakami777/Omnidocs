@@ -11,6 +11,8 @@ public struct SheetSummary: Equatable, Sendable {
     /// Of the first number, so that the sum of prices looks like a price.
     public private(set) var format = NumberFormat.general
 
+    public init() {}
+
     public var average: Double? { numbers > 0 ? sum / Double(numbers) : nil }
 
     fileprivate mutating func add(_ value: CellValue, _ format: @autoclosure () -> NumberFormat) {
@@ -37,6 +39,31 @@ extension Workbook {
             }
         }
         return summary
+    }
+
+    /// Which numbers somebody wants to add up, and where the sum belongs.
+    /// - Parameter range: the chosen cells. For a single one, the numbers above it or to its left count.
+    public func placeForSum(of range: CellRange, in id: Int) -> (numbers: CellRange, target: CellPosition)? {
+        guard let grid = sheet(id)?.grid else { return nil }
+        if range.count > 1 {
+            let last = min(range.rows.upperBound, grid.extent.rows - 1), column = range.start.column
+            guard last >= range.rows.lowerBound, last + 1 < CellPosition.rows else { return nil }
+            let numbers = CellRange(rows: range.rows.lowerBound...last, columns: column...column)
+            return (numbers, CellPosition(row: last + 1, column: column))
+        }
+        let cell = range.start
+        func isNumber(_ row: Int, _ column: Int) -> Bool {
+            if case .number? = grid[CellPosition(row: row, column: column)]?.value { true } else { false }
+        }
+        var first = cell.row
+        while first > 0, isNumber(first - 1, cell.column) { first -= 1 }
+        if first < cell.row {
+            return (CellRange(rows: first...cell.row - 1, columns: cell.column...cell.column), cell)
+        }
+        first = cell.column
+        while first > 0, isNumber(cell.row, first - 1) { first -= 1 }
+        guard first < cell.column else { return nil }
+        return (CellRange(rows: cell.row...cell.row, columns: first...cell.column - 1), cell)
     }
 
     public enum Direction: Sendable { case up, down, left, right }

@@ -18,6 +18,7 @@ let package = Package(
                 .product(name: "ArchiveCore", package: "ArchiveEngine"),
                 .product(name: "StorageCore", package: "CoreStorage"),
                 .product(name: "FormsCore", package: "FormsEngine"),
+                .product(name: "FormulaCore", package: "OfficeEngine"),
                 .product(name: "OOXMLCore", package: "OfficeEngine"),
                 .product(name: "SheetCore", package: "OfficeEngine"),
                 .product(name: "WordCore", package: "OfficeEngine"),
@@ -28,7 +29,8 @@ let package = Package(
             exclude: ["Tests", "UITests", "Resources"],
             sources: [
                 "Shared/Models", "Features/Archive/Models", "Features/FileHub/Models", "Features/PDF/Models",
-                "Features/Forms/Models", "Features/Word/Models", "Launch/DemoWord.swift", "Launch/DemoSurvey.swift",
+                "Features/Forms/Models", "Features/Sheet/Models", "Features/Word/Models", "Launch/DemoSheet.swift",
+                "Launch/DemoSurvey.swift", "Launch/DemoWord.swift",
             ]
         ),
         .testTarget(

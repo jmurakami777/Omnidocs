@@ -55,6 +55,21 @@ struct RowFittingTests {
         #expect(edge("B1048576", .up) == "B7")
     }
 
+    @Test func findsThePlaceForASum() throws {
+        let book = try Workbook.with(["A1": "San", "A2": "1", "A3": "2", "B2": "4", "C2": "5"])
+        func place(_ name: String) -> String? {
+            book.placeForSum(of: range(name), in: 1).map { "\($0.numbers.name) \($0.target.name)" }
+        }
+        #expect(place("A4") == "A2:A3 A4" && place("D2") == "A2:C2 D2" && place("F9") == nil)
+        #expect(place("B2:B3") == "B2:B3 B4" && place("A:A") == "A1:A3 A4")
+    }
+
+    @Test func repeatsCells() throws {
+        var book = try Workbook.with(["A1": "2", "B1": "=A1*2", "A2": "3", "A3": "4"])
+        try book.copy(range("B1"), to: range("B1:B3"), of: 1)
+        #expect(book.formula("B3") == "A3*2")
+    }
+
     @Test func readsCopiedCells() {
         #expect(CSVReader.copied("a\tb\r\n\"c\nd\"\t\r\n") == [["a", "b"], ["c\nd", ""]])
     }

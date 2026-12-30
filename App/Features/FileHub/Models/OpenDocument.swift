@@ -1,5 +1,6 @@
 import FormsCore
 import Foundation
+import SheetCore
 import StorageCore
 import WordCore
 
@@ -8,12 +9,14 @@ import WordCore
 enum OpenDocument: Identifiable {
     case pdf(PDFModel)
     case word(WordModel)
+    case sheet(SheetModel)
     case form(FormModel)
 
     nonisolated var id: ObjectIdentifier {
         switch self {
         case .pdf(let model): ObjectIdentifier(model)
         case .word(let model): ObjectIdentifier(model)
+        case .sheet(let model): ObjectIdentifier(model)
         case .form(let model): ObjectIdentifier(model)
         }
     }
@@ -23,6 +26,7 @@ enum OpenDocument: Identifiable {
         switch self {
         case .pdf(let model): model.path
         case .word(let model): model.file.path
+        case .sheet(let model): model.file.path
         case .form(let model): model.file.path
         }
     }
@@ -32,6 +36,7 @@ enum OpenDocument: Identifiable {
         switch self {
         case .pdf(let model): await model.close()
         case .word(let model): await model.file.close()
+        case .sheet(let model): await model.close()
         case .form(let model): await model.file.close()
         }
     }
@@ -40,6 +45,8 @@ enum OpenDocument: Identifiable {
 extension HubModel {
     /// The old format of Word is only shown.
     private static let wordExtensions: Set = ["docx", "docm", "dotx", "dotm"]
+
+    private static let sheetExtensions: Set = ["xlsx", "xlsm", "xltx", "xltm"]
 
     /// Nil when OmniDocs has no screen of its own for a file.
     func document(for file: FilePath) -> OpenDocument? {
@@ -52,6 +59,9 @@ extension HubModel {
         if Self.wordExtensions.contains(fileExtension) {
             return .word(WordModel(file: document, preferences: word))
         }
+        if Self.sheetExtensions.contains(fileExtension) || SheetModel.textExtensions.contains(fileExtension) {
+            return .sheet(SheetModel(file: document, height: textHeight))
+        }
         if fileExtension == FormFile.fileExtension { return .form(FormModel(file: document)) }
         return nil
     }
@@ -59,6 +69,11 @@ extension HubModel {
     /// Makes an empty Word file and opens it.
     func createWordFile(named name: String, in folder: FilePath) async {
         await createFile(named: name, "docx", in: folder) { try WordFile().write(WordEdits(), to: $0) }
+    }
+
+    /// Makes an Excel file with one empty sheet and opens it.
+    func createWorkbook(named name: String, in folder: FilePath) async {
+        await createFile(named: name, "xlsx", in: folder) { try Workbook().write(to: $0) }
     }
 
     /// Makes a form without questions and opens it.

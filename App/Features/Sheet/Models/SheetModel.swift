@@ -1,0 +1,289 @@
+import Foundation
+import FormulaCore
+import Observation
+import SheetCore
+import StorageCore
+import TextCore
+
+/// A sheet as it is on the screen, with everything measured.
+struct ShownSheet: Sendable {
+    let state: WorkbookEngine.State
+    let sheet: Sheet
+    let columns, rows: SheetAxis
+    let objects: [SheetObject]
+    let filters: [SheetFilter]
+
+    var book: Workbook { state.book }
+
+    init(_ state: WorkbookEngine.State, id: Int) {
+        let sheet = state.book.sheet(id) ?? state.book.sheets[0]
+        self.state = state
+        self.sheet = sheet
+        columns = sheet.columnAxis
+        rows = sheet.rowAxis()
+        // A damaged drawing does not keep anybody from working with the cells.
+        objects = (try? state.book.objects(of: sheet.id)) ?? []
+        filters = sheet.filters
+    }
+
+    /// Measuring a large sheet takes a moment.
+    nonisolated static func measured(_ state: WorkbookEngine.State, id: Int) async -> ShownSheet {
+        ShownSheet(state, id: id)
+    }
+}
+
+/// An Excel or CSV file on the screen.
+@MainActor
+@Observable
+final class SheetModel {
+    enum Phase: Equatable {
+        case opening, ready
+        case failed(String)
+    }
+
+    let file: DocumentFile
+    /// How high a text is with the fonts of this device.
+    @ObservationIgnored let height: TextHeight
+    private(set) var phase = Phase.opening
+    /// Nil for an Excel file. A text file can only keep the values of one sheet.
+    private(set) var form: CSVForm?
+    private(set) var shown: ShownSheet?
+    /// Each sheet remembers its own.
+    var selections: [Int: SheetSelection] = [:]
+    var zoom = 1.2
+    /// What the user is typing at the moment.
+    var edit: SheetEdit?
+    var search = SheetSearch()
+    /// What was copied last. Other apps get only its text.
+    var clip: SheetClip?
+    /// The chart or picture that the user has touched.
+    var object: SheetObject.ID?
+    private(set) var summary = SheetSummary()
+
+    @ObservationIgnored private var engine: WorkbookEngine?
+    /// The workbook reads from it, so it has to stay.
+    @ObservationIgnored private var copy: TemporaryCopy?
+    /// Changes come one after the other, in the order in which the user has made them.
+    @ObservationIgnored private var last: Task<Void, Never>?
+
+    init(file: DocumentFile, height: @escaping TextHeight) {
+        self.file = file
+        self.height = height
+        file.source = self
+    }
+
+    // MARK: Opening
+
+    func open() async {
+        guard engine == nil else { return }
+        phase = .opening
+        do {
+            let copy = try await file.makeCopy(), url = try copy.file(), height = height
+            let isText = Self.textExtensions.contains(FileName.split(file.name).fileExtension.lowercased())
+            let (engine, form) = try await file.jobs.run("Opening \"\(file.name)\"") { _ in
+                defer { withExtendedLifetime(copy) {} }
+                var book: Workbook, form: CSVForm?
+                if isText { (book, form) = try Self.readText(url) } else { book = try Workbook(url) }
+                book.fitUnknownRows(height)
+                return (WorkbookEngine(book), form)
+            }
+            (self.engine, self.copy, self.form) = (engine, copy, form)
+            let state = await engine.state
+            shown = await ShownSheet.measured(state, id: state.book.firstShown)
+            phase = .ready
+            tellWhatIsMissing(state)
+        } catch {
+            phase = .failed(error.localizedDescription)
+        }
+    }
+
+    static let textExtensions: Set = ["csv", "tsv", "tab"]
+
+    private nonisolated static func readText(_ url: URL) throws -> (Workbook, CSVForm) {
+        guard let text = PlainText.decode(try Data(contentsOf: url)) else { throw SheetFileProblem.noText }
+        var form = CSVForm(of: text)
+        form.hasMark = true
+        let name = FileName.split(url.lastPathComponent).stem
+        return (try CSVReader.workbook(text, form, sheetName: name), form)
+    }
+
+    private func tellWhatIsMissing(_ state: WorkbookEngine.State) {
+        if form != nil {
+            file.say("""
+                This is a text file. It keeps the values of one sheet, but no colors, formulas or charts. To keep \
+                them, export it as an Excel file.
+                """)
+        }
+        let missing = Set(state.book.sheets.flatMap(\.notShown)).sorted()
+        if !missing.isEmpty {
+            file.say("OmniDocs keeps these in the file, but does not show them: \(missing.joined(separator: ", ")).")
+        }
+    }
+
+    // MARK: What is shown
+
+    var book: Workbook? { shown?.book }
+    var sheetID: Int { shown?.sheet.id ?? 0 }
+    var state: WorkbookEngine.State? { shown?.state }
+    /// Sheets that somebody has hidden are in a menu.
+    var sheets: [Sheet] { book?.sheets.filter { $0.visibility == .visible } ?? [] }
+    var hiddenSheets: [Sheet] { book?.sheets.filter { $0.visibility == .hidden } ?? [] }
+
+    var selection: SheetSelection {
+        get { selections[sheetID] ?? SheetSelection() }
+        set { selections[sheetID] = newValue }
+    }
+
+    func show(sheet id: Int) async {
+        guard let state, id != sheetID, state.book.sheet(id) != nil else { return }
+        object = nil
+        await show(state, id: id)
+        if !search.query.isEmpty { await find() }
+    }
+
+    private func show(_ state: WorkbookEngine.State, id: Int) async {
+        let measured = await ShownSheet.measured(state, id: id)
+        // A newer one can have been faster.
+        if let shown, shown.state.version > state.version { return }
+        shown = measured
+        if let object, !measured.objects.contains(where: { $0.id == object }) { self.object = nil }
+    }
+
+    /// Adds up the chosen cells.
+    func summarize() async {
+        guard let shown, !selection.isOneCell else {
+            summary = SheetSummary()
+            return
+        }
+        let range = selection.range, new = try? await Self.summary(shown, range)
+        if let new, range == selection.range { summary = new }
+    }
+
+    private nonisolated static func summary(_ shown: ShownSheet, _ range: CellRange) async throws -> SheetSummary {
+        try shown.book.summary(of: range, in: shown.sheet.id)
+    }
+
+    // MARK: Changing
+
+    /// Everything that changes the workbook goes through here. When it does not work, the user gets to know why.
+    /// - Parameter sheet: the one to show afterwards. Nil: the same.
+    @discardableResult
+    func change<Answer: Sendable>(
+        _ title: String, sheet: (@Sendable (Answer) -> Int?)? = nil,
+        _ edit: @escaping @Sendable (inout Workbook) throws -> Answer
+    ) async -> Answer? {
+        await inTurn { engine in
+            let (state, answer) = try await engine.change(title, edit)
+            await self.show(state, id: sheet?(answer) ?? self.sheetID)
+            self.file.noteChange()
+            return answer
+        }
+    }
+
+    private func inTurn<Answer: Sendable>(
+        _ work: @escaping @MainActor (WorkbookEngine) async throws -> Answer
+    ) async -> Answer? {
+        guard let engine else { return nil }
+        let before = last
+        let task = Task {
+            await before?.value
+            return await file.attempt { try await work(engine) }
+        }
+        last = Task { _ = await task.value }
+        return await task.value
+    }
+
+    /// Waits until everything that was typed is in the workbook.
+    func settle() async { await last?.value }
+
+    func undo() async { await step { await $0.undo() } }
+    func redo() async { await step { await $0.redo() } }
+
+    private func step(_ go: @escaping @Sendable (WorkbookEngine) async -> WorkbookEngine.State) async {
+        edit = nil
+        await inTurn { engine in
+            let state = await go(engine), id = self.sheetID
+            await self.show(state, id: state.book.sheet(id) == nil ? state.book.firstShown : id)
+            self.file.noteChange()
+        }
+    }
+
+    /// Today and now can be different when the user comes back.
+    func calculateAgain() async {
+        await inTurn { engine in await self.show(await engine.calculateAgain(), id: self.sheetID) }
+    }
+
+    /// Why a formula keeps its old value.
+    func problem(at cell: CellPosition) async -> FormulaProblem? {
+        await engine?.problem(at: CellAddress(sheet: sheetID, cell: cell))
+    }
+}
+
+// MARK: Saving
+
+extension SheetModel: DocumentSource {
+    func catchUp() async { await settle() }
+
+    func writer() -> DocumentFile.Writer? {
+        guard let engine, let copy else { return nil }
+        let form = form, id = sheetID
+        return { target in
+            // Everything that is unchanged comes from there.
+            defer { withExtendedLifetime(copy) {} }
+            if let form {
+                try await engine.state.book.csv(of: id, form).write(to: target)
+            } else {
+                try await engine.write(to: target)
+            }
+        }
+    }
+
+    /// False when the user wants to stay.
+    func close() async -> Bool {
+        guard await commit() else { return false }
+        return await file.close()
+    }
+
+    /// The other format, as a new file next to this one.
+    func export(as kind: SheetExportKind) async {
+        guard await commit(), let engine, let copy else { return }
+        await settle()
+        let name = file.name, stem = FileName.split(name).stem, id = sheetID, form = form ?? CSVForm()
+        let library = file.library, folder = file.folder
+        await file.attempt {
+            let paths = try await file.jobs.run("Exporting \"\(name)\"") { _ in
+                defer { withExtendedLifetime(copy) {} }
+                return try await library.create(in: folder) { folder in
+                    let target = folder.appendingPathComponent("\(stem).\(kind.fileExtension)")
+                    switch kind {
+                    case .xlsx: try await engine.write(to: target)
+                    case .csv(let separator):
+                        var form = form
+                        form.separator = separator
+                        try await engine.state.book.csv(of: id, form).write(to: target)
+                    }
+                    return [target]
+                }
+            }
+            if let path = paths.first { file.say("\"\(path.name)\" is ready, next to this file.") }
+        }
+    }
+}
+
+enum SheetExportKind: Hashable, Sendable {
+    case xlsx
+    case csv(CSVWriter.Separator)
+
+    var fileExtension: String {
+        switch self {
+        case .xlsx: "xlsx"
+        case .csv(let separator): separator == .tab ? "tsv" : "csv"
+        }
+    }
+}
+
+enum SheetFileProblem: Error, LocalizedError {
+    case noText
+
+    var errorDescription: String? { "This file holds no text." }
+}

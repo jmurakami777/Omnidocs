@@ -5,7 +5,7 @@ import FormulaCore
 public typealias TextHeight = @Sendable (_ text: String, _ look: CellLook, _ width: Double?) -> Double
 
 extension Sheet {
-    private func hasFixedHeight(_ row: Row) -> Bool { ["1", "true"].contains(row[attribute: "customHeight"]) }
+    fileprivate func hasFixedHeight(_ row: Row) -> Bool { ["1", "true"].contains(row[attribute: "customHeight"]) }
 }
 
 extension Workbook {

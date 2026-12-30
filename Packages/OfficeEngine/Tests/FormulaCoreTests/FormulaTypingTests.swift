@@ -1,5 +1,5 @@
-import FormulaCore
 import Testing
+@testable import FormulaCore
 
 struct FormulaTypingTests {
     private func reference(_ name: String, sheet: String? = nil) throws -> CellReference {

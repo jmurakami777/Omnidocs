@@ -15,6 +15,9 @@ struct DocumentTypeTests {
         ("doc", "com.microsoft.word.doc"),
         ("omniform", "com.omnidocs.form"),
         ("xlsx", "org.openxmlformats.spreadsheetml.sheet"),
+        ("xlsm", "org.openxmlformats.spreadsheetml.sheet.macroenabled"),
+        ("xltx", "org.openxmlformats.spreadsheetml.template"),
+        ("tsv", "public.tab-separated-values-text"),
         ("xls", "com.microsoft.excel.xls"),
         ("csv", "public.comma-separated-values-text"),
         ("pptx", "org.openxmlformats.presentationml.presentation"),
@@ -28,10 +31,12 @@ struct DocumentTypeTests {
         let list = Bundle.main.object(forInfoDictionaryKey: "CFBundleDocumentTypes")
         let declared = try #require(list as? [[String: Any]])
         let types = declared.compactMap { $0["LSItemContentTypes"] as? [String] }.flatMap(\.self)
-        let word = "org.openxmlformats.wordprocessingml."
+        let word = "org.openxmlformats.wordprocessingml.", excel = "org.openxmlformats.spreadsheetml."
         #expect(Set(types) == [
             "public.zip-archive", "com.rarlab.rar-archive", "com.adobe.pdf", word + "document",
             word + "document.macroenabled", word + "template", word + "template.macroenabled", "com.omnidocs.form",
+            excel + "sheet", excel + "sheet.macroenabled", excel + "template", excel + "template.macroenabled",
+            "public.comma-separated-values-text", "public.tab-separated-values-text",
         ])
     }
 }

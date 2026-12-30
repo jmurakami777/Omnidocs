@@ -3,6 +3,7 @@ import CoreStorage
 import Foundation
 @testable import OmniDocs
 import PDFCore
+import SheetCore
 import StorageCore
 import StorageTestSupport
 import Testing
@@ -44,12 +45,18 @@ struct TestLibrary {
 
 @MainActor
 extension TestLibrary {
+    /// As if each letter was half as wide as high.
+    nonisolated static let textHeight: TextHeight = { text, look, width in
+        let lines = width.map { (Double(text.count) * look.fontSize / 2 / $0).rounded(.up) } ?? 1
+        return max(lines, 1) * look.fontSize * 1.3
+    }
+
     func hub(start: FilePath = FilePath()) throws -> HubModel {
         let jobs = JobCenter()
         let store = try #require(UserDefaults(suiteName: "Tests-\(UUID().uuidString)"))
         return HubModel(
             library: library, tools: Archiver(), pdf: try pdf(jobs: jobs), word: WordPreferences(store: store),
-            jobs: jobs, start: start
+            jobs: jobs, textHeight: Self.textHeight, start: start
         )
     }
 
@@ -90,6 +97,7 @@ extension TestLibrary {
 extension OpenDocument {
     var pdf: PDFModel? { if case .pdf(let model) = self { model } else { nil } }
     var word: WordModel? { if case .word(let model) = self { model } else { nil } }
+    var sheet: SheetModel? { if case .sheet(let model) = self { model } else { nil } }
     var form: FormModel? { if case .form(let model) = self { model } else { nil } }
 }
 
