@@ -47,6 +47,9 @@ struct PDFReader: View {
                     .inspectorColumnWidth(min: 240, ideal: 300, max: 400)
                     .presentationDetents([.medium, .large])
             }
+            .onChange(of: display.showsPanel) { _, isShown in
+                if !isShown { Keyboard.hide() }
+            }
             .alert("Go to page", isPresented: $display.isAskingForPage) { pageQuestion }
             .onChange(of: display.isAskingForPage) { _, isAsking in
                 if isAsking { pageName = "" }

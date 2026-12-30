@@ -1,14 +1,11 @@
-import Combine
 import PDFCore
 import SwiftUI
 
 /// All fields of a form, page by page. A part of the panel beside the pages.
 struct PDFFormView: View {
-    @FocusState private var focus: String?
     /// Whether the author and the user agree to changes.
     @State private var isReady = false
-    /// Whether a field has the keyboard.
-    @State private var isTyping = false
+    @State private var wish: Keyboard.Wish?
     let model: PDFModel
     /// The name of the field that the user has touched on the page.
     @Binding var field: String?
@@ -39,7 +36,7 @@ struct PDFFormView: View {
                 ForEach(form.groups) { group in
                     Section {
                         ForEach(group.fields) { field in
-                            PDFFieldRow(editor: editor, field: field, focus: $focus, sign: sign).id(field.id)
+                            PDFFieldRow(editor: editor, field: field, wish: wish, sign: sign).id(field.id)
                         }
                         .disabled(!isReady)
                     } header: {
@@ -62,10 +59,9 @@ struct PDFFormView: View {
             .task(id: isReady ? field : nil) {
                 guard isReady, let name = field else { return }
                 scroll.scrollTo(name, anchor: .center)
-                await type(in: name)
-                if !Task.isCancelled { field = nil }
+                wish = Keyboard.Wish(field: name)
+                field = nil
             }
-            .onReceive(Self.keyboardIsTaken) { _ in isTyping = true }
         }
         .task(id: model.stage?.id) { await prepare() }
     }
@@ -78,24 +74,6 @@ struct PDFFormView: View {
         }
     }
 
-    /// While a sheet is still coming, iOS forgets who asked for the keyboard. Nobody knows when it is there, so this
-    /// asks until a field answers.
-    private func type(in name: String) async {
-        if focus == name { return }
-        isTyping = false
-        for _ in 0..<6 {
-            focus = name
-            try? await Task.sleep(for: .leaving)
-            if isTyping || Task.isCancelled { return }
-            focus = nil
-            await Task.yield()
-        }
-    }
-
-    private static let keyboardIsTaken = NotificationCenter.default
-        .publisher(for: UITextField.textDidBeginEditingNotification)
-        .merge(with: NotificationCenter.default.publisher(for: UITextView.textDidBeginEditingNotification))
-
     private func prepare() async {
         isReady = await model.attempt { try await model.prepare(for: .filling) } != nil
     }
@@ -105,7 +83,7 @@ struct PDFFormView: View {
 private struct PDFFieldRow: View {
     let editor: PDFEditor
     let field: PDFField
-    let focus: FocusState<String?>.Binding
+    let wish: Keyboard.Wish?
     let sign: (PDFField.Place) -> Void
 
     var body: some View {
@@ -120,6 +98,8 @@ private struct PDFFieldRow: View {
 
     private var value: PDFFieldValue { editor.value(of: field) }
     private var label: String { field.isRequired ? "\(field.label) *" : field.label }
+
+    private var ownWish: Keyboard.Wish? { wish?.field == field.id ? wish : nil }
 
     private var remark: (text: String, isProblem: Bool)? {
         if field.kind == .signature {
@@ -141,7 +121,7 @@ private struct PDFFieldRow: View {
         case .text(let isMultiline, _): entry(isMultiline ? .vertical : .horizontal)
         case .number: entry(.horizontal).keyboardType(.numbersAndPunctuation)
         case .date(let format):
-            PDFDateRow(label: label, format: PDFDateFormat(format), id: field.id, focus: focus, text: text)
+            PDFDateRow(label: label, format: PDFDateFormat(format), id: field.id, wish: ownWish, text: text)
         case .checkbox(let on): Toggle(label, isOn: isChosen(on, else: nil))
         case .radio(let options): picker(options)
         case .list(let options, let canType, let takesSeveral, _):
@@ -162,7 +142,7 @@ private struct PDFFieldRow: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label).font(.caption).foregroundStyle(Theme.quiet)
             TextField(label, text: text, prompt: Text("Empty"), axis: axis)
-                .focused(focus, equals: field.id)
+                .opensKeyboard(for: ownWish)
                 .autocorrectionDisabled()
                 .accessibilityIdentifier("field \(field.id)")
         }
@@ -231,7 +211,7 @@ private struct PDFDateRow: View {
     let label: String
     let format: PDFDateFormat
     let id: String
-    let focus: FocusState<String?>.Binding
+    let wish: Keyboard.Wish?
     @Binding var text: String
 
     var body: some View {
@@ -239,7 +219,7 @@ private struct PDFDateRow: View {
             Text(label).font(.caption).foregroundStyle(Theme.quiet)
             HStack {
                 TextField(label, text: $text, prompt: Text(format.example))
-                    .focused(focus, equals: id)
+                    .opensKeyboard(for: wish)
                     .accessibilityIdentifier("field \(id)")
                     .keyboardType(.numbersAndPunctuation)
                     .autocorrectionDisabled()
