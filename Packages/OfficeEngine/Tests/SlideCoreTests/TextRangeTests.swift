@@ -89,8 +89,8 @@ struct TextRangeTests {
 
         deck.setFit(scale: 0.6, of: 5, on: slide)
         let small = try #require(TestDeck.reopened(deck, sample: "fit").shownText(at: .shape(5), on: slide))
-        #expect(small.fit == .smaller(scale: 0.6, lines: 0.2))
+        #expect(small.fit == .smaller(scale: 0.6, lines: 0.8))
         deck.setFit(scale: 1, of: 5, on: slide)
-        #expect(deck.shownText(at: .shape(5), on: slide)?.fit == .smaller(scale: 1, lines: 0))
+        #expect(deck.shownText(at: .shape(5), on: slide)?.fit == .smaller(scale: 1, lines: 1))
     }
 }

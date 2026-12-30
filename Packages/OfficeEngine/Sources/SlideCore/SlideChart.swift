@@ -138,7 +138,7 @@ public struct SlideChart: Hashable, Sendable {
         guard wanted > 0, wanted.isFinite else { return [0, 1] }
         let unit = pow10(wanted), share = wanted / unit
         let step = unit * (share <= 1 ? 1 : share <= 2 ? 2 : share <= 5 ? 5 : 10)
-        let first = (range.lowerBound / step - 1e-9).rounded(.down)
+        let first = (range.lowerBound / step + 1e-9).rounded(.down)
         let last = (range.upperBound / step - 1e-9).rounded(.up)
         guard last - first < 50 else { return [range.lowerBound, range.upperBound] }
         return stride(from: first, through: last, by: 1).map { $0 * step }

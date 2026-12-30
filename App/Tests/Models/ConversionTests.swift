@@ -45,6 +45,19 @@ struct ConversionTests {
         #expect(try await draft("a.docx", "b.docx")?.groups.count == 2)
     }
 
+    @Test func bringsOldWorkbooksUpToDate() async throws {
+        try storage.file("x/Hasabat.xls")
+        let sample = URL(filePath: #filePath).appending(
+            path: "../../../../Packages/OfficeEngine/Tests/SheetCoreTests/Files/old.xls"
+        )
+        try Data(contentsOf: sample.standardizedFileURL).write(to: storage.url("x/Hasabat.xls"))
+        try await convert("x/Hasabat.xls", to: .xlsx)
+        #expect(hub.problem == nil)
+        let book = try Workbook(storage.url("x/Hasabat.xlsx"))
+        #expect(book.sheets.map(\.name) == ["Býujet", "Empty", "Secret"])
+        #expect(book.sheets[0].grid[cell("A3")]?.value == .text("서울"))
+    }
+
     @Test func turnsTablesIntoWorkbooksAndBack() async throws {
         try storage.file("x/Býujet.csv", "Ady;Kod;Jemi\r\nŞa;007;1,5\r\n서울;010;2\r\n")
         try await convert("x/Býujet.csv", to: .xlsx)

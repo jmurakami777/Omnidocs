@@ -29,7 +29,9 @@ let package = Package(
         ),
         .testTarget(name: "WordCoreTests", dependencies: ["WordCore"], resources: [.copy("Files")]),
         .testTarget(name: "FormulaCoreTests", dependencies: ["FormulaCore"], resources: [.copy("Files")]),
-        .testTarget(name: "SheetCoreTests", dependencies: ["SheetCore", "FormulaCore", "OOXMLCore"]),
+        .testTarget(
+            name: "SheetCoreTests", dependencies: ["SheetCore", "FormulaCore", "OOXMLCore"], resources: [.copy("Files")]
+        ),
         .testTarget(name: "SlideCoreTests", dependencies: ["SlideCore", "OOXMLCore"]),
     ],
     swiftLanguageModes: [.v6]

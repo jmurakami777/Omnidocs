@@ -82,7 +82,8 @@ extension HubModel {
         _ progress: @escaping ProgressHandler
     ) async throws -> [URL] {
         let isText = SheetModel.textExtensions.contains(file.pathExtension.lowercased())
-        var book = isText ? try SheetModel.readText(file).0 : try Workbook(file)
+        var book = isText ? try SheetModel.readText(file).0
+            : ConversionTarget.isOldSheet(file.lastPathComponent) ? try Workbook(old: file) : try Workbook(file)
         switch draft.target {
         case .csv:
             var form = CSVForm()

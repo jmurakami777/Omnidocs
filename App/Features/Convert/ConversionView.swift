@@ -87,6 +87,8 @@ struct ConversionView: View {
         case .txt: "\(place) Text files hold no pictures and no formatting."
         case .png: "\(place) PNG is exact, and best for text and drawings."
         case .jpeg: "\(place) JPEG files are smaller, and best for photos."
+        case .xlsx where draft.items.contains { ConversionTarget.isOldSheet($0.name) }:
+            "\(place) Formulas in old files become their results. Charts, pictures and comments are left out."
         default: place
         }
     }

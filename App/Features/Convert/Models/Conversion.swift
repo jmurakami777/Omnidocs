@@ -20,14 +20,20 @@ enum ConversionTarget: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
+    /// Excel files from before 2007.
+    static func isOldSheet(_ name: String) -> Bool {
+        ["xls", "xlt"].contains(FileName.split(name).fileExtension.lowercased())
+    }
+
     var isPicture: Bool { self == .png || self == .jpeg }
 
-    /// Everything that a file can become. Old formats of Office are only shown.
+    /// Everything that a file can become. Old files of Word and PowerPoint are only shown.
     static func all(for item: FileItem) -> [ConversionTarget] {
         guard !item.isFolder else { return [] }
         return switch FileName.split(item.name).fileExtension.lowercased() {
         case "docx", "docm", "dotx", "dotm": [.pdf, .txt]
         case "xlsx", "xlsm", "xltx", "xltm": [.pdf, .csv]
+        case "xls", "xlt": [.xlsx, .pdf, .csv]
         case "csv", "tsv": [.xlsx, .pdf]
         case "pptx", "pptm", "potx", "potm", "ppsx", "ppsm": [.pdf]
         case "pdf": [.png, .jpeg, .txt]
