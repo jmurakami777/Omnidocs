@@ -3,7 +3,7 @@ import SwiftUI
 
 /// A white field to sign in, with a finger or the Apple Pencil.
 struct SignaturePad: View {
-    static let lineWidth = 3.5
+    nonisolated static let lineWidth = 3.5
 
     @State private var canvas = PKCanvasView()
     @State private var isEmpty = true

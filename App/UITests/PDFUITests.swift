@@ -111,10 +111,13 @@ final class PDFUITests: PDFUITestCase {
     private func choose(_ tool: String, in app: XCUIApplication) {
         let button = app.buttons[tool].firstMatch
         XCTAssertTrue(button.waitForExistence(timeout: patience))
-        for _ in 0..<4 where button.frame.maxX > app.frame.width - 8 {
-            let row = app.coordinate(withNormalizedOffset: .zero)
-            let end = row.withOffset(CGVector(dx: 90, dy: button.frame.midY))
-            row.withOffset(CGVector(dx: 330, dy: button.frame.midY)).press(forDuration: 0.05, thenDragTo: end)
+        for _ in 0..<4 {
+            let isTooFar = button.frame.maxX > app.frame.width - 8
+            guard isTooFar || button.frame.minX < 8 else { break }
+            let row = app.coordinate(withNormalizedOffset: .zero), height = button.frame.midY
+            let left = row.withOffset(CGVector(dx: 90, dy: height))
+            let right = row.withOffset(CGVector(dx: 330, dy: height))
+            (isTooFar ? right : left).press(forDuration: 0.05, thenDragTo: isTooFar ? left : right)
         }
         button.tap()
         XCTAssertTrue(waitUntil { button.isSelected }, "\(tool) was not chosen")

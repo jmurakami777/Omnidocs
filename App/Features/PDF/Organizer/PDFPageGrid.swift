@@ -77,7 +77,7 @@ struct PDFPageGrid<Actions: View>: View {
         let provider = NSItemProvider()
         provider.registerDataRepresentation(
             forTypeIdentifier: dragType.identifier, visibility: .ownProcess
-        ) { finish in
+        ) { @Sendable finish in
             finish(Data(), nil)
             return nil
         }

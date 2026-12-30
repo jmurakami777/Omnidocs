@@ -51,7 +51,7 @@ final class WordPrinter: WordPrinting {
         let page = WordPage()
         page.view.frame = CGRect(x: 0, y: 0, width: 800, height: 1_000)
         page.pictures = { name in file.media(name).map { WordPictureData(data: $0.data, type: $0.type) } }
-        try await page.open(try file.page(margin: margin), changed: nil)
+        _ = try await page.open(try file.page(margin: margin), changed: nil)
         return page
     }
 

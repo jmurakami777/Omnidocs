@@ -61,7 +61,7 @@ struct FormQuestionsView: View {
         } label: {
             Label("Add a question", systemImage: "plus").frame(minHeight: 44)
         }
-        .disabled(model.form.questions.count >= Form.mostQuestions)
+        .disabled(model.form.questions.count >= FormsCore.Form.mostQuestions)
         .accessibilityIdentifier("add question")
     }
 
@@ -87,7 +87,7 @@ struct FormQuestionsView: View {
         }
     }
 
-    private func words(_ path: WritableKeyPath<Form, String> & Sendable) -> Binding<String> {
+    private func words(_ path: WritableKeyPath<FormsCore.Form, String> & Sendable) -> Binding<String> {
         Binding { model.form[keyPath: path] } set: { words in model.edit { $0[keyPath: path] = words } }
     }
 }
@@ -133,7 +133,7 @@ private struct FormQuestionEditor: View {
                     for option in places.map({ question.options[$0].id }) { model.remove(option, of: id) }
                 }
                 Button("Add an answer", systemImage: "plus") { change { $0.addOption() } }
-                    .disabled(question.options.count >= Form.mostOptions)
+                    .disabled(question.options.count >= FormsCore.Form.mostOptions)
             }
             Section {
                 Toggle("Several answers are possible", isOn: value(\.allowsSeveral, of: question))
