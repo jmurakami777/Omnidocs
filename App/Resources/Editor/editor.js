@@ -104,6 +104,9 @@ const runnable = {
   replaceAll: finding.replaceAllFound,
 };
 
+// Everything else changes the text.
+const harmless = new Set(["selectAll", "showComment"]);
+
 const page = {
   /** @param text what `WordFile.page` has written. */
   open(text) {
@@ -133,7 +136,7 @@ const page = {
   /** @returns whether something has happened. */
   run(name, ...values) {
     const command = runnable[name];
-    if (!command || !view) return false;
+    if (!command || !view || (!isEditable && !harmless.has(name))) return false;
     return command(...values)(view.state, view.dispatch, view);
   },
 

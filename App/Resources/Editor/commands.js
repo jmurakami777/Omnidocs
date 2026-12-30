@@ -221,10 +221,12 @@ export const toggleList = (kind) => (state, dispatch) => {
 };
 
 export const leaveList = (state, dispatch) =>
-  changeParagraphs((node) => ({
+  changeParagraphs(({ attrs }) => {
+    // Word's own style for points only makes sense in a list. It has this name in all languages.
+    const style = styleOf(attrs.style).name === "List Paragraph" ? null : attrs.style;
     // An empty name takes a paragraph out of the list of its style.
-    list: styleOf(node.attrs.style).layout.list ? "" : null, level: null, indent: null, first: null,
-  }))(state, dispatch);
+    return { style, list: styleOf(style).layout.list ? "" : null, level: null, indent: null, first: null };
+  })(state, dispatch);
 
 // MARK: New paragraphs
 

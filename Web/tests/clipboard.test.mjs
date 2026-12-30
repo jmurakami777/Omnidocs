@@ -25,6 +25,14 @@ test("a comment comes along only when its place is gone", () => {
   assert.deepEqual(names(open(p("else"))), ["noted[comment,bold]"]);
 });
 
+test("a footnote is not copied, but it can move", () => {
+  const { kept } = open().type.schema.nodes;
+  const noted = p([text("a"), kept.create({ kind: "note", source: 6, label: "1" }), kept.create({ kind: "field", source: 7 })]);
+  const slice = new Slice(Fragment.from(noted), 1, 1);
+  assert.deepEqual(pieces(withoutKnownPlaces(slice, open(noted)).content.firstChild), ["a", "<kept>"]);
+  assert.deepEqual(pieces(withoutKnownPlaces(slice, open(p("else"))).content.firstChild), ["a", "<kept>", "<kept>"]);
+});
+
 test("a copy does not end a section, but what was cut out does", () => {
   const end = p("end", { section: 0, align: "right" });
   const slice = new Slice(Fragment.from([end, p("next")]), 0, 0);

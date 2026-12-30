@@ -135,6 +135,11 @@ test("makes lists and takes them away", () => {
   assert.deepEqual(state.doc.children.map(own), [{}, {}]);
 });
 
+test("Word's style for points goes with the list", () => {
+  const state = press(cursor(start(open(p("a", { list: "2", level: 0, style: "ListParagraph" }))), "a"), commands.toggleList("number"));
+  assert.deepEqual(own(state.doc.firstChild), {});
+});
+
 test("a new point goes on with the list above", () => {
   const state = press(cursor(start(open(p("a", { list: "2", level: 0 }), p("b"))), "b"), commands.toggleList("number"));
   assert.deepEqual(own(state.doc.lastChild), { list: "2", level: 0 });

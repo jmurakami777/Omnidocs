@@ -44,17 +44,21 @@ function readLines(text, $context) {
   return new Slice(Fragment.from(parts), 1, 1);
 }
 
-/** A comment and the end of a section belong to one place. Only text that was cut out may bring them along. */
+const isNote = ({ type, attrs }) => type === schema.nodes.kept && attrs.kind === "note";
+
+/** Comments, footnotes and ends of sections belong to one place. Only text that was cut out may bring them along. */
 export function withoutKnownPlaces(slice, doc) {
-  const comments = new Set(), sections = new Set();
+  const comments = new Set(), sections = new Set(), notes = new Set();
   doc.descendants((node) => {
     for (const mark of node.marks) if (mark.type === schema.marks.comment) comments.add(mark.attrs.id);
     if (node.attrs.section != null) sections.add(node.attrs.section);
+    if (isNote(node)) notes.add(node.attrs.source);
   });
-  if (!comments.size && !sections.size) return slice;
+  if (!comments.size && !sections.size && !notes.size) return slice;
   const clean = (fragment) => {
     const children = [];
     fragment.forEach((node) => {
+      if (isNote(node) && notes.has(node.attrs.source)) return;
       const attrs = sections.has(node.attrs.section) ? { ...node.attrs, section: null } : node.attrs;
       const kept = node.marks.filter((mark) => mark.type !== schema.marks.comment || !comments.has(mark.attrs.id));
       children.push(node.isText ? node.mark(kept) : node.type.create(attrs, clean(node.content), kept));
