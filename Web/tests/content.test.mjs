@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { encode, Original, readBlocks, writeBlocks } from "../../App/Resources/Editor/content.js";
+import { encode, Original, readBlocks, restoreBlocks, writeBlocks } from "../../App/Resources/Editor/content.js";
 import { find, open, paragraph, press, rich, select, selectNode, start, type } from "./page.mjs";
+import { toggle } from "../../App/Resources/Editor/commands.js";
 import { addRowAfter } from "../../App/Resources/Editor/tables.js";
 
 const opened = () => {
@@ -106,6 +107,26 @@ test("goes through the page and back without a loss", () => {
     };
   };
   assert.deepEqual(sent.map(clean), rich().blocks.map(clean));
+});
+
+test("brings back a changed text from what the app has got", () => {
+  const { original, state } = opened();
+  let next = type(select(state, "Step two"), "Ädim 2 – второй шаг – 둘째");
+  next = press(select(next, "R2 C2"), toggle("bold"), addRowAfter);
+  const copy = paragraph(next.doc, "First point");
+  next = next.apply(next.tr.insert(0, copy));
+  next = next.apply(next.tr.delete(next.doc.content.size - next.doc.lastChild.nodeSize, next.doc.content.size));
+  const sent = encode({ blocks: writeBlocks(next.doc, original) });
+  const restored = restoreBlocks(JSON.parse(sent).blocks, original);
+  restored.check();
+  assert.ok(restored.eq(next.doc));
+  // From here on the same is sent as before.
+  assert.equal(encode({ blocks: writeBlocks(restored, original) }), sent);
+});
+
+test("a text that belongs to another file is not brought back", () => {
+  const { original } = opened();
+  assert.throws(() => restoreBlocks([{ same: 12345 }], original));
 });
 
 test("leaves out what is not there", () => {

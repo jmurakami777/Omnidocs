@@ -8,7 +8,7 @@ import { EditorState, NodeSelection, TextSelection } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
 import { clipboard } from "./clipboard.js";
 import * as commands from "./commands.js";
-import { encode, Original, readBlocks, writeBlocks } from "./content.js";
+import { encode, Original, readBlocks, restoreBlocks, writeBlocks } from "./content.js";
 import { file, openFile, styleOf, styleRules } from "./file.js";
 import { listPlace, numbers } from "./lists.js";
 import { PictureLook } from "./pictures.js";
@@ -108,15 +108,19 @@ const runnable = {
 const harmless = new Set(["selectAll", "showComment"]);
 
 const page = {
-  /** @param text what `WordFile.page` has written. */
-  open(text) {
+  /**
+   * @param text what `WordFile.page` has written.
+   * @param changed what this page has sent for the same file. Null: the text as it is in the file.
+   */
+  open(text, changed) {
     clearTimeout(timer);
     firstChange = null;
     lastState = null;
     openFile(JSON.parse(text));
-    const doc = readBlocks(file().blocks);
+    const saved = readBlocks(file().blocks);
+    original = new Original(saved);
+    const doc = changed ? restoreBlocks(JSON.parse(changed).blocks, original) : saved;
     doc.check();
-    original = new Original(doc);
     styles.replaceSync(styleRules().join("\n"));
     showPaper(file().papers[0]);
     view?.destroy();
@@ -301,10 +305,6 @@ function describe(state) {
     redo: redoDepth(state) > 0,
   };
 }
-
-// The app can open the text again. A page that goes on with a mistake could lose something.
-window.addEventListener("error", ({ message }) => tell({ type: "problem", text: String(message) }));
-window.addEventListener("unhandledrejection", ({ reason }) => tell({ type: "problem", text: String(reason) }));
 
 window.editor = page;
 tell({ type: "ready" });

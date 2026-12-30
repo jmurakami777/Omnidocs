@@ -15,6 +15,8 @@ packages:
     path: Packages/ArchiveEngine
   CoreStorage:
     path: Packages/CoreStorage
+  OfficeEngine:
+    path: Packages/OfficeEngine
   PDFEngine:
     path: Packages/PDFEngine
   TextCore:
@@ -25,7 +27,11 @@ targets:
     platform: iOS
     sources:
       - path: App
-        excludes: [Tests, UITests, Info.plist]
+        excludes: [Tests, UITests, Info.plist, Resources/Editor]
+      # Stays a folder in the app, because the page finds its files by their place.
+      - path: App/Resources/Editor
+        type: folder
+        buildPhase: resources
       - path: THIRD-PARTY.md
         buildPhase: resources
     dependencies:
@@ -33,6 +39,8 @@ targets:
         products: [ArchiveCore, ArchiveEngine]
       - package: CoreStorage
         products: [StorageCore, CoreStorage]
+      - package: OfficeEngine
+        products: [OOXMLCore, WordCore]
       - package: PDFEngine
         products: [PDFCore, PDFEngine, PDFWriting]
       - package: TextCore
@@ -124,6 +132,8 @@ schemes:
         - package: ArchiveEngine/ArchiveEngineTests
         - package: CoreStorage/StorageCoreTests
         - package: CoreStorage/CoreStorageTests
+        - package: OfficeEngine/OOXMLCoreTests
+        - package: OfficeEngine/WordCoreTests
         - package: PDFEngine/PDFCoreTests
         - package: PDFEngine/PDFEngineTests
         - package: PDFEngine/PDFWritingTests

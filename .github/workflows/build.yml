@@ -73,6 +73,7 @@ jobs:
       - name: Check the test coverage
         run: |
           REPORT=$(swift test --package-path "${{ matrix.path }}" --show-codecov-path)
+          (ls -la "$(dirname "$REPORT")"; find "${{ matrix.path }}/.build" -name "*.xctest" -maxdepth 8) | tee -a "$LOG"
           python3 .github/scripts/check_coverage.py "$REPORT" "${{ matrix.path }}" 80 | tee -a "$LOG"
       - name: Collect what the tests wrote
         if: ${{ !cancelled() }}

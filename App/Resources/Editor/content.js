@@ -75,5 +75,23 @@ export function writeBlocks(doc, original) {
   return blocks;
 }
 
+/**
+ * The text again as it was when the page has sent it.
+ * @param blocks what `writeBlocks` has made from it.
+ */
+export function restoreBlocks(blocks, original) {
+  const read = ({ same, type, attrs, content, ...rest }) => {
+    if (same !== undefined) {
+      const node = original.nodes.get(same);
+      if (!node) throw new RangeError(`There is no block ${same}`);
+      return node;
+    }
+    const kind = schema.nodes[type];
+    const isWhole = !kind || kind.isTextblock || kind.isLeaf;
+    return isWhole ? schema.nodeFromJSON({ type, attrs, content, ...rest }) : kind.create(attrs, content.map(read));
+  };
+  return schema.nodes.doc.create(null, blocks.map(read));
+}
+
 /** As text for the app. What is not there is left out. */
 export const encode = (value) => JSON.stringify(value, (_, part) => (part === null ? undefined : part));

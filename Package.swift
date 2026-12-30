@@ -8,7 +8,8 @@ let package = Package(
     platforms: [.iOS(.v18)],
     dependencies: [
         .package(path: "Packages/ArchiveEngine"), .package(path: "Packages/CoreStorage"),
-        .package(path: "Packages/PDFEngine"), .package(path: "Packages/TextCore"),
+        .package(path: "Packages/OfficeEngine"), .package(path: "Packages/PDFEngine"),
+        .package(path: "Packages/TextCore"),
     ],
     targets: [
         .target(
@@ -16,6 +17,8 @@ let package = Package(
             dependencies: [
                 .product(name: "ArchiveCore", package: "ArchiveEngine"),
                 .product(name: "StorageCore", package: "CoreStorage"),
+                .product(name: "OOXMLCore", package: "OfficeEngine"),
+                .product(name: "WordCore", package: "OfficeEngine"),
                 .product(name: "PDFCore", package: "PDFEngine"),
                 "TextCore",
             ],
@@ -23,6 +26,7 @@ let package = Package(
             exclude: ["Tests", "UITests", "Resources"],
             sources: [
                 "Shared/Models", "Features/Archive/Models", "Features/FileHub/Models", "Features/PDF/Models",
+                "Features/Word/Models",
             ]
         ),
         .testTarget(
