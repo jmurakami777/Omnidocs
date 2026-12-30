@@ -128,7 +128,9 @@ extension Workbook {
     public mutating func delete(sheet id: Int) throws {
         guard let index = index(of: id) else { return }
         guard sheets.contains(where: { $0.id != id && $0.visibility == .visible }) else { throw SheetProblem.lastSheet }
-        let name = sheets.remove(at: index).name
+        let sheet = sheets.remove(at: index), name = sheet.name
+        // Writing the file takes care of sheets that were in it before.
+        if written[id] == nil, let part = sheet.part { try Self.remove(part, from: &package) }
         names.removeAll { $0.sheet == id }
         if active == id { active = nil }
         try moveNames(by: .removed(sheet: name))

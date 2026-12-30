@@ -104,7 +104,8 @@ struct StructureTests {
         #expect(book.formula("A1", sheet: 1) == "'Täze ýyl'!A3+baha" && book.names[0].text == "'Täze ýyl'!$A$3")
         #expect(throws: SheetProblem.sheetNameTaken) { try book.rename(1, to: "IKI SANY") }
         #expect(throws: SheetProblem.sheetName) { try book.rename(1, to: "a/b") }
-        let copy = try #require(book.duplicate(sheet: 1)), new = book.addSheet(after: copy)
+        let duplicate = book.duplicate(sheet: 1)
+        let copy = try #require(duplicate), new = book.addSheet(after: copy)
         #expect(book.sheets.map(\.name) == ["Täze ýyl", "Täze ýyl (2)", "Sheet1", "Iki sany"])
         book.move(sheet: new, to: 0)
         try book.delete(sheet: 1)

@@ -35,6 +35,7 @@ extension Workbook {
             }
             entries.append(entry(sheet, part, &links, &numbers))
         }
+        if hasChanges { try refreshCharts(in: &package) }
         if texts.isChanged { save(texts, in: &package, &links) }
         if styles.isChanged || links.first("styles") == nil {
             let part = links.first("styles")?.part ?? PartName("/xl/styles.xml")
@@ -58,10 +59,12 @@ extension Workbook {
     }
 
     /// Together with everything that only this sheet uses.
-    private static func remove(_ part: PartName, from package: inout OfficePackage) throws(OfficeError) {
+    static func remove(_ part: PartName, from package: inout OfficePackage) throws(OfficeError) {
         let owned: Set<Substring> = ["comments", "vmlDrawing", "table", "drawing", "printerSettings", "threadedComment"]
         for link in try package.relationships(of: part).all where owned.contains(link.kind) {
-            if let part = link.part { package.remove(part) }
+            guard let part = link.part else { continue }
+            for chart in try package.relationships(of: part).all("chart").compactMap(\.part) { package.remove(chart) }
+            package.remove(part)
         }
         package.remove(part)
     }

@@ -20,6 +20,7 @@ public enum SheetProblem: Error, Equatable, Sendable {
     case noRoom
     case nothingToSort
     case otherFilter
+    case nothingToDraw
 }
 
 extension SheetProblem: LocalizedError {
@@ -40,6 +41,7 @@ extension SheetProblem: LocalizedError {
         case .noRoom: "There is no room for this at the edge of the sheet."
         case .nothingToSort: "Choose at least two rows to sort."
         case .otherFilter: "This list has a filter that OmniDocs does not know. Remove the filter first."
+        case .nothingToDraw: "Choose cells with numbers for the chart."
         }
     }
 }

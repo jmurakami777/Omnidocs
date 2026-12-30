@@ -80,7 +80,7 @@ struct TestBook {
 
 extension Workbook {
     /// The value of a cell in one of the sheets.
-    subscript(_ name: String, sheet: Int = 0) -> CellValue {
+    subscript(_ name: String, sheet sheet: Int = 0) -> CellValue {
         CellPosition(name).flatMap { sheets[sheet].grid[$0]?.value } ?? .empty
     }
 
