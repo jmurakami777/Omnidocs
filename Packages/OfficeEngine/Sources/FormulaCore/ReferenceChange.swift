@@ -72,7 +72,7 @@ public enum FormulaText {
 
 extension String {
     /// The names of two sheets never differ only in small and capital letters.
-    func isSheet(_ other: String) -> Bool { self == other || folded == other.folded }
+    package func isSheet(_ other: String) -> Bool { self == other || folded == other.folded }
 }
 
 extension ReferenceChange {
@@ -156,5 +156,16 @@ extension CellReference {
         new.start[keyPath: place] = first <= last ? low : high
         new.end?[keyPath: place] = first <= last ? high : low
         return new
+    }
+}
+
+extension FormulaText {
+    /// Cells of the own sheet get its name in front, because the formula goes to another one.
+    package static func naming(_ sheet: String, in text: String) -> String {
+        FormulaScanner.tokens(of: text).map { token in
+            guard case .reference(var reference) = token.kind, reference.sheet == nil else { return String(token.text) }
+            reference.sheet = sheet
+            return reference.text
+        }.joined()
     }
 }

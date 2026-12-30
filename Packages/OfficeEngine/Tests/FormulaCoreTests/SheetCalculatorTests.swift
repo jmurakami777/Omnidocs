@@ -21,7 +21,7 @@ struct SheetCalculatorTests {
     @Test func followsOtherSheetsNamesAndTables() {
         let store = TestStore(["One", "Hasabat 2027"])
         store.names["baha"] = "'Hasabat 2027'!$A$1"
-        store.tables["Satuw[Jemi]"] = CellArea(sheet: 1, range: CellRange(CellPosition(row: 0, column: 0)))
+        store.tables["SatuwJemi"] = CellArea(sheet: 1, range: CellRange(CellPosition(row: 0, column: 0)))
         store.write(["A1": .text("='Hasabat 2027'!A1+1"), "A2": .text("=BAHA*2"), "A3": .text("=SUM(Satuw[Jemi])")])
         store.write(["A1": .number(10)], sheet: 1)
         #expect([store["A1"], store["A2"], store["A3"]] == [.number(11), .number(20), .number(10)])

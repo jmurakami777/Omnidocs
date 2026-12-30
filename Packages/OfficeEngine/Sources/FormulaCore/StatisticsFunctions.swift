@@ -118,7 +118,7 @@ extension FunctionList {
             throw CellError.number
         }
         var rate = guess
-        for _ in 0..<100 {
+        for _ in 0..<20 {
             var value = 0.0, slope = 0.0
             for (year, payment) in payments.enumerated() {
                 let growth = pow(1 + rate, Double(year))
@@ -127,7 +127,7 @@ extension FunctionList {
             }
             guard slope != 0, value.isFinite, slope.isFinite else { break }
             let next = rate - value / slope
-            if abs(next - rate) < 1e-12 { return next }
+            if abs(next - rate) < 1e-10 { return next }
             rate = next
         }
         throw CellError.number

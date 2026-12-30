@@ -65,6 +65,28 @@ extension XMLElement {
         throw .damaged(at: data.count)
     }
 
+    /// Reads one element out of a large file, of which the first tag has already been read.
+    public init(rest scanner: inout XMLScanner, name: String, _ attributes: [XMLAttribute]) throws(XMLError) {
+        var open = [XMLElement(name, attributes, [])]
+        while let token = try scanner.next() {
+            switch token {
+            case .start(let name, let attributes, let isEmpty):
+                let element = XMLElement(name, attributes, [])
+                if isEmpty { open[open.count - 1].children.append(.element(element)) } else { open.append(element) }
+            case .end:
+                let element = open.removeLast()
+                if open.isEmpty {
+                    self = element
+                    return
+                }
+                open[open.count - 1].children.append(.element(element))
+            case .text(let text): open[open.count - 1].children.append(.text(text))
+            case .other(let text): open[open.count - 1].children.append(.other(text))
+            }
+        }
+        throw .damaged(at: 0)
+    }
+
     private static func expectEnd(_ scanner: inout XMLScanner) throws(XMLError) {
         if try scanner.next() != nil { throw .damaged(at: 0) }
     }

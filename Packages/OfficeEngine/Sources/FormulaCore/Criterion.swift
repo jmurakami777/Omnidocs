@@ -1,5 +1,5 @@
 /// A condition such as ">5" or "a*", as SUMIF and the filter use it.
-struct Criterion {
+package struct Criterion {
     private enum Test {
         case number(Double), bool(Bool), error(CellError), words(Wildcards), text(String)
         /// Cells with nothing in them.
@@ -11,7 +11,7 @@ struct Criterion {
     private let test: Test
     private let sign: String
 
-    init(_ value: CellValue) {
+    package init(_ value: CellValue) {
         switch value {
         case .empty: self.init(.number(0), "=")
         case .number(let number): self.init(.number(number), "=")
@@ -43,7 +43,7 @@ struct Criterion {
         }
     }
 
-    func matches(_ value: CellValue) -> Bool {
+    package func matches(_ value: CellValue) -> Bool {
         switch sign {
         case "=": isEqual(value)
         case "<>": !isEqual(value)

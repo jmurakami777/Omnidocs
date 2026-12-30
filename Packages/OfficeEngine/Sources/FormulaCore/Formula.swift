@@ -37,7 +37,7 @@ public enum FormulaProblem: Error, Hashable, Sendable {
     case array
 }
 
-struct FormulaParser {
+package struct FormulaParser {
     private static let deepest = 200
 
     private let tokens: [FormulaToken]
@@ -45,7 +45,7 @@ struct FormulaParser {
     private var depth = 0
 
     /// - Parameter text: without the "=" in front.
-    static func formula(_ text: String) throws(FormulaProblem) -> Formula {
+    package static func formula(_ text: String) throws(FormulaProblem) -> Formula {
         var parser = FormulaParser(tokens: FormulaScanner.tokens(of: text))
         let formula = try parser.comparison()
         parser.skipSpace()

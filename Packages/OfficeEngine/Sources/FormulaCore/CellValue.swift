@@ -51,10 +51,10 @@ extension CellValue {
         }
     }
 
-    var isEmpty: Bool { self == .empty }
+    public var isEmpty: Bool { self == .empty }
 
     /// The order of Excel: numbers, texts, FALSE, TRUE. Nil: errors have none.
-    func compared(to other: CellValue) -> Int? {
+    package func compared(to other: CellValue) -> Int? {
         switch (self, other) {
         case (.error, _), (_, .error): nil
         case (.empty, .empty): 0
@@ -90,7 +90,7 @@ extension CellValue {
 
 extension String {
     /// Excel makes no difference between small and capital letters.
-    var folded: String {
+    package var folded: String {
         utf8.allSatisfy { $0 < 128 && !(65...90).contains($0) } ? self : lowercased()
     }
 
