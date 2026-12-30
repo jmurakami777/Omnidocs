@@ -50,7 +50,9 @@ extension XMLElement {
             }
         }
         if lost {
-            if count == 0, !["worksheet", "ext", "extLst"].contains(name) { return nil }
+            // An empty list of comments is allowed, a missing one is not.
+            let canBeEmpty = ["worksheet", "ext", "extLst", "commentList", "ThreadedComments"].contains(name)
+            if count == 0, !canBeEmpty { return nil }
             if new["count"] != nil { new["count"] = "\(count)" }
         }
         new.children = kept

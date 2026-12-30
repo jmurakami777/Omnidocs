@@ -212,10 +212,7 @@ extension Workbook {
         guard isChanged else { return }
         for kind in ["comments", "threadedComment"] {
             for comments in links.all(kind).compactMap(\.part) {
-                try self.change(comments) { root in
-                    // An empty list is allowed, a missing one is not.
-                    root.moved(by: change, in: name, movesAreas: true) ?? root.withoutComments
-                }
+                try self.change(comments) { $0.moved(by: change, in: name, movesAreas: true) }
             }
         }
         for boxes in links.all("vmlDrawing").compactMap(\.part) {
@@ -315,13 +312,6 @@ extension XMLElement {
             return .element(column)
         }
         return setting(new)
-    }
-
-    /// For the comments of a sheet.
-    fileprivate var withoutComments: XMLElement {
-        guard var list = first("commentList") else { return self }
-        list.children = []
-        return setting(list)
     }
 
     /// Without everything that needs another part of the file.

@@ -103,7 +103,7 @@ struct WorkbookFileTests {
         #expect(text.contains("cm=\"7\"") && text.contains("urn:new") && text.contains("A2&gt;$A$2"))
         #expect(text.contains("<v>1</v>") && !text.contains("t=\"shared\""))
         let texts = try #require(try package.xml(of: PartName("/xl/sharedStrings.xml")))
-        #expect(texts.all("si").count == 3 && texts.all("si")[1].first("rPh") != nil)
+        #expect(texts.all("si").count == 4 && texts.all("si")[1].first("rPh") != nil)
         #expect(again.formula("B4") == "A4*$A$2")
     }
 

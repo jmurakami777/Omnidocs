@@ -13,13 +13,13 @@ struct RowFittingTests {
         var book = try Workbook.with(["A1": "Täze Aşgabat şäheri barada maglumat", "A2": "b", "A3": "c"])
         try book.change(look: .wraps(true), in: [range("A1")], of: 1)
         book.fit(rows: 0...2, of: 1, height)
-        #expect(book.sheets[0].rowAxis().size(of: 0) == 64 && book.sheets[0].rowAxis().size(of: 1) == 15)
+        #expect(book.sheets[0].rowAxis.size(of: 0) == 64 && book.sheets[0].rowAxis.size(of: 1) == 15)
         try book.type("a", into: cell("A1"), of: 1)
         try book.change(look: .fontSize(20), in: [range("A2")], of: 1)
         try book.setHeight(33, ofRows: 2...2, of: 1)
         try book.change(look: .fontSize(20), in: [range("A3")], of: 1)
         book.fit(rows: 0...2, of: 1, height)
-        let axis = book.sheets[0].rowAxis()
+        let axis = book.sheets[0].rowAxis
         #expect([0, 1, 2].map(axis.size(of:)) == [18, 30, 33])
     }
 
@@ -28,10 +28,10 @@ struct RowFittingTests {
         try book.change(look: .fontSize(30), in: [range("A1")], of: 1)
         var known = book
         book.fitUnknownRows(height)
-        #expect(book.sheets[0].rowAxis().size(of: 0) == 44)
+        #expect(book.sheets[0].rowAxis.size(of: 0) == 44)
         try known.setHeight(20, ofRows: 1...1, isFixed: false, of: 1)
         known.fitUnknownRows(height)
-        #expect(known.sheets[0].rowAxis().size(of: 0) == 15)
+        #expect(known.sheets[0].rowAxis.size(of: 0) == 15)
     }
 
     @Test func addsUpWhatIsChosen() throws {

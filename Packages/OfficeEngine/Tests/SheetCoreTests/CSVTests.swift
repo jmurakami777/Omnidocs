@@ -43,6 +43,6 @@ struct CSVTests {
         var book = try CSVReader.workbook(text, CSVForm(of: text), sheetName: "Sanaw")
         #expect(book["A1"] == .number(1.5))
         try book.type("3.75", into: cell("A1"), of: 1)
-        #expect(String(decoding: try book.csv(of: 1, CSVForm(of: text)), as: UTF8.self) == "3,8;2,25\n")
+        #expect(String(decoding: try book.csv(of: 1, CSVForm(of: text)), as: UTF8.self) == "3,75;2,25\n")
     }
 }

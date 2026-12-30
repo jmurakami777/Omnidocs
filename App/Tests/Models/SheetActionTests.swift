@@ -22,7 +22,7 @@ struct SheetActionTests {
             path: FilePath(.workspace, ["Budget.xlsx"]), folder: FilePath(), library: test.library,
             jobs: JobCenter(), questions: Prompt(pause: .zero)
         )
-        let model = SheetModel(file: file, height: TestLibrary.textHeight)
+        let model = SheetModel(file: file, measure: TestLibrary.sheetMeasure)
         await model.open()
         try #require(model.phase == .ready)
         return model
@@ -121,6 +121,9 @@ struct SheetActionTests {
         #expect(model.shown?.columns.size(of: 1) == 0)
         try choose("A:D", model)
         await model.unhide(.columns)
+        await model.fitColumns(0...3)
+        // "Гостиница" has nine letters.
+        #expect(model.shown?.columns.size(of: 0) ?? 0 > 50)
         #expect(model.shown?.columns.size(of: 1) ?? 0 > 0)
         await model.toggleFreeze()
         #expect(!model.isFrozen)

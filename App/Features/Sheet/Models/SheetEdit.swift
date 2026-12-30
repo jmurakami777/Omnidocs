@@ -103,7 +103,7 @@ extension SheetModel {
             file.problem = error.localizedDescription
             return nil
         }
-        let isBack = id == sheetID, isSame = text == book.typed(cell, of: id), height = height
+        let isBack = id == sheetID, isSame = text == book.typed(cell, of: id), height = measure.height
         self.edit = nil
         if isBack { move(direction) }
         return Task {

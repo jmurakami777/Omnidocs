@@ -11,7 +11,7 @@ struct SheetGeometryTests {
         try book.type("1", into: cell("B2"), of: 1)
         try change(&book)
         let sheet = book.sheets[0]
-        var geometry = SheetGeometry(columns: sheet.columnAxis, rows: sheet.rowAxis(), frozen: sheet.frozen)
+        var geometry = SheetGeometry(columns: sheet.columnAxis, rows: sheet.rowAxis, frozen: sheet.frozen)
         geometry.size = CGSize(width: 334, height: 326)
         return geometry
     }
@@ -51,7 +51,7 @@ struct SheetGeometryTests {
         var geometry = try geometry()
         #expect(geometry.offset(toShow: cell("A20")) == .zero)
         #expect(geometry.offset(toShow: cell("A21")) == CGPoint(x: 0, y: 15))
-        #expect(geometry.offset(toShow: cell("H1")).x == 8 * 48 - 300)
+        #expect(geometry.offset(toShow: cell("H1")).x == 84.0)
         geometry.offset = CGPoint(x: 480, y: 0)
         #expect(geometry.offset(toShow: cell("B1")).x == 48)
         let content = geometry.content(for: (rows: 10, columns: 3), area("A1"))
@@ -75,7 +75,7 @@ struct SheetGeometryTests {
         var book = Workbook()
         try book.type("1", into: cell("A1"), of: 1)
         try book.setHeight(0, ofRows: 1...1, of: 1)
-        let sheet = book.sheets[0], columns = sheet.columnAxis, rows = sheet.rowAxis()
+        let sheet = book.sheets[0], columns = sheet.columnAxis, rows = sheet.rowAxis
         var selection = SheetSelection(area("A1:B3"), in: sheet), cells: [String] = []
         for _ in 0..<4 {
             selection = selection.advanced(.down, in: sheet, columns, rows)
@@ -89,18 +89,16 @@ struct SheetGeometryTests {
 
     // MARK: Texts
 
-    private func plan(_ range: String, _ change: (inout Workbook) throws -> Void) throws -> SheetCellPlan {
+    private func plan(_ range: String, _ change: (inout Workbook) throws -> Void) async throws -> SheetCellPlan {
         var book = Workbook()
         try change(&book)
-        let sheet = book.sheets[0]
+        let shown = ShownSheet(await WorkbookEngine(book).state, id: 1)
         // Each letter is 6 points wide.
-        return SheetCellPlan(
-            area(range), of: 1, in: book, columns: sheet.columnAxis, rows: sheet.rowAxis()
-        ) { text, _ in Double(text.count) * 6 }
+        return SheetCellPlan(area(range), of: shown) { text, _ in Double(text.count) * 6 }
     }
 
-    @Test func longTextsUseEmptyCells() throws {
-        let plan = try plan("A1:F3") { book in
+    @Test func longTextsUseEmptyCells() async throws {
+        let plan = try await plan("A1:F3") { book in
             try book.type("Türkmenistanyň paýtagty", into: cell("A1"), of: 1)
             try book.type("Türkmenistanyň paýtagty", into: cell("A2"), of: 1)
             try book.type("1", into: cell("B2"), of: 1)
@@ -112,17 +110,17 @@ struct SheetGeometryTests {
         #expect(plan.pieces.map(\.side) == [.left, .left, .right, .right])
     }
 
-    @Test func longTextsReachIntoTheNextPart() throws {
+    @Test func longTextsReachIntoTheNextPart() async throws {
         let change: (inout Workbook) throws -> Void = { book in
             try book.type("Türkmenistanyň paýtagty", into: cell("A1"), of: 1)
             try book.type("123", into: cell("A2"), of: 1)
         }
-        #expect(try plan("C1:F3", change).pieces.map(\.cell) == [cell("A1")])
-        #expect(try plan("D1:F3", change).pieces.isEmpty)
+        let near = try await plan("C1:F3", change), far = try await plan("D1:F3", change)
+        #expect(near.pieces.map(\.cell) == [cell("A1")] && far.pieces.isEmpty)
     }
 
-    @Test func numbersAreNeverCut() throws {
-        let plan = try plan("A1:F9") { book in
+    @Test func numbersAreNeverCut() async throws {
+        let plan = try await plan("A1:F9") { book in
             try book.type("=1/3", into: cell("A1"), of: 1)
             try book.type("1234567890123", into: cell("A2"), of: 1)
             try book.type("1234567.89", into: cell("A3"), of: 1)
@@ -131,18 +129,19 @@ struct SheetGeometryTests {
             try book.type("5", into: cell("A5"), of: 1)
             try book.change(look: .format("[Red]0"), in: [area("A5")], of: 1)
         }
-        #expect(plan.pieces.map(\.text) == ["#######", "#######", "0.00001", "5"] || plan.pieces.count == 4)
+        #expect(plan.pieces.map(\.text) == ["0.33333", "1.2E+12", "#######", "1.2E-05", "5"])
         #expect(plan.pieces.last?.color == 0xFF0000)
     }
 
-    @Test func showsMergedCellsAsOne() throws {
-        let plan = try plan("B2:C3") { book in
+    @Test func showsMergedCellsAsOne() async throws {
+        let plan = try await plan("B2:C3") { book in
             try book.type("Söz", into: cell("A1"), of: 1)
             try book.merge(area("A1:C2"), of: 1)
             try book.change(look: .fill(.rgb(0xFF00FF)), in: [area("A1:C2")], of: 1)
             try book.change(look: .fill(.rgb(0x00FF00)), in: [area("3:3")], of: 1)
         }
         #expect(plan.pieces.map(\.box) == [SheetBox(x: 0, y: 0, width: 144, height: 30)])
+        #expect(plan.mergedBoxes == plan.pieces.map(\.box))
         #expect(plan.fills.filter { $0.color == 0xFF00FF }.count == 1)
         #expect(plan.fills.filter { $0.color == 0x00FF00 }.map(\.box.x) == [48, 96])
     }

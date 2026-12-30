@@ -88,6 +88,9 @@ extension SheetChart.Series {
         let shape = xml.first("c:spPr")
         let fill = shape?.first("a:solidFill") ?? shape?.at("a:ln", "a:solidFill")
         color = SheetColor(drawing: fill?.elements.first)
+        // Every series gets the next color of the file by itself.
+        let number = xml.first("c:idx")?["val"].flatMap { Int($0) } ?? 0
+        if color == .theme(4 + number % 6, tint: 0) { color = nil }
     }
 }
 

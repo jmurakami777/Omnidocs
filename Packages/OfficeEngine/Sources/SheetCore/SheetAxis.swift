@@ -107,12 +107,11 @@ extension Sheet {
         )
     }
 
-    /// - Parameter fitting: the heights that rows without an own one need for their text.
-    public func rowAxis(fitting: [Int: Double] = [:]) -> SheetAxis {
+    public var rowAxis: SheetAxis {
         let standard = standardRowHeight
         var sizes: [(indices: ClosedRange<Int>, size: Double)] = []
         grid.forEachRow { number, row in
-            let size = isHidden(row) ? 0 : height(of: row) ?? fitting[number] ?? standard
+            let size = isHidden(row) ? 0 : height(of: row) ?? standard
             guard size != standard else { return }
             if let last = sizes.last, last.size == size, last.indices.upperBound == number - 1 {
                 sizes[sizes.count - 1].indices = last.indices.lowerBound...number

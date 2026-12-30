@@ -60,7 +60,7 @@ extension HubModel {
             return .word(WordModel(file: document, preferences: word))
         }
         if Self.sheetExtensions.contains(fileExtension) || SheetModel.textExtensions.contains(fileExtension) {
-            return .sheet(SheetModel(file: document, height: textHeight))
+            return .sheet(SheetModel(file: document, measure: sheetMeasure))
         }
         if fileExtension == FormFile.fileExtension { return .form(FormModel(file: document)) }
         return nil

@@ -12,6 +12,11 @@ struct ShownSheet: Sendable {
     let columns, rows: SheetAxis
     let objects: [SheetObject]
     let filters: [SheetFilter]
+    /// They stand in the file as text, so they are read only once.
+    let merges: [CellRange]
+    let columnRuns: [Sheet.ColumnRun]
+    /// The numbers of the charts, by the number of the object.
+    let charts: [Int: SheetChartData]
 
     var book: Workbook { state.book }
 
@@ -20,16 +25,32 @@ struct ShownSheet: Sendable {
         self.state = state
         self.sheet = sheet
         columns = sheet.columnAxis
-        rows = sheet.rowAxis()
+        rows = sheet.rowAxis
         // A damaged drawing does not keep anybody from working with the cells.
         objects = (try? state.book.objects(of: sheet.id)) ?? []
         filters = sheet.filters
+        merges = sheet.merges
+        columnRuns = sheet.columnRuns
+        var charts: [Int: SheetChartData] = [:]
+        for object in objects {
+            if case .chart(let chart) = object.content {
+                charts[object.id] = state.book.data(of: chart, on: sheet.id)
+            }
+        }
+        self.charts = charts
     }
 
     /// Measuring a large sheet takes a moment.
     nonisolated static func measured(_ state: WorkbookEngine.State, id: Int) async -> ShownSheet {
         ShownSheet(state, id: id)
     }
+}
+
+/// How much room texts need with the fonts of this device.
+struct SheetMeasure: Sendable {
+    let height: TextHeight
+    /// In one line.
+    let width: @Sendable (String, CellLook) -> Double
 }
 
 /// An Excel or CSV file on the screen.
@@ -42,8 +63,7 @@ final class SheetModel {
     }
 
     let file: DocumentFile
-    /// How high a text is with the fonts of this device.
-    @ObservationIgnored let height: TextHeight
+    @ObservationIgnored let measure: SheetMeasure
     private(set) var phase = Phase.opening
     /// Nil for an Excel file. A text file can only keep the values of one sheet.
     private(set) var form: CSVForm?
@@ -66,9 +86,9 @@ final class SheetModel {
     /// Changes come one after the other, in the order in which the user has made them.
     @ObservationIgnored private var last: Task<Void, Never>?
 
-    init(file: DocumentFile, height: @escaping TextHeight) {
+    init(file: DocumentFile, measure: SheetMeasure) {
         self.file = file
-        self.height = height
+        self.measure = measure
         file.source = self
     }
 
@@ -78,7 +98,7 @@ final class SheetModel {
         guard engine == nil else { return }
         phase = .opening
         do {
-            let copy = try await file.makeCopy(), url = try copy.file(), height = height
+            let copy = try await file.makeCopy(), url = try copy.file(), height = measure.height
             let isText = Self.textExtensions.contains(FileName.split(file.name).fileExtension.lowercased())
             let (engine, form) = try await file.jobs.run("Opening \"\(file.name)\"") { _ in
                 defer { withExtendedLifetime(copy) {} }

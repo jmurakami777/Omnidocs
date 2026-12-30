@@ -2,7 +2,6 @@ import ArchiveCore
 import Foundation
 import Observation
 import PDFCore
-import SheetCore
 import StorageCore
 
 /// One window of the file hub: where the user is, and everything that can be done with files there.
@@ -52,19 +51,19 @@ final class HubModel {
     let pdf: PDFContext
     let word: WordPreferences
     /// Excel files need it to make rows as high as their texts.
-    let textHeight: TextHeight
+    let sheetMeasure: SheetMeasure
     /// An open document has questions of its own.
     let pdfQuestions = Prompt<PDFQuestion, PDFAnswer>()
 
     init(
         library: any FileLibrary, tools: any ArchiveTools, pdf: PDFContext, word: WordPreferences, jobs: JobCenter,
-        textHeight: @escaping TextHeight, start: FilePath = FilePath()
+        sheetMeasure: SheetMeasure, start: FilePath = FilePath()
     ) {
         self.library = library
         self.jobs = jobs
         self.pdf = pdf
         self.word = word
-        self.textHeight = textHeight
+        self.sheetMeasure = sheetMeasure
         archives = ArchiveContext(library: library, tools: tools, jobs: jobs)
         show(start)
     }

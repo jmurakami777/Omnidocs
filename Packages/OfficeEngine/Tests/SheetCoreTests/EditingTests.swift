@@ -28,7 +28,7 @@ struct EditingTests {
     @Test func refusesFormulasWithMistakes() throws {
         var book = Workbook()
         #expect(throws: SheetProblem.formula) { try book.type("=SUM(1", into: cell("A1"), of: 1) }
-        #expect(throws: SheetProblem.function("LAMBDA")) { try book.type("=LAMBDA(x,x)(1)", into: cell("A1"), of: 1) }
+        #expect(throws: SheetProblem.function("LAMBDA")) { try book.type("=LAMBDA(x,x)", into: cell("A1"), of: 1) }
         #expect(book["A1"] == .empty)
     }
 

@@ -101,7 +101,7 @@ struct ChartTests {
         try book.add(try book.chart(.columns, from: range("A1:C4"), of: 1), to: 1, at: place)
         try book.insert(.rows, at: 0, count: 2, in: 1)
         try book.rename(1, to: "Täze ýyl")
-        let object = try #require(try book.objects(of: 1).first), chart = try #require(chart(object))
+        let object = try #require(try book.objects(of: 1).first), chart = try #require(self.chart(object))
         #expect(chart.series.first?.values == "'Täze ýyl'!$B$4:$B$6" && object.place.start.cell == cell("E4"))
         #expect(book.data(of: chart, on: 1).series.map(\.name) == ["Söwda", "Расходы"])
     }
@@ -145,10 +145,9 @@ struct SheetAxisTests {
         try book.type("1", into: cell("A1048576"), of: 1)
         try book.setHeight(40, ofRows: 9...11, of: 1)
         try book.setHeight(0, ofRows: 20...29, of: 1)
-        let sheet = try #require(book.sheet(1)), axis = sheet.rowAxis()
+        let sheet = try #require(book.sheet(1)), axis = sheet.rowAxis
         #expect(axis.start(of: 12) == 255 && axis.start(of: 30) == 375)
         #expect(axis.index(at: axis.length - 1) == CellPosition.rows - 1)
-        #expect(sheet.rowAxis(fitting: [0: 50]).start(of: 1) == 50)
     }
 
     @Test func placesFollowTheirCells() {

@@ -46,9 +46,11 @@ struct TestLibrary {
 @MainActor
 extension TestLibrary {
     /// As if each letter was half as wide as high.
-    nonisolated static let textHeight: TextHeight = { text, look, width in
+    nonisolated static let sheetMeasure = SheetMeasure { text, look, width in
         let lines = width.map { (Double(text.count) * look.fontSize / 2 / $0).rounded(.up) } ?? 1
         return max(lines, 1) * look.fontSize * 1.3
+    } width: { text, look in
+        Double(text.count) * look.fontSize / 2
     }
 
     func hub(start: FilePath = FilePath()) throws -> HubModel {
@@ -56,7 +58,7 @@ extension TestLibrary {
         let store = try #require(UserDefaults(suiteName: "Tests-\(UUID().uuidString)"))
         return HubModel(
             library: library, tools: Archiver(), pdf: try pdf(jobs: jobs), word: WordPreferences(store: store),
-            jobs: jobs, textHeight: Self.textHeight, start: start
+            jobs: jobs, sheetMeasure: Self.sheetMeasure, start: start
         )
     }
 

@@ -48,7 +48,10 @@ public struct CSVWriter: Sendable {
         return quoted(guardsAgainstFormulas && Self.looksLikeFormula(text) ? "'" + text : text)
     }
 
-    func quoted(number: String) -> String { quoted(number) }
+    /// With a semicolon between the fields, "1,5" needs no quotation marks.
+    func quoted(number: String) -> String {
+        number.contains(separator.rawValue) ? "\"" + number + "\"" : number
+    }
 
     /// A single sign that no text may have, and Excel does not recognise UTF-8 any more: all letters of the file
     /// are wrong, and all columns become one.

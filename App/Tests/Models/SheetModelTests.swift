@@ -27,7 +27,7 @@ struct SheetModelTests {
             path: FilePath(.workspace, [name]), folder: FilePath(), library: test.library, jobs: JobCenter(),
             questions: Prompt(pause: .zero)
         )
-        let model = SheetModel(file: file, height: TestLibrary.textHeight)
+        let model = SheetModel(file: file, measure: TestLibrary.sheetMeasure)
         await model.open()
         try #require(model.phase == .ready)
         return model
@@ -145,7 +145,7 @@ struct SheetModelTests {
         #expect(!model.canHaveSheets && model.form?.separator == .semicolon)
         await type("=B2*2", into: "C2", model)
         try await model.file.save()
-        #expect(try test.text("Прайс.csv") == "\u{FEFF}Ady;Baha;\n007;1,5;3\nÝüpek;20;\n")
+        #expect(try test.text("Прайс.csv") == "\u{FEFF}Ady;Baha\n007;1,5;3\nÝüpek;20\n")
         await model.export(as: .xlsx)
         let book = try Workbook(url("Прайс.xlsx"))
         #expect(book.sheets[0].grid[cell("C2")]?.formula?.text == "B2*2")
@@ -155,7 +155,7 @@ struct SheetModelTests {
         let model = try await open(["A1": "Ady", "B1": "007", "A2": "Ä, b", "B2": "2"])
         await model.export(as: .csv(.semicolon))
         #expect(try await test.names().contains("Býujet.csv"))
-        #expect(try test.text("Býujet.csv").contains("Ä, b;2"))
+        #expect(try test.text("Býujet.csv").contains("\"Ä, b\";2"))
     }
 
     @Test func explainsWhatItCannotOpen() async throws {

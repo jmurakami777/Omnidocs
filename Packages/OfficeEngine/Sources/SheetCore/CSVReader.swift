@@ -30,7 +30,8 @@ public struct CSVForm: Hashable, Sendable {
         if let named = CSVReader.namedSeparator(start) {
             separator = named
         } else {
-            let scores = CSVWriter.Separator.allCases.map { ($0, Self.score($0, start)) }
+            let isCut = start.utf8.count < text.utf8.count
+            let scores = CSVWriter.Separator.allCases.map { ($0, Self.score($0, start, isCut: isCut)) }
             separator = scores.max { $0.1 < $1.1 }.flatMap { $0.1 > 0 ? $0.0 : nil } ?? .comma
         }
         guard separator != .comma else { return }
@@ -41,13 +42,16 @@ public struct CSVForm: Hashable, Sendable {
     }
 
     /// Many columns, and the same number in each line, speak for a sign.
-    private static func score(_ separator: CSVWriter.Separator, _ text: String) -> Double {
-        let counts = CSVReader.rows(text, separator, limit: 50).dropLast().map(\.count)
-        let lines = counts.isEmpty ? CSVReader.rows(text, separator, limit: 50).map(\.count) : counts
+    private static func score(_ separator: CSVWriter.Separator, _ text: String, isCut: Bool) -> Double {
+        var lines = CSVReader.rows(text, separator, limit: 50).map(\.count)
+        // Only a part of the last line may be there.
+        if isCut, lines.count > 1 { lines.removeLast() }
         guard let most = lines.max(), most > 1 else { return 0 }
         let usual = Dictionary(grouping: lines) { $0 }.max { ($0.value.count, $0.key) < ($1.value.count, $1.key) }
         guard let usual, usual.key > 1 else { return 0.1 }
-        return Double(usual.value.count) / Double(lines.count) + Double(min(usual.key, 50)) / 1_000
+        // In "1,5;2,5" the commas belong to the numbers.
+        let columns = Double(min(usual.key, 50)) * (separator == .comma ? 0.5 : 1)
+        return Double(usual.value.count) / Double(lines.count) + columns / 1_000
     }
 }
 
@@ -152,7 +156,11 @@ public enum CSVReader {
         guard let first = field.utf8.first, first == 45 || (48...57).contains(first), field.utf8.count < 32 else {
             return nil
         }
-        let text = form.hasDecimalComma ? swapped(field) : field
+        var text = field
+        // "01.02.2027" is a date, also where numbers have a comma.
+        if form.hasDecimalComma, field.utf8.count(where: { $0 == 46 }) != 2 || NumberText.read(field) == nil {
+            text = swapped(field)
+        }
         guard let reading = NumberText.read(text) else { return nil }
         let code: String
         if let format = reading.format, NumberFormat(format).isTime {

@@ -47,27 +47,26 @@ struct SheetCellPlan {
     private(set) var pieces: [Piece] = []
     private(set) var fills: [Fill] = []
     private(set) var lines: [Line] = []
+    /// Merged cells hide the lines of the grid under them.
+    private(set) var mergedBoxes: [SheetBox] = []
 
     private let book: Workbook
     private let sheet: Sheet
     private let columns, rows: SheetAxis
     private let runs: [Sheet.ColumnRun]
-    /// All of the sheet, and those that this part shows.
-    private let allMerges, merges: [CellRange]
+    /// Those in the same rows, and those that this part shows.
+    private let nearMerges, merges: [CellRange]
     private let width: Width
 
-    init(
-        _ range: CellRange, of id: Int, in book: Workbook, columns: SheetAxis, rows: SheetAxis, width: @escaping Width
-    ) {
-        self.book = book
-        self.columns = columns
-        self.rows = rows
+    init(_ range: CellRange, of shown: ShownSheet, width: @escaping Width) {
+        book = shown.book
+        sheet = shown.sheet
+        columns = shown.columns
+        rows = shown.rows
+        runs = shown.columnRuns
         self.width = width
-        let sheet = book.sheet(id) ?? book.sheets[0]
-        self.sheet = sheet
-        runs = sheet.columnRuns
-        allMerges = sheet.merges
-        merges = allMerges.filter { $0.overlap(range) != nil }
+        nearMerges = shown.merges.filter { $0.rows.overlaps(range.rows) }
+        merges = nearMerges.filter { $0.overlap(range) != nil }
         addColumns(range)
         sheet.grid.forEachRow(in: range.rows) { number, row in
             if rows.size(of: number) > 0 { add(row, number, range) }
@@ -83,7 +82,7 @@ struct SheetCellPlan {
         )
     }
 
-    private func isMerged(_ cell: CellPosition) -> Bool { allMerges.contains { $0.contains(cell) } }
+    private func isMerged(_ cell: CellPosition) -> Bool { nearMerges.contains { $0.contains(cell) } }
 
     // MARK: Colors and lines
 
@@ -146,6 +145,7 @@ struct SheetCellPlan {
     private mutating func add(_ merged: CellRange) {
         let look = book.styles[look: sheet.look(at: merged.start)], box = box(merged)
         guard box.width > 0, box.height > 0 else { return }
+        mergedBoxes.append(box)
         var frame = look
         // The lines on the other side belong to the last cell.
         let end = book.styles[look: sheet.look(at: merged.end)]
@@ -199,8 +199,8 @@ struct SheetCellPlan {
 
     /// Without a format, a number loses the digits behind the point for which there is no room.
     private func shortened(_ text: String, _ number: Double, _ look: CellLook, _ room: Double) -> String {
-        guard width(text, look) > room, text.contains(".") || text.contains("E") else { return text }
-        let isLarge = text.contains("E")
+        guard width(text, look) > room else { return text }
+        let isLarge = text.contains("E") || !text.contains(".")
         for digits in stride(from: 9, through: 0, by: -1) {
             let zeros = digits > 0 ? "." + String(repeating: "#", count: digits) : ""
             let code = isLarge ? "0" + zeros.replacing("#", with: "0") + "E+00" : "0" + zeros

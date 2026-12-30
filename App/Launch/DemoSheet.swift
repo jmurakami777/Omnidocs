@@ -37,9 +37,11 @@ enum DemoSheet {
         let other = book.addSheet(named: "Делегация")
         try book.type("Türkmençe mysal: ä, ç, ž, ň, ö, ş, ü, ý. Пример текста. 예시 문서입니다.", into: cell("A1"), of: other)
         try book.type("='Býujet'!F8/2", into: cell("B3"), of: other)
-        var chart = try book.chart(.columns, from: area("F1:F6"), of: 1)
-        chart.title = "Total"
-        chart.series[0].categories = "'Býujet'!$A$2:$A$6"
+        // The formulas have no values before the app calculates them.
+        let totals = SheetChart.Series(
+            values: "'Býujet'!$F$2:$F$6", categories: "'Býujet'!$A$2:$A$6", name: "'Býujet'!$F$1"
+        )
+        let chart = SheetChart(kind: .columns, title: "Total", series: [totals])
         let corner = SheetObject.Place.Corner(cell: cell("B10"))
         try book.add(chart, to: 1, at: SheetObject.Place(start: corner, size: .to(.init(cell: cell("F24")))))
         try book.write(to: url)

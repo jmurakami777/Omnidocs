@@ -12,7 +12,7 @@ extension SheetModel {
     // MARK: Look
 
     func format(_ change: LookChange) async {
-        let range = selection.range, id = sheetID, height = height
+        let range = selection.range, id = sheetID, height = measure.height
         await self.change("Format") { book in
             try book.change(look: change, in: [range], of: id)
             switch change {
@@ -47,7 +47,7 @@ extension SheetModel {
     // MARK: Content
 
     func clear(_ clearing: Workbook.Clearing = .content) async {
-        let range = selection.range, id = sheetID, height = height
+        let range = selection.range, id = sheetID, height = measure.height
         await change("Clear") { book in
             try book.clear(clearing, in: [range], of: id)
             book.fit(rows: range.rows, of: id, height)
@@ -94,7 +94,7 @@ extension SheetModel {
 
     /// - Parameter text: from another app. Nil: what was copied here.
     func paste(_ text: String?, _ what: Pasting = .all) async {
-        let target = selection.range, id = sheetID, height = height, clip = text == nil ? clip : nil
+        let target = selection.range, id = sheetID, height = measure.height, clip = text == nil ? clip : nil
         let area = await change("Paste") { book -> CellRange? in
             let area: CellRange? = if let text {
                 try book.paste(texts: CSVReader.copied(text), at: target.start, of: id)
@@ -121,7 +121,7 @@ extension SheetModel {
 
     func delete(_ axis: ReferenceChange.Axis) async {
         let range = selection.range, id = sheetID, lines = axis == .rows ? range.rows : range.columns
-        let done = await change(axis == .rows ? "Delete rows" : "Delete columns") { book in
+        let done: Void? = await change(axis == .rows ? "Delete rows" : "Delete columns") { book in
             try book.delete(axis, at: lines.lowerBound, count: lines.count, in: id)
         }
         if done != nil, let shown { selection = SheetSelection(range.start, in: shown.sheet) }
@@ -139,6 +139,29 @@ extension SheetModel {
                 try book.setHeight(size, ofRows: lines, of: id)
             } else {
                 try book.setWidth(size, ofColumns: lines, of: id)
+            }
+        }
+    }
+
+    /// Makes the chosen columns as wide as their longest text.
+    func fitColumns(_ columns: ClosedRange<Int>) async {
+        let id = sheetID, width = measure.width
+        await change("Column width") { book in
+            guard let sheet = book.sheet(id) else { return }
+            var widest: [Int: Double] = [:], count = 0
+            let used = CellRange(rows: 0...max(sheet.grid.extent.rows - 1, 0), columns: columns)
+            let merges = sheet.merges
+            sheet.grid.forEachCell(in: used) { position, cell in
+                // More would take too long.
+                guard count < 20_000, !cell.value.isEmpty else { return }
+                count += 1
+                let look = book.styles[look: cell.look]
+                if look.wraps || merges.contains(where: { $0.contains(position) }) { return }
+                let room = Double(look.indent) * SheetCellPlan.indent + 2 * Workbook.cellMargin + 4
+                widest[position.column] = max(widest[position.column] ?? 0, width(book.shown(cell), look) + room)
+            }
+            for (column, width) in widest {
+                try book.setWidth(min(width.rounded(.up), 400), ofColumns: column...column, of: id)
             }
         }
     }
