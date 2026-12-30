@@ -6,23 +6,40 @@ final class TemporaryCopy: Hashable, Sendable {
     private let folder: URL
 
     /// `fill` puts the files into an empty folder and returns those that matter.
-    init(_ fill: @Sendable (URL) async throws -> [URL]) async throws {
-        let folder = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString, isDirectory: true)
-        try FileManager.default.createDirectory(
-            at: folder, withIntermediateDirectories: true, attributes: TemporaryCopy.attributes
-        )
-        do {
-            items = try await fill(folder)
-        } catch {
-            TemporaryCopy.remove(folder)
-            throw error
-        }
+    convenience init(_ fill: @Sendable (URL) async throws -> [URL]) async throws {
+        let (folder, items) = try await Self.filled(fill)
+        self.init(items: items, folder: folder)
+    }
+
+    /// The same for work that also has something to tell.
+    static func make<Value: Sendable>(
+        _ fill: @Sendable (URL) async throws -> (items: [URL], value: Value)
+    ) async throws -> (copy: TemporaryCopy, value: Value) {
+        let (folder, result) = try await filled(fill)
+        return (TemporaryCopy(items: result.items, folder: folder), result.value)
+    }
+
+    private init(items: [URL], folder: URL) {
+        self.items = items
         self.folder = folder
     }
 
     deinit {
         TemporaryCopy.remove(folder)
+    }
+
+    private static func filled<Value: Sendable>(
+        _ fill: @Sendable (URL) async throws -> Value
+    ) async throws -> (folder: URL, value: Value) {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: attributes)
+        do {
+            return (folder, try await fill(folder))
+        } catch {
+            remove(folder)
+            throw error
+        }
     }
 
     static func == (left: TemporaryCopy, right: TemporaryCopy) -> Bool { left === right }

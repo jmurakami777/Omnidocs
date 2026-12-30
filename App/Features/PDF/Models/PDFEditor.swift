@@ -279,6 +279,8 @@ final class PDFEditor {
     func value(of field: PDFField) -> PDFFieldValue { contents.form.value(of: field, in: changes) }
 
     func fill(_ field: PDFField, with value: PDFFieldValue) {
+        // Otherwise the next letter would take the place of an older step.
+        if value == self.value(of: field) { return }
         let isTyped = if case .text = value { true } else { false }
         record(changes.setting(value, for: field.name), isNewStep: !isTyped || typedField != field.name)
         if isTyped { typedField = field.name }

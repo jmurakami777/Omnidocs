@@ -28,6 +28,7 @@ done
 pdftotext -layout flat.pdf - | tee flat.txt
 grep -q "Aman Amanow" flat.txt
 grep -q "30.12.2026" flat.txt
+grep -q "Trade" flat.txt
 test "$(pdfinfo merged.pdf | awk '/^Pages:/ {print $2}')" = 6
 test "$(pdfinfo shorter.pdf | awk '/^Pages:/ {print $2}')" = 2
 if pdftotext shorter.pdf - | grep -q "Second page"; then

@@ -3,6 +3,16 @@ import StorageCore
 
 /// For screens that change files.
 extension Library {
+    public func fetch(_ file: URL, into folder: URL) async throws -> URL {
+        // This can take long, so it gets a worker of its own.
+        try await FileWorker().run {
+            try file.withAccess {
+                try Coordination.download(file)
+                return try Coordination.reading(file) { try FileOperations.copy($0, into: folder) }
+            }
+        }
+    }
+
     public func state(of path: FilePath) async throws -> ItemState {
         try await reader.run { [locations] in try FolderListing.state(of: locations.url(of: path)) }
     }

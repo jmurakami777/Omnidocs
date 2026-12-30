@@ -205,7 +205,7 @@ struct PDFPagesTests {
         let start = PDFChanges(pageCount: 3)
         let filled = start.setting(.text("Aman Amanow"), for: "name").setting(.choice("Yes"), for: "agree")
             .setting(.choice("large"), for: "size").setting(.choice("Korea"), for: "country")
-            .setting(.text("30.12.2026"), for: "date")
+            .setting(.text("30.12.2026"), for: "date").setting(.choice("t"), for: "topics")
         let versions = [
             "filled": PDFVersion(file: rich, changes: filled),
             "flat": PDFVersion(file: rich, changes: filled, flattening: .fields),
