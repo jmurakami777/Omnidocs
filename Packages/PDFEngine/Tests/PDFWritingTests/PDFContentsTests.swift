@@ -52,7 +52,7 @@ struct PDFContentsTests {
         #expect(fields["topics"]?.kind == .list([
             PDFField.Option(value: "e", title: "Energy"), PDFField.Option(value: "t", title: "Trade"),
             PDFField.Option(value: "c", title: "Culture"),
-        ], canType: false))
+        ], canType: false, isListBox: true))
         #expect(fields["date"]?.kind == .date(format: "dd.mm.yyyy"))
         #expect(fields["signature"]?.kind == .signature)
         #expect(form.fields.allSatisfy { $0.value.isEmpty })

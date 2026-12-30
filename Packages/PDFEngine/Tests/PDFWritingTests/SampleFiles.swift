@@ -100,3 +100,13 @@ struct PlainDrawing: PDFLookDrawing {
         "BT /F1 \(size) Tf 3 \(y) Td (\(text.filter { $0.isASCII && !"()\\".contains($0) })) Tj ET"
     }
 }
+
+/// The same numbers in every run, so that a failure can be repeated.
+struct Repeatable: RandomNumberGenerator {
+    private var state: UInt64 = 2026
+
+    mutating func next() -> UInt64 {
+        state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+        return state ^ (state >> 29)
+    }
+}

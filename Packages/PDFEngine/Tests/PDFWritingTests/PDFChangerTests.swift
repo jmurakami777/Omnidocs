@@ -39,7 +39,8 @@ struct PDFChangerTests {
 
     /// One mark of every kind.
     private static let marks: [PDFMark] = {
-        let line = PDFArea(x: 72, y: 700, width: 200, height: 14), box = PDFArea(x: 300, y: 300, width: 80, height: 40)
+        let line = PDFArea(x: 72, y: 700, width: 200, height: 14)
+        let box = PDFArea(x: 300, y: 300, width: 80, height: 40)
         let contents: [(PDFMark.Content, PDFArea)] = [
             (.highlight([line, line.moved(x: 0, y: -20)]), line.united(with: line.moved(x: 0, y: -20))),
             (.underline([line]), line), (.strikeout([line]), line),

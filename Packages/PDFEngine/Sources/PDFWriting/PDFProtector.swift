@@ -14,7 +14,7 @@ public struct PDFProtector: PDFProtecting {
     ) async throws {
         try await QpdfWorker().run {
             let password = try Self.openAsOwner(file, password)
-            let opening = passwords.opening ?? "", changing = passwords.changing ?? opening
+            let opening = passwords.opening ?? "", changing = passwords.second
             try QpdfCall.write(target, password, progress) { report, _, context in
                 cqpdf_protect(
                     file.path, password, target.path, opening, changing, passwords.permissions.rawValue,
@@ -40,6 +40,22 @@ public struct PDFProtector: PDFProtecting {
         }
     }
 
+    public func unprotected(_ file: URL, password: String?) async throws -> Data {
+        try await QpdfWorker().run {
+            let size = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+            guard size <= Self.largestInMemory else { throw PDFError.tooMuchMemory }
+            let password = try QpdfCall.open(file, password).password
+            let copies = try QpdfCall.receive(password) { receiver, context in
+                cqpdf_unprotected(file.path, password, receiver, context)
+            }
+            guard let copy = copies.first else { throw PDFError.damaged }
+            return copy
+        }
+    }
+
+    /// While it is copied, the file needs twice its size.
+    private static let largestInMemory = 300_000_000
+
     public func unprotect(
         _ file: URL, password: String?, to target: URL, progress: @escaping PDFProgress
     ) async throws {
@@ -61,7 +77,7 @@ public struct PDFProtector: PDFProtecting {
 
     /// Encryption is proven, not assumed: the finished file is opened again, also without a password.
     private static func isProtected(_ file: URL, with passwords: PDFPasswords) throws -> Bool {
-        let opening = passwords.opening ?? "", changing = passwords.changing ?? opening
+        let opening = passwords.opening ?? "", changing = passwords.second
         if !opening.isEmpty {
             do {
                 _ = try QpdfCall.read(file, "")
@@ -70,7 +86,7 @@ public struct PDFProtector: PDFProtecting {
         }
         let opened = try QpdfCall.read(file, opening), changed = try QpdfCall.read(file, changing)
         return opened?.cipher == .aes256 && opened?.permissions == passwords.permissions
-            && opened?.isOwner == (opening == changing) && changed?.isOwner == true
+            && opened?.isOwner == opening.utf8.elementsEqual(changing.utf8) && changed?.isOwner == true
     }
 }
 

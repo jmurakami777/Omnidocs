@@ -99,9 +99,9 @@ struct PDFScreen: View {
 
     /// The document for the screen, next to the one in which the search runs.
     private func loadDocument() async {
-        guard document == nil, let source = model.source else { return }
+        guard document == nil, let file = model.file as? any PDFDrawing else { return }
         do {
-            document = try await PDFDocument.load(source, password: model.password)
+            document = try await file.document()
         } catch {
             model.problem = error.localizedDescription
         }

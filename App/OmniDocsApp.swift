@@ -1,6 +1,7 @@
 import ArchiveEngine
 import CoreStorage
 import PDFEngine
+import PDFWriting
 import StorageCore
 import SwiftUI
 
@@ -8,7 +9,7 @@ import SwiftUI
 @main
 struct OmniDocsApp: App {
     @State private var launch = LaunchModel(
-        archives: Archiver(), pdf: PDFKitTools(), open: OmniDocsApp.openLibrary
+        archives: Archiver(), pdf: PDFKitTools(protector: PDFProtector()), open: OmniDocsApp.openLibrary
     )
 
     init() {

@@ -1,6 +1,6 @@
 import Foundation
 import PDFCore
-import PDFWriting
+@testable import PDFWriting
 import Testing
 
 struct PDFProtectorTests {
@@ -66,6 +66,26 @@ struct PDFProtectorTests {
         try await protector.protect(plain, password: nil, with: PDFPasswords(opening: "a"), to: target) { _ in }
         let protection = try await protector.protection(of: target, password: "a")
         #expect(protection == PDFProtection(cipher: .aes256, permissions: .all, isOwner: true))
+    }
+
+    /// Apple's apps know the password only with its letters taken apart, so the file has it in both forms.
+    @Test func oneFileOpensInAllApps() async throws {
+        let password = "A\u{E7}ar \u{D55C}"
+        try await protector.protect(plain, password: nil, with: PDFPasswords(opening: password), to: target) { _ in }
+        #expect(try QpdfCall.read(target, password)?.isOwner == false)
+        #expect(try QpdfCall.read(target, PDFPassword.apart(password))?.isOwner == true)
+        // Whoever knows it may do everything, in whatever form it is typed.
+        for form in [password, PDFPassword.apart(password)] {
+            #expect(try await protector.protection(of: target, password: form)?.isOwner == true)
+        }
+    }
+
+    @Test func readsAProtectedFileIntoTheMemory() async throws {
+        try await protector.protect(plain, password: nil, with: PDFPasswords(opening: "a"), to: target) { _ in }
+        let copy = try await protector.unprotected(target, password: "a")
+        #expect(copy.range(of: Data(SamplePDF.text.utf8)) != nil && copy.range(of: Data("/Encrypt".utf8)) == nil)
+        await #expect(throws: PDFError.wrongPassword) { try await protector.unprotected(target, password: "b") }
+        await #expect(throws: PDFError.passwordRequired) { try await protector.unprotected(target, password: nil) }
     }
 
     @Test func limitsAFileThatEveryoneCanOpen() async throws {
@@ -200,15 +220,5 @@ struct PDFProtectorTests {
         try? FileManager.default.removeItem(at: file)
         let passwords = try PDFPasswords(opening: "Açar 열쇠", changing: "ключ", permissions: .printing)
         try await protector.protect(plain, password: nil, with: passwords, to: file) { _ in }
-    }
-}
-
-/// The same numbers in every run, so that a failure can be repeated.
-private struct Repeatable: RandomNumberGenerator {
-    private var state: UInt64 = 2026
-
-    mutating func next() -> UInt64 {
-        state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
-        return state ^ (state >> 29)
     }
 }

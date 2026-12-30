@@ -7,7 +7,7 @@ public struct PDFPlacedPage: Identifiable, Hashable, Sendable {
         case original(Int)
         /// Of another file that the user has added.
         case file(PDFSourceID, page: Int)
-        case blank
+        case blank(width: Double, height: Double)
     }
 
     public let id: PDFPageID

@@ -58,6 +58,16 @@ public struct PDFPasswords: Hashable, Sendable {
     public let changing: String?
     public let permissions: PDFPermissions
 
+    /// What the file gets as its second password. Without one, it is the first one in the form that Apple's apps
+    /// need, so that these can open the file, too.
+    public var second: String { changing ?? opening.map(PDFPassword.apart) ?? "" }
+
+    /// Whether Apple's apps cannot open the file, because both passwords have a meaning of their own.
+    public var isUnknownToApple: Bool {
+        guard let opening, changing != nil else { return false }
+        return !opening.utf8.elementsEqual(PDFPassword.apart(opening).utf8)
+    }
+
     public init(opening: String?, changing: String? = nil, permissions: PDFPermissions = .all) throws(PDFError) {
         let opening = PDFPassword.prepared(opening), changing = PDFPassword.prepared(changing)
         guard opening != nil || changing != nil else { throw .passwordRequired }
@@ -87,12 +97,18 @@ public enum PDFPassword {
         return prepared.isEmpty ? nil : prepared
     }
 
-    /// Some apps follow the standard, others take a password as it was typed. To open a file, try all of these.
+    /// Some apps follow the standard, others take a password as it was typed, and those of Apple take letters
+    /// apart. To open a file, try all of these.
     public static func forms(of password: String?) -> [String] {
         let typed = password ?? "", prepared = prepared(password) ?? ""
         // Swift takes two forms of the same letter for equal.
-        return typed.utf8.elementsEqual(prepared.utf8) ? [typed] : [typed, prepared]
+        return [typed, prepared, apart(typed)].reduce(into: []) { forms, form in
+            if !forms.contains(where: { $0.utf8.elementsEqual(form.utf8) }) { forms.append(form) }
+        }
     }
+
+    /// "ü" as "u" with two dots. PDFKit knows no other form (seen with iOS 18.6).
+    public static func apart(_ password: String) -> String { password.decomposedStringWithCanonicalMapping }
 
     private static let spaces = CharacterSet.whitespaces
     /// Hyphens at which a line may break, joiners and signs that only choose a variant (RFC 3454, table B.1).

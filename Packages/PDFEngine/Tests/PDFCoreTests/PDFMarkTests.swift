@@ -24,8 +24,9 @@ struct PDFGeometryTests {
         let area = PDFArea(x: 10, y: 10, width: 20, height: 4)
         #expect(area.grown(by: 5) == PDFArea(x: 5, y: 5, width: 30, height: 14))
         #expect(area.grown(by: -5) == PDFArea(x: 15, y: 12, width: 10, height: 0))
-        #expect(area.united(with: PDFArea(x: 0, y: 50, width: 1, height: 1)) == PDFArea(x: 0, y: 10, width: 30, height: 41))
-        #expect(area.intersection(with: PDFArea(x: 25, y: 0, width: 50, height: 50)) == PDFArea(x: 25, y: 10, width: 5, height: 4))
+        let far = PDFArea(x: 0, y: 50, width: 1, height: 1), near = PDFArea(x: 25, y: 0, width: 50, height: 50)
+        #expect(area.united(with: far) == PDFArea(x: 0, y: 10, width: 30, height: 41))
+        #expect(area.intersection(with: near) == PDFArea(x: 25, y: 10, width: 5, height: 4))
         #expect(area.intersection(with: PDFArea(x: 30, y: 0, width: 50, height: 50)) == nil)
     }
 

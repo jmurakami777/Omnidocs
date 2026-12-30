@@ -10,16 +10,20 @@ enum QpdfCall {
 
     // MARK: Reading
 
-    /// Also returns the form of the password that fits.
+    /// Also returns the form of the password that fits. When several do, it is the one that allows more.
     static func open(_ file: URL, _ password: String?) throws -> (protection: PDFProtection?, password: String) {
-        var forms = PDFPassword.forms(of: password)
-        let last = forms.removeLast()
-        for form in forms {
+        var found: (PDFProtection?, String)?, problem = PDFError.wrongPassword
+        for form in PDFPassword.forms(of: password) {
             do {
-                return (try read(file, form), form)
-            } catch PDFError.wrongPassword {}
+                let protection = try read(file, form)
+                if protection?.isOwner != false { return (protection, form) }
+                if found == nil { found = (protection, form) }
+            } catch let error as PDFError where [.wrongPassword, .passwordRequired].contains(error) {
+                problem = error
+            }
         }
-        return (try read(file, last), last)
+        guard let found else { throw problem }
+        return found
     }
 
     /// Nil for a file without protection.

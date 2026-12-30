@@ -74,6 +74,9 @@ QpdfResult cqpdf_unprotect(
     const char *source, const char *password, const char *target, QpdfProgress progress, void *context
 );
 
+/// Sends a copy without protection to the receiver, in one piece.
+QpdfResult cqpdf_unprotected(const char *source, const char *password, QpdfReceiver receiver, void *context);
+
 /// Tells what the file contains: one object {"file": …}, one {"page": …} for every page and one {"field": …} for
 /// every field of a form that has a place on a page. `PDFDescription.swift` knows their entries.
 QpdfResult cqpdf_describe(const char *path, const char *password, QpdfReceiver receiver, void *context);

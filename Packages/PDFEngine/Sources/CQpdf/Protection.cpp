@@ -1,5 +1,7 @@
 #include "Support.hpp"
 
+#include <qpdf/Buffer.hh>
+
 using namespace omni;
 
 namespace {
@@ -70,5 +72,18 @@ QpdfResult cqpdf_unprotect(
         write(*open(source, password), target, progress, context, [](QPDFWriter &writer) {
             writer.setPreserveEncryption(false);
         });
+    });
+}
+
+QpdfResult cqpdf_unprotected(const char *source, const char *password, QpdfReceiver receiver, void *context) {
+    return attempt([&] {
+        auto pdf = open(source, password);
+        QPDFWriter writer(*pdf);
+        writer.setOutputMemory();
+        writer.setStreamDataMode(qpdf_s_preserve);
+        writer.setPreserveEncryption(false);
+        writer.write();
+        const auto copy = writer.getBufferSharedPointer();
+        if (!receiver(context, reinterpret_cast<const char *>(copy->getBuffer()), copy->getSize())) throw Stopped();
     });
 }

@@ -21,7 +21,8 @@ public struct PDFChanger: PDFChanging {
         try await QpdfWorker().run { [drawing] in
             let (protection, password) = try QpdfCall.open(version.file, version.password)
             let contents = try Self.contents(of: version.file, password)
-            let recipe = PDFRecipe(version, contents: contents, date: .date(Date()))
+            let passwords = try version.files.mapValues { try QpdfCall.open($0.url, $0.password).password }
+            let recipe = PDFRecipe(version, contents: contents, passwords: passwords, date: .date(Date()))
             let pictures = recipe.looks.isEmpty ? Data() : try drawing.pages(with: recipe.looks)
             let losses = try Self.change(
                 version.file, password, recipe: recipe.value, pictures: pictures, to: target, progress: progress

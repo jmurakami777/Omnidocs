@@ -6,9 +6,12 @@ struct PDFRecipe {
     /// A dictionary with these entries. Whatever counts, counts from 0.
     ///
     /// - `Date`: when the file was changed.
-    /// - `Pages`: one dictionary for each page of the new file, with its old number as `Page`, a `Turn` (clockwise),
-    ///   a `Crop`, the marks to `Drop`, the new and changed `Marks`, a `Layer` of invisible text, and a `Picture`
-    ///   that takes the place of everything.
+    /// - `Files`: the `Path`, the `Password` and the `Title` of every file from which pages are added.
+    /// - `Title`: a name for the first file, when it is merged with others.
+    /// - `Pages`: one dictionary for each page of the new file. It has the number of its `File` (0 is the first one)
+    ///   and its old number as `Page`, or a size as `Blank`. More entries are a `Turn` (clockwise), a `Crop`, the
+    ///   marks to `Drop`, the new and changed `Marks`, a `Layer` of invisible text, and a `Picture` that takes the
+    ///   place of everything.
     /// - `Fields`: the `Objects` of a field and its `Value`.
     /// - `Places`: the `Object` of a place in the form, its `State` and its `Look`.
     /// - `Complete`: every field has a picture now.
@@ -17,11 +20,21 @@ struct PDFRecipe {
     /// Every picture that the recipe names by its number.
     let looks: [PDFLook]
 
-    init(_ version: PDFVersion, contents: PDFContents, date: PDFValue) {
+    /// - Parameter passwords: those of the added files, in the form that opens them.
+    init(_ version: PDFVersion, contents: PDFContents, passwords: [PDFSourceID: String], date: PDFValue) {
         var pictures = Pictures()
         var entries: [String: PDFValue] = ["Date": date]
+        let files = Self.files(of: version)
+        if !files.isEmpty {
+            entries["Files"] = .array(files.map { .dictionary([
+                "Path": .bytes(version.files[$0]?.url.path ?? ""), "Password": .bytes(passwords[$0] ?? ""),
+                "Title": .text(version.files[$0]?.title ?? ""),
+            ]) })
+        }
+        if let title = version.title { entries["Title"] = .text(title) }
         entries["Pages"] = .array(version.changes.pages.map { page in
-            Self.page(page, in: version, contents: contents, date: date, &pictures)
+            let source = Self.source(of: page, files: files)
+            return .dictionary(source.merging(Self.page(page, in: version, contents, date: date, &pictures)) { $1 })
         })
         let form = PDFFormRecipe(version, form: contents.form, needsLooks: contents.needsLooks, &pictures)
         entries.merge(form.entries) { $1 }
@@ -34,14 +47,29 @@ struct PDFRecipe {
         looks = pictures.looks
     }
 
+    /// The files that are really used, in the order of their first pages.
+    private static func files(of version: PDFVersion) -> [PDFSourceID] {
+        version.changes.pages.reduce(into: []) { files, page in
+            if case .file(let id, _) = page.source, !files.contains(id) { files.append(id) }
+        }
+    }
+
+    private static func source(of page: PDFPlacedPage, files: [PDFSourceID]) -> [String: PDFValue] {
+        switch page.source {
+        case .original(let number): ["Page": .integer(number)]
+        case .file(let id, let number):
+            ["File": .integer((files.firstIndex(of: id) ?? -1) + 1), "Page": .integer(number)]
+        case .blank(let width, let height): ["Blank": .numbers([width, height])]
+        }
+    }
+
     private static func page(
-        _ page: PDFPlacedPage, in version: PDFVersion, contents: PDFContents, date: PDFValue,
+        _ page: PDFPlacedPage, in version: PDFVersion, _ contents: PDFContents, date: PDFValue,
         _ pictures: inout Pictures
-    ) -> PDFValue {
+    ) -> [String: PDFValue] {
         var entries: [String: PDFValue] = [:]
         if case .original(let number) = page.source, contents.pages.indices.contains(number) {
             let area = contents.pages[number].area
-            entries["Page"] = .integer(number)
             if let image = version.images[page.id] { entries["Picture"] = pictures.number(of: .image(image, area)) }
             if let words = version.words[page.id] { entries["Layer"] = pictures.number(of: .words(words, area)) }
         }
@@ -54,7 +82,7 @@ struct PDFRecipe {
         if !dropped.isEmpty { entries["Drop"] = .array(dropped.sorted().map(PDFValue.integer)) }
         let written = marks.compactMap { mark(from: $0, date: date, &pictures) }
         if !written.isEmpty { entries["Marks"] = .array(written) }
-        return .dictionary(entries)
+        return entries
     }
 
     /// Marks that every reader draws in its own way have to get a picture before they become a part of the page.

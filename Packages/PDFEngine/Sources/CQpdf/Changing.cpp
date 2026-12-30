@@ -48,12 +48,13 @@ void flatten(Change &change) {
     const auto pages = document.getAllPages();
     // qpdf flattens everything, so the rest is put aside in the meantime.
     std::vector<std::vector<Object>> others;
-    for (const auto &page : pages) {
+    for (const auto &item : pages) {
+        auto page = item.getObjectHandle();
         std::vector<Object> fields, rest;
-        for (const auto &mark : items(page.getObjectHandle().getKey("/Annots"))) {
+        for (const auto &mark : items(page.getKey("/Annots"))) {
             (kind.isNameAndEquals("/All") || isField(mark) ? fields : rest).push_back(mark);
         }
-        page.getObjectHandle().replaceKey("/Annots", Object::newArray(fields));
+        page.replaceKey("/Annots", Object::newArray(fields));
         others.push_back(rest);
     }
     auto &form = QPDFAcroFormDocumentHelper::get(*change.pdf);
@@ -86,10 +87,18 @@ void openPictures(Change &change, QpdfBytes pictures) {
     change.picturePages = QPDFPageDocumentHelper(*change.pictures).getAllPages();
 }
 
+void openFiles(Change &change) {
+    for (const auto &entry : items(change.recipe.getKey("/Files"))) {
+        const auto path = lookup(entry, "/Path"), password = lookup(entry, "/Password");
+        if (!path.isString()) throw WrongRecipe();
+        const auto secret = password.isString() ? password.getStringValue() : "";
+        change.files.push_back(open(path.getStringValue().c_str(), secret.c_str()));
+    }
+}
+
 void changePages(Change &change) {
     const auto entries = items(change.recipe.getKey("/Pages"));
-    auto pages = QPDFPageDocumentHelper(*change.pdf).getAllPages();
-    if (entries.size() != pages.size()) throw WrongRecipe();
+    const auto pages = arrangePages(change);
     for (size_t index = 0; index < pages.size(); ++index) changePage(change, pages[index], entries[index]);
 }
 
@@ -114,7 +123,8 @@ QpdfResult cqpdf_change(
         change.recipe = Object::parse(std::string(static_cast<const char *>(recipe.bytes), recipe.count));
         if (!change.recipe.isDictionary()) throw WrongRecipe();
         openPictures(change, pictures);
-        retireSignatures(change);
+        openFiles(change);
+        retireSignatures(change, *change.pdf);
         setFields(change);
         changePages(change);
         flatten(change);

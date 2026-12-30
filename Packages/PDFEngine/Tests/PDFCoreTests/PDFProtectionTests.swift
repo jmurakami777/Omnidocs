@@ -34,6 +34,17 @@ struct PDFProtectionTests {
         #expect(forms == (typedBytes == expectedBytes ? [typedBytes] : [typedBytes, expectedBytes]))
     }
 
+    /// Apple's apps take letters apart, all others put them together.
+    @Test func knowsTheFormOfApple() throws {
+        let password = "A\u{E7}ar \u{D55C}", apart = "Ac\u{327}ar \u{1112}\u{1161}\u{11AB}"
+        #expect(PDFPassword.forms(of: password).map { Array($0.utf8) } == [Array(password.utf8), Array(apart.utf8)])
+
+        let one = try PDFPasswords(opening: password), two = try PDFPasswords(opening: password, changing: "a")
+        #expect(Array(one.second.utf8) == Array(apart.utf8) && !one.isUnknownToApple)
+        #expect(two.second == "a" && two.isUnknownToApple)
+        #expect(try !PDFPasswords(opening: "\u{43F}\u{430}\u{440}", changing: "a").isUnknownToApple)
+    }
+
     @Test func anEmptyPasswordIsNone() {
         #expect(PDFPassword.prepared(nil) == nil)
         #expect(PDFPassword.prepared("") == nil)

@@ -28,6 +28,8 @@ bool isLeft(Object field, std::set<QPDFObjGen> &gone, std::set<QPDFObjGen> &seen
 
 void prune(QPDF &pdf, std::set<QPDFObjGen> gone) {
     auto form = pdf.getRoot().getKey("/AcroForm");
+    // An object without a number is not in any list.
+    gone.erase(QPDFObjGen());
     if (!form.isDictionary() || gone.empty()) return;
     std::set<QPDFObjGen> seen;
     std::vector<Object> fields, order;
@@ -42,10 +44,10 @@ void prune(QPDF &pdf, std::set<QPDFObjGen> gone) {
     QPDFAcroFormDocumentHelper::get(pdf).invalidateCache();
 }
 
-void retireSignatures(Change &change) {
+void retireSignatures(Change &change, QPDF &pdf) {
     std::set<QPDFObjGen> gone;
-    auto &form = QPDFAcroFormDocumentHelper::get(*change.pdf);
-    for (auto &field : signatures(*change.pdf)) {
+    auto &form = QPDFAcroFormDocumentHelper::get(pdf);
+    for (auto &field : signatures(pdf)) {
         gone.insert(field.getObjectHandle().getObjGen());
         for (auto &place : form.getAnnotationsForField(field)) {
             auto mark = place.getObjectHandle();
@@ -59,8 +61,8 @@ void retireSignatures(Change &change) {
     }
     if (gone.empty()) return;
     change.losses.insert("signatures");
-    prune(*change.pdf, gone);
-    auto root = change.pdf->getRoot();
+    prune(pdf, gone);
+    auto root = pdf.getRoot();
     root.removeKey("/Perms");
     root.removeKey("/DSS");
     root.getKey("/AcroForm").removeKey("/SigFlags");

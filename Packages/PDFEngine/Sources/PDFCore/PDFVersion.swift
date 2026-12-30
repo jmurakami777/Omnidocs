@@ -6,7 +6,7 @@ public struct PDFVersion: Sendable {
     public struct AddedFile: Hashable, Sendable {
         public let url: URL
         public let password: String?
-        /// Its bookmarks come under this name.
+        /// The table of contents gets a line with this name, and the contents of the file below it.
         public let title: String
 
         public init(url: URL, password: String? = nil, title: String) {
@@ -25,6 +25,8 @@ public struct PDFVersion: Sendable {
     public let password: String?
     public let changes: PDFChanges
     public let files: [PDFSourceID: AddedFile]
+    /// With a name, the first file also gets a line of its own in the table of contents, as when files are merged.
+    public let title: String?
     public let flattening: Flattening
     /// Pages of which only a picture is left.
     public let images: [PDFPageID: Data]
@@ -33,12 +35,14 @@ public struct PDFVersion: Sendable {
 
     public init(
         file: URL, password: String? = nil, changes: PDFChanges, files: [PDFSourceID: AddedFile] = [:],
-        flattening: Flattening = .nothing, images: [PDFPageID: Data] = [:], words: [PDFPageID: [PDFWord]] = [:]
+        title: String? = nil, flattening: Flattening = .nothing, images: [PDFPageID: Data] = [:],
+        words: [PDFPageID: [PDFWord]] = [:]
     ) {
         self.file = file
         self.password = password
         self.changes = changes
         self.files = files
+        self.title = title
         self.flattening = flattening
         self.images = images
         self.words = words

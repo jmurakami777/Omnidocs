@@ -46,13 +46,14 @@ struct PDFChangesTests {
 
     @Test func newPagesGetNewNumbers() {
         let source = PDFSourceID()
-        let changes = start.inserting([.file(source, page: 7), .blank], at: 1)
+        let blank = PDFPlacedPage.Source.blank(width: 595, height: 842)
+        let changes = start.inserting([.file(source, page: 7), blank], at: 1)
         #expect(changes.pages.map(\.source) == [
-            .original(0), .file(source, page: 7), .blank, .original(1), .original(2), .original(3), .original(4),
+            .original(0), .file(source, page: 7), blank, .original(1), .original(2), .original(3), .original(4),
         ])
         #expect(Set(order(changes)).count == 7)
-        let again = changes.deleting([changes.pages[1].id, changes.pages[2].id]).inserting([.blank], at: 99)
-        #expect(again.pages.last?.source == .blank)
+        let again = changes.deleting([changes.pages[1].id, changes.pages[2].id]).inserting([blank], at: 99)
+        #expect(again.pages.last?.source == blank)
         #expect(again.index(of: PDFPageID(4)) == 4)
         #expect(!order(start).contains(again.pages.last?.id.value ?? 0))
     }
@@ -71,7 +72,9 @@ struct PDFChangesTests {
     }
 
     @Test func forgetsWhatIsLongAgo() {
-        let history = (0..<300).reduce(PDFHistory(start)) { history, _ in history.changed(to: history.present.setting(mark(on: 0))) }
+        let history = (0..<300).reduce(PDFHistory(start)) { history, _ in
+            history.changed(to: history.present.setting(mark(on: 0)))
+        }
         let steps = sequence(first: history) { $0.canUndo ? $0.undone() : nil }
         #expect(steps.reduce(0) { count, _ in count + 1 } == 201)
     }

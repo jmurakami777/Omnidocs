@@ -20,6 +20,8 @@ struct Change {
     /// Every page is a picture that the app has drawn.
     std::unique_ptr<QPDF> pictures;
     std::vector<QPDFPageObjectHelper> picturePages;
+    /// Files of which pages are added. Everything that was read has to live until the new file is written.
+    std::vector<std::unique_ptr<QPDF>> files;
     /// What the new file does not have any more, so that the app can say it.
     std::set<std::string> losses;
 
@@ -40,10 +42,14 @@ Object object(Change &change, const Object &numbers);
 void prune(QPDF &pdf, std::set<QPDFObjGen> gone);
 
 /// A signature that does not fit any more looks like a forgery. Only its picture stays on the page.
-void retireSignatures(Change &change);
+void retireSignatures(Change &change, QPDF &pdf);
 
 /// Writes values and pictures into the fields of the form.
 void setFields(Change &change);
+
+/// Brings the pages into the order of the recipe, with everything that depends on it: bookmarks, the names of
+/// pages, and the forms and layers of added files. Returns them.
+std::vector<QPDFPageObjectHelper> arrangePages(Change &change);
 
 /// Marks, direction, crop, invisible text, and for a redaction a picture in the place of everything.
 void changePage(Change &change, QPDFPageObjectHelper page, const Object &entry);
