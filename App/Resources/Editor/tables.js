@@ -58,8 +58,37 @@ export const addRowBefore = likeNeighbors(tables.addRowBefore, true);
 export const addRowAfter = likeNeighbors(tables.addRowAfter, true);
 export const addColumnBefore = likeNeighbors(tables.addColumnBefore, false);
 export const addColumnAfter = likeNeighbors(tables.addColumnAfter, false);
-export const mergeCells = onCells(tables.mergeCells);
 export const splitCell = onCells(tables.splitCell);
+
+/** A cell that is selected as a whole would lose everything in it with the next letter. */
+const thenCursor = (command) => (state, dispatch) => command(state, dispatch && ((transaction) => {
+  const { $anchorCell } = transaction.selection;
+  if ($anchorCell) {
+    const end = transaction.doc.resolve($anchorCell.pos + $anchorCell.nodeAfter.nodeSize - 1);
+    transaction.setSelection(TextSelection.near(end, -1));
+  }
+  dispatch(transaction);
+}));
+
+export const mergeCells = thenCursor(onCells(tables.mergeCells));
+
+/** On a touch screen it is easier to join two neighbors than to select both. */
+const mergeWith = (isRight) => thenCursor((state, dispatch) => {
+  if (!tables.isInTable(state)) return false;
+  const $cell = tables.selectionCell(state), start = $cell.start(-1), map = TableMap.get($cell.node(-1));
+  const cell = map.findCell($cell.pos - start), { left, top, right, bottom } = cell;
+  const column = isRight ? right : left, row = isRight ? top : bottom;
+  if (column >= map.width || row >= map.height) return false;
+  const neighbor = map.map[row * map.width + column], both = map.rectBetween($cell.pos - start, neighbor);
+  // A larger neighbor would bring others with it.
+  const edges = isRight ? ["top", "bottom"] : ["left", "right"];
+  if (edges.some((edge) => both[edge] !== cell[edge])) return false;
+  const cells = CellSelection.create(state.doc, $cell.pos, start + neighbor);
+  return tables.mergeCells(state.apply(state.tr.setSelection(cells)), dispatch);
+});
+
+export const mergeRight = mergeWith(true);
+export const mergeDown = mergeWith(false);
 
 /** Without its last row or column a table has no use. */
 const orTable = (command) => onCells((state, dispatch) => {
@@ -80,7 +109,10 @@ export const deleteTable = tables.deleteTable;
 export function tableState(state) {
   if (!tables.isInTable(state)) return null;
   const cells = selectingCells(state);
-  return { canMerge: tables.mergeCells(cells), canSplit: tables.splitCell(cells) };
+  return {
+    canMerge: tables.mergeCells(cells), canMergeRight: mergeRight(state), canMergeDown: mergeDown(state),
+    canSplit: tables.splitCell(cells),
+  };
 }
 
 export const insertTable = (rows, columns) => (state, dispatch) => {

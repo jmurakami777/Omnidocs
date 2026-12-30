@@ -8,12 +8,24 @@ import re
 import sys
 
 
+def is_ours(path, package):
+    """What others have written has tests of its own. It lies in a folder with their licence."""
+    folder = os.path.dirname(path)
+    while folder:
+        names = os.listdir(os.path.join(package, folder))
+        if any(name.upper().startswith("LICENSE") for name in names):
+            return False
+        folder = os.path.dirname(folder)
+    return True
+
+
 def lines_per_target(report, package):
     totals = {}
     for file in report["data"][0]["files"]:
         # Other packages are measured by their own tests.
-        match = re.match(r"Sources/([^/]+)/|(App)/(?!Tests/)", os.path.relpath(file["filename"], package))
-        if not match:
+        path = os.path.relpath(file["filename"], package)
+        match = re.match(r"Sources/([^/]+)/|(App)/(?!Tests/)", path)
+        if not match or not is_ours(path, package):
             continue
         target = match[1] or match[2]
         covered, count = totals.get(target, (0, 0))

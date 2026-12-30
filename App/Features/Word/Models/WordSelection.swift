@@ -3,7 +3,11 @@ import Foundation
 /// What the buttons show about the selected text. A value that differs inside of the selection is nil.
 struct WordSelection: Equatable, Sendable {
     struct Table: Equatable, Sendable, Decodable {
+        /// The selected cells.
         var canMerge = false
+        /// With the next cell, or with the one below.
+        var canMergeRight = false
+        var canMergeDown = false
         var canSplit = false
     }
 

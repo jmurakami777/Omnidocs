@@ -117,6 +117,8 @@ extension WordCommand {
     static let deleteColumn = WordCommand("deleteColumn")
     static let deleteTable = WordCommand("deleteTable")
     static let mergeCells = WordCommand("mergeCells")
+    static let mergeRight = WordCommand("mergeRight")
+    static let mergeDown = WordCommand("mergeDown")
     static let splitCell = WordCommand("splitCell")
 }
 
@@ -126,6 +128,7 @@ extension WordCommand {
     static let undo = WordCommand("undo")
     static let redo = WordCommand("redo")
     static let selectAll = WordCommand("selectAll")
+    static let deleteSelection = WordCommand("deleteSelection")
     /// The place that the search shows.
     static func replace(with text: String) -> WordCommand { WordCommand("replace", .text(text)) }
     static func replaceAll(with text: String) -> WordCommand { WordCommand("replaceAll", .text(text)) }

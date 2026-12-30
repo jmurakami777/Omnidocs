@@ -19,23 +19,15 @@ private struct PDFQuestions: ViewModifier {
     let isActive: Bool
 
     func body(content: Content) -> some View {
-        // All of them close only through their buttons, and each button gives an answer.
+        // It closes only through its buttons, and each button gives an answer.
         let shownPassword = Binding { password } set: { _ in }
-        let showsChoice = Binding { choice != nil } set: { _ in }
         return content
             .sheet(item: shownPassword) { password in
                 PasswordSheet(explanation: password.explanation, isWrong: password.isWrong) { typed in
                     questions.answer(typed.map(PDFAnswer.password))
                 }
             }
-            .alert(choice?.title ?? "", isPresented: showsChoice, presenting: choice) { choice in
-                ForEach(choice.buttons, id: \.title) { button in
-                    Button(button.title, role: button.role) { questions.answer(button.answer) }
-                }
-                Button("Cancel", role: .cancel) { questions.answer(nil) }
-            } message: { choice in
-                Text(choice.message)
-            }
+            .choice(choice) { questions.answer($0) }
     }
 
     private var password: Password? {
@@ -46,65 +38,60 @@ private struct PDFQuestions: ViewModifier {
         return Password(explanation: explanation, isWrong: isWrong)
     }
 
-    private var choice: Choice? { isActive ? questions.question.flatMap(Choice.init) : nil }
+    private var choice: Choice<PDFAnswer>? { isActive ? questions.question.flatMap(Choice<PDFAnswer>.about) : nil }
 }
 
-/// A question with some buttons as answers.
-private struct Choice {
-    struct Answer {
-        let title: String
-        let answer: PDFAnswer
-        var role: ButtonRole?
-    }
-
-    let title, message: String
-    let buttons: [Answer]
-
+extension Choice where Answer == PDFAnswer {
     /// Nil for a question that needs more than a button.
-    init?(_ question: PDFQuestion) {
+    fileprivate static func about(_ question: PDFQuestion) -> Choice? {
         switch question {
-        case .password: return nil
+        case .password: nil
+        case .savedElsewhere: Choice<DocumentFile.Answer>(.savedElsewhere).map(PDFAnswer.init)
+        case .cannotSave(let reason): Choice<DocumentFile.Answer>(.cannotSave(reason)).map(PDFAnswer.init)
         case .signed:
-            title = "This file is signed"
-            message = """
-                A digital signature proves that nothing was changed, so any change makes it invalid. In a copy you can \
-                work without touching the signed file.
-                """
-            buttons = [
-                Answer(title: "Work in a copy", answer: .copy),
-                Answer(title: "Change this file", answer: .goOn, role: .destructive),
-            ]
-        case .savedElsewhere:
-            title = "Another app has changed this file"
-            message = "If you replace it, the changes from the other app are lost. A copy keeps both."
-            buttons = [
-                Answer(title: "Save as a copy", answer: .copy),
-                Answer(title: "Replace it", answer: .goOn, role: .destructive),
-            ]
-        case .cannotSave(let reason):
-            title = "Your changes are not saved"
-            message = reason
-            buttons = [
-                Answer(title: "Try again", answer: .tryAgain), Answer(title: "Save as a copy", answer: .copy),
-                Answer(title: "Close without saving", answer: .giveUp, role: .destructive),
-            ]
+            Choice(
+                title: "This file is signed", message: """
+                    A digital signature proves that nothing was changed, so any change makes it invalid. In a copy you \
+                    can work without touching the signed file.
+                    """,
+                options: [
+                    Option(title: "Work in a copy", answer: .copy),
+                    Option(title: "Change this file", answer: .goOn, role: .destructive),
+                ]
+            )
         case .covers(let count):
-            title = "Nothing is blacked out yet"
-            message = """
-                \(count == 1 ? "One area is" : "\(count) areas are") only marked. Everything under the marks is still \
-                in the file, and the marks are not saved.
-                """
-            buttons = [Answer(title: "Close anyway", answer: .giveUp, role: .destructive)]
+            Choice(
+                title: "Nothing is blacked out yet", message: """
+                    \(count == 1 ? "One area is" : "\(count) areas are") only marked. Everything under the marks is \
+                    still in the file, and the marks are not saved.
+                    """,
+                options: [Option(title: "Close anyway", answer: .giveUp, role: .destructive)]
+            )
         case .flatten(let flattening):
-            title = flattening == .fields ? "Make the answers permanent?" : "Make everything permanent?"
-            message = flattening == .fields
-                ? "The answers become a part of the pages. Nobody can fill in this form any more."
-                : "Marks, notes and answers become a part of the pages. Nobody can move or change them any more."
-            buttons = [Answer(title: "Make permanent", answer: .goOn)]
+            Choice(
+                title: flattening == .fields ? "Make the answers permanent?" : "Make everything permanent?",
+                message: flattening == .fields
+                    ? "The answers become a part of the pages. Nobody can fill in this form any more."
+                    : "Marks, notes and answers become a part of the pages. Nobody can move or change them any more.",
+                options: [Option(title: "Make permanent", answer: .goOn)]
+            )
         case .revert:
-            title = "Go back to the file as you opened it?"
-            message = "All your changes since then disappear from the pages. \"Undo\" brings them back."
-            buttons = [Answer(title: "Go back", answer: .goOn, role: .destructive)]
+            Choice(
+                title: "Go back to the file as you opened it?",
+                message: "All your changes since then disappear from the pages. \"Undo\" brings them back.",
+                options: [Option(title: "Go back", answer: .goOn, role: .destructive)]
+            )
+        }
+    }
+}
+
+extension PDFAnswer {
+    fileprivate init(_ answer: DocumentFile.Answer) {
+        switch answer {
+        case .goOn: self = .goOn
+        case .copy: self = .copy
+        case .tryAgain: self = .tryAgain
+        case .giveUp: self = .giveUp
         }
     }
 }

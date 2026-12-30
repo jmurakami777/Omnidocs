@@ -18,6 +18,12 @@ struct PDFScreen: View {
         var tool = PDFTool.highlight
     }
 
+    /// Every change makes another one.
+    private struct Version: Equatable {
+        let stage: PDFStage.ID?
+        let changes: PDFChanges?
+    }
+
     @Environment(\.dismiss) private var dismiss
     @State private var display = Display()
     /// The new order of the pages. It is written when the screen for it has left.
@@ -48,7 +54,10 @@ struct PDFScreen: View {
             Text(model.problem ?? "")
         }
         .task { await model.open() }
-        .savesByItself(model)
+        .savesByItself(
+            version: Version(stage: model.stage?.id, changes: model.stage?.changes),
+            hasChanges: model.hasUnsavedChanges, save: { _ in await model.saveQuietly() }
+        )
     }
 
     @ViewBuilder private var content: some View {
@@ -119,42 +128,5 @@ private struct PDFUnlockView: View {
             await unlock(password)
             isTrying = false
         }
-    }
-}
-
-// MARK: Saving
-
-extension View {
-    /// Writes the changes into the file when the user makes a pause or leaves the app.
-    fileprivate func savesByItself(_ model: PDFModel) -> some View { modifier(PDFSaving(model: model)) }
-}
-
-private struct PDFSaving: ViewModifier {
-    private struct Version: Equatable {
-        let stage: PDFStage.ID?
-        let changes: PDFChanges?
-    }
-
-    private static let pause = Duration.seconds(20)
-
-    @Environment(\.scenePhase) private var phase
-    let model: PDFModel
-
-    func body(content: Content) -> some View {
-        content
-            // Every change starts the time anew.
-            .task(id: Version(stage: model.stage?.id, changes: model.stage?.changes)) {
-                guard model.hasUnsavedChanges, (try? await Task.sleep(for: Self.pause)) != nil else { return }
-                // The next change shall not stop the work.
-                Task { await model.saveQuietly() }
-            }
-            .onChange(of: phase) { _, phase in
-                switch phase {
-                case .background: JobKeeper.finish("Saving") { await model.saveQuietly() }
-                // What did not work while the device was locked works now.
-                case .active: Task { await model.saveQuietly() }
-                default: break
-                }
-            }
     }
 }

@@ -15,7 +15,9 @@ struct PDFReader: View {
 
     var body: some View {
         pages
-            .overlay(alignment: .bottom) { PDFMessages(model: model) }
+            .overlay(alignment: .bottom) {
+                DocumentMessages(notice: Bindable(model).notice, jobs: model.context.jobs)
+            }
             .safeAreaInset(edge: .top, spacing: 0) {
                 if display.isSearching {
                     PDFSearchBar(search: model.search, showsList: showsResults) { display.isSearching = false }
@@ -110,34 +112,5 @@ struct PDFReader: View {
             display.panel = .form
             display.showsPanel = true
         }
-    }
-}
-
-// MARK: Messages
-
-/// What is being done, and what the user should know, above the lower edge.
-struct PDFMessages: View {
-    let model: PDFModel
-
-    var body: some View {
-        VStack(spacing: 2) {
-            if let notice = model.notice {
-                HStack(alignment: .top, spacing: 12) {
-                    Text(notice)
-                        .font(.subheadline)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.vertical, 10)
-                    Button("Close the message", systemImage: "xmark.circle.fill") { model.notice = nil }
-                        .labelStyle(.iconOnly)
-                        .font(.title2)
-                        .foregroundStyle(Theme.quiet)
-                        .frame(minWidth: 44, minHeight: 44)
-                }
-                .floatingBar()
-                .task(id: notice) { AccessibilityNotification.Announcement(notice).post() }
-            }
-            JobBar(center: model.context.jobs)
-        }
-        .animation(.snappy, value: model.notice)
     }
 }

@@ -1,5 +1,5 @@
 // The editor page. The app opens a text, calls `run` for its buttons, and gets messages about everything else.
-import { baseKeymap, chainCommands } from "prosemirror-commands";
+import { baseKeymap, chainCommands, deleteSelection } from "prosemirror-commands";
 import { dropCursor } from "prosemirror-dropcursor";
 import { gapCursor } from "prosemirror-gapcursor";
 import { history, redo, redoDepth, undo, undoDepth } from "prosemirror-history";
@@ -96,10 +96,13 @@ const runnable = {
   deleteColumn: () => tables.deleteColumn,
   deleteTable: () => tables.deleteTable,
   mergeCells: () => tables.mergeCells,
+  mergeRight: () => tables.mergeRight,
+  mergeDown: () => tables.mergeDown,
   splitCell: () => tables.splitCell,
   undo: () => undo,
   redo: () => redo,
   selectAll: () => baseKeymap["Mod-a"],
+  deleteSelection: () => deleteSelection,
   replace: finding.replaceFound,
   replaceAll: finding.replaceAllFound,
 };

@@ -178,6 +178,37 @@ struct WordModelTests {
         #expect(hub.problem?.message == StorageError.invalidName.localizedDescription)
     }
 
+    // MARK: Things to insert
+
+    @Test func fitsPicturesOnThePage() async throws {
+        let model = try await open()
+        await model.insert(PictureFile(data: Data([1]), kind: "png", width: 100, height: 50))
+        let width = try #require(model.word?.sections.first?.textWidth)
+        await model.insert(PictureFile(data: Data([2]), kind: "jpeg", width: width * 4, height: width))
+        await model.insert(PictureFile(data: Data([3]), kind: "jpeg", width: 100, height: 0))
+        #expect(page.commands == [
+            .picture("new-1", width: 100, height: 50),
+            .picture("new-2", width: (width * 100).rounded() / 100, height: (width * 25).rounded() / 100),
+        ])
+        #expect(model.pictures.picture("new-2")?.type == "image/jpeg")
+        let half = try #require(model.size(of: WordSelection.Picture(width: 200, height: 100), part: 0.5))
+        #expect(abs(half.width - width / 2) < 0.01 && abs(half.height - width / 4) < 0.01)
+        #expect(model.size(of: WordSelection.Picture(), part: 0.5) == nil)
+    }
+
+    private static let links: [(String, String?)] = [
+        ("example.com", "https://example.com"), (" https://intranet/a ", "https://intranet/a"),
+        ("example.com:8080/a", "https://example.com:8080/a"), ("info@example.com", "mailto:info@example.com"),
+        ("https://example.com/@user", "https://example.com/@user"), ("tel:+99312", "tel:+99312"),
+        ("#Annex", "#Annex"),
+        ("", nil), ("word", nil), ("two words.com", nil), ("javascript:alert(1)", nil), ("https://", nil),
+        ("tel:", nil),
+    ]
+
+    @Test(arguments: links) func understandsAddresses(typed: String, address: String?) {
+        #expect(WordLink(typed: typed)?.address == address)
+    }
+
     // MARK: Buttons
 
     @Test func runsCommands() async throws {

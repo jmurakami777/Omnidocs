@@ -35,12 +35,28 @@ test("a row above the first one", () => {
 
 test("joins the cells that selected text touches", () => {
   let state = select(start(open(table(row("a", "b"), row("c", "d")))), "a", "b");
-  assert.deepEqual(tables.tableState(state), { canMerge: true, canSplit: false });
+  const only = (...names) => Object.fromEntries(
+    ["canMerge", "canMergeRight", "canMergeDown", "canSplit"].map((name) => [name, names.includes(name)])
+  );
+  assert.deepEqual(tables.tableState(state), only("canMerge", "canMergeDown"));
   state = press(state, tables.mergeCells);
+  // The next letter must not take the place of everything.
+  assert.deepEqual(texts(type(state, "x").doc)[0], ["abx"]);
   assert.equal(state.doc.firstChild.firstChild.firstChild.attrs.colspan, 2);
-  assert.deepEqual(tables.tableState(cursor(state, "a")), { canMerge: false, canSplit: true });
+  assert.deepEqual(tables.tableState(cursor(state, "a")), only("canMergeDown", "canSplit"));
   state = press(cursor(state, "a"), tables.splitCell);
   assert.deepEqual(state.doc.firstChild.children.map(({ childCount }) => childCount), [2, 2]);
+});
+
+test("joins a cell with its neighbor", () => {
+  let state = cursor(start(open(table(row("a", "b"), row("c", "d")))), "c");
+  assert.equal(tables.mergeDown(state), false);
+  state = press(state, tables.mergeRight);
+  assert.deepEqual(texts(state.doc), [["a", "b"], ["cd"]]);
+  // The one below is wider, so "a" would disappear in it, too.
+  assert.equal(tables.mergeDown(cursor(state, "b")), false);
+  state = press(cursor(state, "a"), tables.mergeRight, tables.mergeDown);
+  assert.deepEqual(texts(state.doc)[0], ["abcd"]);
 });
 
 test("deletes rows and columns, at last the table", () => {

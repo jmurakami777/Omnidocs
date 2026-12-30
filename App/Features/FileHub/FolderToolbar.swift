@@ -18,6 +18,10 @@ struct FolderToolbar: ToolbarContent {
                         Button("Add files", systemImage: "doc.badge.plus") { isImporting = true }
                         Button("New folder", systemImage: "folder.badge.plus") { dialog = .newFolder(folder) }
                             .keyboardShortcut("n", modifiers: [.command, .shift])
+                        Section {
+                            Button("New Word document", systemImage: "doc.text") { dialog = .newFile(.word, folder) }
+                                .keyboardShortcut("n")
+                        }
                     }
                 }
                 Menu("View", systemImage: "ellipsis.circle") { ViewMenu(model: model) }

@@ -5,6 +5,7 @@ import SwiftUI
 /// Something the user has to choose or type before work on files can start.
 enum FileDialog: Hashable, Identifiable {
     case newFolder(FilePath)
+    case newFile(FileKind, FilePath)
     case rename(FileItem)
     case move([FileItem])
     case copy([FileItem])
@@ -23,7 +24,7 @@ enum FileDialog: Hashable, Identifiable {
     /// The others are sheets.
     var asksForAName: Bool {
         switch self {
-        case .newFolder, .rename: true
+        case .newFolder, .newFile, .rename: true
         default: false
         }
     }
@@ -73,7 +74,11 @@ private struct FileDialogs: ViewModifier {
     }
 
     private var nameTitle: String {
-        if case .rename = dialog { "Rename" } else { "New folder" }
+        switch dialog {
+        case .rename: "Rename"
+        case .newFile: "New Word document"
+        default: "New folder"
+        }
     }
 
     private func startWork() {
@@ -85,6 +90,7 @@ private struct FileDialogs: ViewModifier {
     private func save(_ dialog: FileDialog) async {
         switch dialog {
         case .newFolder(let folder): await hub.createFolder(named: name, in: folder)
+        case .newFile(_, let folder): await hub.createWordFile(named: name, in: folder)
         case .rename(let item): await hub.rename(item, to: name)
         default: break
         }
@@ -109,7 +115,7 @@ private struct FileDialogs: ViewModifier {
         case .tags(let items): TagPicker(items: items)
         case .info(let item): InformationView(item: item)
         case .share(let files, _): ShareSheet(files: files).presentationDetents([.medium, .large])
-        case .newFolder, .rename: EmptyView()
+        case .newFolder, .newFile, .rename: EmptyView()
         }
     }
 }

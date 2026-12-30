@@ -172,7 +172,7 @@ final class WordModel {
 
     /// Shows why something did not work.
     @discardableResult
-    func ask<Answer>(_ question: (any WordEditing) async throws -> Answer) async -> Answer? {
+    func ask<Answer>(_ question: @MainActor (any WordEditing) async throws -> Answer) async -> Answer? {
         guard let page, phase == .ready else { return nil }
         return await file.attempt { try await question(page) }
     }

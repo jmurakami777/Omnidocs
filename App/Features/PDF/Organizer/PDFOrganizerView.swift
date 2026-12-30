@@ -33,7 +33,9 @@ struct PDFOrganizerView: View {
         NavigationStack {
             PDFPageGrid(organizer: organizer, start: PDFPageID(model.page)) { page in menu(for: page) }
                 .background(Theme.desk)
-                .safeAreaInset(edge: .bottom, spacing: 0) { PDFMessages(model: model) }
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    DocumentMessages(notice: Bindable(model).notice, jobs: model.context.jobs)
+                }
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {

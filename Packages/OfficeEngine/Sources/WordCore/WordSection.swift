@@ -21,6 +21,7 @@ public struct WordSection: Equatable, Sendable {
     public init() {}
 
     public var textWidth: Double { max(72, width - left - right) }
+    public var textHeight: Double { max(72, height - top - bottom) }
 
     init(_ setup: XMLElement?) {
         guard let setup else { return }
