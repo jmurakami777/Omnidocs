@@ -11,7 +11,7 @@ on:
       full: {type: boolean, default: true}
       # Which tests run. "unit/...": without those that walk through the screens, which take most of the time.
       # "unit/<target>Tests" or "unit/<target>Tests/<group>": only these. "ui/<name>": only this group of screen
-      # tests. "ui/<name>/<test>": only this one, four times. Anything else: all.
+      # tests. "ui/<name>/<test>": only this one, four times. Anything else: all. A dot stands between several names.
       tests: {type: string, default: ""}
     outputs:
       app:
@@ -83,12 +83,14 @@ jobs:
         env:
           TESTS: ${{ inputs.tests }}
         run: |
+          CHOICE=()
+          IFS=. read -ra NAMES <<< "${TESTS#*/}"
           case "$TESTS" in
-            unit/*/* | unit/*Tests) CHOICE=("-only-testing:${TESTS#unit/}") ;;
+            unit/*/* | unit/*Tests) for name in "${NAMES[@]}"; do CHOICE+=("-only-testing:$name"); done ;;
             unit/*) CHOICE=(-skip-testing:OmniDocsUITests) ;;
-            ui/*/*) CHOICE=("-only-testing:OmniDocsUITests/${TESTS#ui/}" -test-iterations 4) ;;
-            ui/*) CHOICE=("-only-testing:OmniDocsUITests/${TESTS#ui/}") ;;
+            ui/*) for name in "${NAMES[@]}"; do CHOICE+=("-only-testing:OmniDocsUITests/$name"); done ;;
           esac
+          case "$TESTS" in ui/*/*) CHOICE+=(-test-iterations 4) ;; esac
           .github/scripts/test_app.sh test "$DEVICE" "" "${CHOICE[@]}"
       - name: Test the screens on an iPad
         if: ${{ !cancelled() && !startsWith(inputs.tests, 'unit/') && steps.test.outcome != 'skipped' }}
@@ -96,11 +98,13 @@ jobs:
         env:
           TESTS: ${{ inputs.tests }}
         run: |
-          CHOICE=(-only-testing:OmniDocsUITests)
+          CHOICE=()
+          IFS=. read -ra NAMES <<< "${TESTS#*/}"
           case "$TESTS" in
-            ui/*/*) CHOICE=("-only-testing:OmniDocsUITests/${TESTS#ui/}" -test-iterations 4) ;;
-            ui/*) CHOICE=("-only-testing:OmniDocsUITests/${TESTS#ui/}") ;;
+            ui/*) for name in "${NAMES[@]}"; do CHOICE+=("-only-testing:OmniDocsUITests/$name"); done ;;
+            *) CHOICE=(-only-testing:OmniDocsUITests) ;;
           esac
+          case "$TESTS" in ui/*/*) CHOICE+=(-test-iterations 4) ;; esac
           xcrun simctl shutdown "$DEVICE" || true
           .github/scripts/test_app.sh test-without-building "$IPAD" -ipad "${CHOICE[@]}"
           case "$TESTS" in ui/*) exit ;; esac

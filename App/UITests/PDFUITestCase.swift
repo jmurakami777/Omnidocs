@@ -2,10 +2,11 @@ import XCTest
 
 /// What the tests of all PDF screens have in common.
 class PDFUITestCase: UITestCase {
-    /// A place on the first page, in points from its upper left corner.
+    /// A place on the first page, in points from its upper left corner. PDFKit describes the pages by itself, as parts
+    /// of one long text, and leaves out the views that lie over them.
     @MainActor
     func place(_ x: Double, _ y: Double, in app: XCUIApplication) -> XCUICoordinate {
-        let paper = app.descendants(matching: .any)["paper 1"].firstMatch
+        let paper = app.descendants(matching: .any)["pages"].firstMatch.textViews.firstMatch.otherElements.firstMatch
         if !paper.waitForExistence(timeout: 10) { print("AUDIT: no paper in \(app.debugDescription)") }
         return paper.coordinate(withNormalizedOffset: CGVector(dx: x / 595, dy: y / 842))
     }
