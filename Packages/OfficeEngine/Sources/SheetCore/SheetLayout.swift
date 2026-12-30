@@ -57,7 +57,7 @@ extension Sheet {
     /// Nil: as usual.
     public func height(of row: Row) -> Double? { row[attribute: "ht"].flatMap { Double($0) } }
     public func isHidden(_ row: Row) -> Bool { ["1", "true"].contains(row[attribute: "hidden"]) }
-    func isHidden(row: Int) -> Bool { grid[row: row].map(isHidden) ?? false }
+    public func isHidden(row: Int) -> Bool { grid[row: row].map(isHidden) ?? false }
 
     /// Where the rows that are hidden are hidden by a filter.
     var filteredAreas: [CellRange] {
@@ -66,7 +66,7 @@ extension Sheet {
     }
 
     /// The look of a cell, also of one that is not there.
-    func look(at cell: CellPosition) -> Int {
+    public func look(at cell: CellPosition) -> Int {
         let row = grid[row: cell.row]
         if let found = row?[cell.column] { return found.look }
         if row?[attribute: "customFormat"] == "1", let look = row?[attribute: "s"].flatMap({ Int($0) }) { return look }

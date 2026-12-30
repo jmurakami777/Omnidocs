@@ -59,6 +59,9 @@ public enum CSVReader {
         return CSVWriter.Separator(rawValue: String(sign))
     }
 
+    /// The cells that another app has copied. They have tabs between them.
+    public static func copied(_ text: String) -> [[String]] { rows(text, .tab) }
+
     /// The fields of each line. A field in quotation marks can have line ends inside.
     static func rows(_ text: String, _ separator: CSVWriter.Separator, limit: Int = .max) -> [[String]] {
         var rows: [[String]] = []

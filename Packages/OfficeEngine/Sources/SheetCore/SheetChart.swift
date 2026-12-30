@@ -149,7 +149,10 @@ extension Workbook {
                     cell.map(shown) ?? ""
                 }
             }
-            let name = one.name.flatMap { cells(named: $0, from: id, withHidden: true).cells.first ?? nil }.map(shown)
+            var name: String?
+            if let place = one.name, let first = self.cells(named: place, from: id, withHidden: true).cells.first {
+                name = first.map(shown)
+            }
             let color = one.color.flatMap(styles.palette.rgb) ?? accents[index % max(accents.count, 1)]
             series.append(SheetChartData.Series(
                 name: name ?? one.typedName ?? "Series \(index + 1)", color: color, values: cells.map { cell in

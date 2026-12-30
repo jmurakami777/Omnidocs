@@ -200,8 +200,8 @@ extension Workbook {
     private mutating func changeAnchor(
         _ object: Int, of id: Int, _ change: (XMLElement) throws -> XMLElement?
     ) throws {
-        guard var (part, root) = try drawing(of: id) else { return }
-        var number = -1
+        guard let (part, old) = try drawing(of: id) else { return }
+        var root = old, number = -1
         root.children = try root.children.compactMap { child in
             guard case .element(let element) = child else { return child }
             number += 1
