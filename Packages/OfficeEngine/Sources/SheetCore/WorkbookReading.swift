@@ -87,7 +87,8 @@ extension Workbook {
             guard let name = element["name"] else { return nil }
             // Files count the sheets from 0 in the order of the list.
             let owner = element.whole("localSheetId").map { $0 + 1 }
-            if let owner, !sheets.contains(where: { $0.id == owner }) { return nil }
+            // A name of a sheet that is not there must not become one of the whole workbook.
+            if element["localSheetId"] != nil, !sheets.contains(where: { $0.id == owner }) { return nil }
             let others = element.attributes.filter { $0.name != "name" && $0.name != "localSheetId" }
             return Name(name: name, text: element.text, sheet: owner, attributes: others)
         }

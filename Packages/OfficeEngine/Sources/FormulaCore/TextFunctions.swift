@@ -32,9 +32,9 @@ extension FunctionList {
             return (skipsEmpty ? texts.filter { !$0.isEmpty } : texts).joined(separator: try arguments.text(0))
         }
         list.addText("REPT", 2...2) { arguments in
-            let text = try arguments.text(0), count = try arguments.whole(1)
-            guard (0...32_767).contains(count), text.utf16.count * count <= 32_767 else { throw CellError.value }
-            return String(repeating: text, count: count)
+            let text = try arguments.text(0), times = try arguments.number(1).rounded(.towardZero)
+            guard (0...32_767).contains(times), text.utf16.count * Int(times) <= 32_767 else { throw CellError.value }
+            return String(repeating: text, count: Int(times))
         }
         list.addBool("EXACT", 2...2) { try $0.text(0) == $0.text(1) }
     }

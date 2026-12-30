@@ -35,22 +35,24 @@ struct DamagedBookTests {
     }
 
     @Test(arguments: huge) func readsBooksWithHugeNumbers(_ number: String) throws {
-        let book = try book(
-            "<sheetData><row r=\"1\"><c r=\"A1\" s=\"1\"><v>1</v></c></row></sheetData>",
+        // The workbook reads what is unchanged from the file, so it has to stay.
+        let files = try TestBook()
+        defer { files.remove() }
+        let book = try Workbook(files.file(
+            [("Hasabat", "<sheetData><row r=\"1\"><c r=\"A1\" s=\"1\"><v>1</v></c></row></sheetData>")],
             names: "<definedNames><definedName name=\"a\" localSheetId=\"\(number)\">1</definedName></definedNames>",
             styles: """
             <numFmts><numFmt numFmtId="\(number)" formatCode="0.0"/></numFmts><fonts><font><sz val="\(number)"/>\
             <color theme="\(number)" tint="\(number)"/></font></fonts><cellXfs><xf/><xf numFmtId="\(number)" \
             fontId="0" applyFont="1"/></cellXfs>
             """
-        )
+        ))
         let look = book.styles[look: 1]
-        #expect((1...409).contains(look.fontSize) && book.names.isEmpty && book.active == 1)
+        #expect((1...409).contains(look.fontSize))
+        #expect(book.names.isEmpty && book.active == 1)
         _ = look.textColor.flatMap(book.styles.palette.rgb)
         var changed = book
         try changed.change(look: .format("0.000"), in: [CellRange(CellPosition(row: 0, column: 0))], of: 1)
-        let files = try TestBook()
-        defer { files.remove() }
         #expect(try files.again(changed).book["A1"] == .number(1))
     }
 

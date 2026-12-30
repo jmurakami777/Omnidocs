@@ -65,7 +65,8 @@ struct WordWriter {
             switch block {
             case .same(let source):
                 elements += leading(source)
-                let element = takes(source) ? unchanged(source) : Self.copy(of: unchanged(source))
+                let isFirst = takes(source), old = unchanged(source)
+                let element = isFirst ? receiving(old, source) : Self.copy(of: old)
                 elements.append(sections.applied(to: element, from: source))
             case .kept(let kept):
                 _ = plan.step()
@@ -92,6 +93,15 @@ struct WordWriter {
             }
         }
         return elements
+    }
+
+    /// An unchanged paragraph, with the halves of bookmarks and fields from the deleted ones beside it.
+    private func receiving(_ element: XMLElement, _ source: Int) -> XMLElement {
+        guard element.name == "w:p" else { return element }
+        let halves = lost.halves(around: source)
+        let front = halves.front.filter { !isRemoved($0) }, back = halves.back.filter { !isRemoved($0) }
+        let started = front.isEmpty ? element : element.inserting(front)
+        return back.isEmpty ? started : started.appending(back)
     }
 
     private func leading(_ source: Int) -> [XMLElement] {

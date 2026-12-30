@@ -68,7 +68,14 @@ struct LostParagraphs {
         return isOwned ? [] : lost
     }
 
-    /// What goes to this paragraph.
+    /// What goes to this paragraph when nobody has changed it.
+    func halves(around source: Int) -> (front: [XMLElement], back: [XMLElement]) {
+        let front = Self.halves(before(source).flatMap(anchors(in:)))
+        let back = Self.halves(after(source).flatMap(anchors(in:)))
+        return (front.map(\.element), back.map(\.element))
+    }
+
+    /// What goes to this paragraph when it has been changed.
     /// - Parameter new: what stands in it now.
     func anchors(for source: Int, in new: [WordUnit]) -> [WordSources.Anchor] {
         let after = after(source), before = before(source)

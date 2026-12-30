@@ -18,13 +18,12 @@ struct DamagedWordTests {
         </w:pPr></w:p>
         """)
         let new = try TestWord.saved(file) { blocks in
-            blocks = blocks.map { block in
-                guard case .paragraph(var paragraph) = block, paragraph.text == "Şertnama" else { return block }
-                paragraph.inlines.append(.text(" Б", WordTextStyle()))
-                return .paragraph(paragraph)
-            }
+            guard case .paragraph(var paragraph) = file.body.blocks[0] else { return }
+            paragraph.inlines.append(.text(" Б", WordTextStyle()))
+            blocks[0] = .paragraph(paragraph)
         }
-        #expect(try new.paragraph("Şertnama").text == "Şertnama Б")
+        let text = try new.paragraph("Şertnama").text
+        #expect(text == "Şertnama Б")
     }
 
     @Test func picturesFindAFreeNumber() throws {

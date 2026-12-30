@@ -323,8 +323,8 @@ final class SlideCanvas: UIScrollView {
         guard text == nil else { return nil }
         let inputs = [
             UIKeyCommand.inputLeftArrow, UIKeyCommand.inputRightArrow, UIKeyCommand.inputUpArrow,
-            UIKeyCommand.inputDownArrow, UIKeyCommand.inputDelete, "\u{8}", UIKeyCommand.inputEscape, UIKeyCommand.inputPageUp,
-            UIKeyCommand.inputPageDown, "\r",
+            UIKeyCommand.inputDownArrow, UIKeyCommand.inputDelete, "\u{8}", UIKeyCommand.inputEscape,
+            UIKeyCommand.inputPageUp, UIKeyCommand.inputPageDown, "\r",
         ]
         return inputs.map { input in
             let command = UIKeyCommand(input: input, modifierFlags: [], action: #selector(pressed))
