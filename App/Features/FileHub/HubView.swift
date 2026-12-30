@@ -17,7 +17,7 @@ struct HubView: View {
         _received = received
         _hub = State(initialValue: HubModel(
             library: services.library, tools: services.archives, pdf: services.pdf, word: services.word,
-            jobs: services.jobs, sheetMeasure: SheetText.measure, slides: .device, start: start
+            jobs: services.jobs, office: .device, start: start
         ))
     }
 

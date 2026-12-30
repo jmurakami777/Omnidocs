@@ -40,6 +40,16 @@ extension PDFPage {
         return image
     }
 
+    func picture(as format: PDFPictureFormat, resolution: Double) throws -> Data {
+        let image = UIImage(cgImage: try picture(resolution: resolution, isUpright: true))
+        let data = switch format {
+        case .png: image.pngData()
+        case .jpeg: image.jpegData(compressionQuality: Self.quality)
+        }
+        guard let data else { throw PDFError.tooMuchMemory }
+        return data
+    }
+
     // MARK: Redaction
 
     func covering(_ covers: [PDFArea]) throws -> PDFCoveredPage {

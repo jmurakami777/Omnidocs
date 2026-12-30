@@ -3,7 +3,7 @@ import SheetCore
 import UIKit
 
 /// What can be done with the chosen cells, beside the finger.
-extension SheetGrid: UIEditMenuInteractionDelegate {
+extension SheetGrid: @MainActor UIEditMenuInteractionDelegate {
     func showMenu(at point: CGPoint) {
         let place = convert(point, to: scroll)
         menu?.presentEditMenu(with: UIEditMenuConfiguration(identifier: nil, sourcePoint: place))

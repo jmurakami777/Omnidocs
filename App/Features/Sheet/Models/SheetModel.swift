@@ -53,6 +53,9 @@ struct SheetMeasure: Sendable {
     let width: @Sendable (String, CellLook) -> Double
 }
 
+/// Turns all sheets that are not hidden into the pages of a PDF file.
+typealias SheetPrinting = @Sendable (WorkbookEngine.State, String, URL, ProgressHandler) async throws -> Void
+
 /// An Excel or CSV file on the screen.
 @MainActor
 @Observable
@@ -117,9 +120,9 @@ final class SheetModel {
         }
     }
 
-    static let textExtensions: Set = ["csv", "tsv", "tab"]
+    nonisolated static let textExtensions: Set = ["csv", "tsv", "tab"]
 
-    private nonisolated static func readText(_ url: URL) throws -> (Workbook, CSVForm) {
+    nonisolated static func readText(_ url: URL) throws -> (Workbook, CSVForm) {
         guard let text = PlainText.decode(try Data(contentsOf: url)) else { throw SheetFileProblem.noText }
         var form = CSVForm(of: text)
         form.hasMark = true
@@ -265,18 +268,20 @@ extension SheetModel: DocumentSource {
     }
 
     /// The other format, as a new file next to this one.
-    func export(as kind: SheetExportKind) async {
+    /// - Parameter print: only needed for a PDF file.
+    func export(as kind: SheetExportKind, with print: SheetPrinting? = nil) async {
         guard await commit(), let engine, let copy else { return }
         await settle()
         let name = file.name, stem = FileName.split(name).stem, id = sheetID, form = form ?? CSVForm()
         let library = file.library, folder = file.folder
         await file.attempt {
-            let paths = try await file.jobs.run("Exporting \"\(name)\"") { _ in
+            let paths = try await file.jobs.run("Exporting \"\(name)\"") { progress in
                 defer { withExtendedLifetime(copy) {} }
                 return try await library.create(in: folder) { folder in
                     let target = folder.appendingPathComponent("\(stem).\(kind.fileExtension)")
                     switch kind {
                     case .xlsx: try await engine.write(to: target)
+                    case .pdf: try await print?(await engine.state, stem, target, progress)
                     case .csv(let separator):
                         var form = form
                         form.separator = separator
@@ -291,12 +296,13 @@ extension SheetModel: DocumentSource {
 }
 
 enum SheetExportKind: Hashable, Sendable {
-    case xlsx
+    case xlsx, pdf
     case csv(CSVWriter.Separator)
 
     var fileExtension: String {
         switch self {
         case .xlsx: "xlsx"
+        case .pdf: "pdf"
         case .csv(let separator): separator == .tab ? "tsv" : "csv"
         }
     }

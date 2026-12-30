@@ -95,6 +95,10 @@ extension TestPDF: PDFTools {
 
         func text(of page: Int) async -> String { texts[page] }
 
+        func picture(of page: Int, as format: PDFPictureFormat, resolution: Double) async throws -> Data {
+            Data("\(format) \(Int(resolution)) \(texts[page])".utf8)
+        }
+
         /// The areas do not matter: whatever stands in brackets counts as covered.
         func covering(_ areas: [PDFArea], on page: Int) async throws -> PDFCoveredPage {
             let words = texts[page].split(separator: " ").map(String.init)

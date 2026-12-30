@@ -55,6 +55,7 @@ private struct SheetMenu: View {
                 .disabled(!model.file.hasUnsavedChanges && model.edit == nil)
             Button("Save as a copy", systemImage: "doc.on.doc") { attempt { try await model.file.saveCopy() } }
             Menu("Export", systemImage: "arrow.up.doc") {
+                export("PDF", .pdf)
                 if model.form != nil { export("Excel file", .xlsx) }
                 export("CSV with commas", .csv(.comma))
                 export("CSV with semicolons", .csv(.semicolon))
@@ -67,7 +68,7 @@ private struct SheetMenu: View {
     }
 
     private func export(_ title: String, _ kind: SheetExportKind) -> some View {
-        Button(title) { Task { await model.export(as: kind) } }
+        Button(title) { Task { await model.export(as: kind, with: SheetPrinter.writePDF) } }
     }
 
     private func toggle(_ isOn: Bool, _ change: @escaping @MainActor () async -> Void) -> Binding<Bool> {

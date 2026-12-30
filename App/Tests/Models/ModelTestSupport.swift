@@ -26,6 +26,8 @@ struct TestLibrary {
         try folder.file("Documents/\(path)", content)
     }
 
+    func url(_ path: String) -> URL { folder.url.appendingPathComponent("Documents/\(path)") }
+
     func item(_ string: String) async throws -> FileItem {
         let path = FilePath(.workspace, string: string)
         let items = try await library.items(in: path.parent ?? FilePath())
@@ -55,6 +57,17 @@ extension TestLibrary {
         Double(text.count) * look.fontSize / 2
     }
 
+    /// Files made with these only say what they would show.
+    nonisolated static let office = OfficeTools(
+        sheetMeasure: sheetMeasure, slides: slides, word: { TestWordPrinter() }
+    ) { state, _, target, progress in
+        try Data(state.book.sheets.map(\.name).joined(separator: "\u{0C}").utf8).write(to: target)
+        progress(1)
+    } printPictures: { pictures, _, target, progress in
+        try Data(pictures.map(\.lastPathComponent).joined(separator: "\u{0C}").utf8).write(to: target)
+        progress(1)
+    }
+
     /// The same for slides. A PDF file only says which slides it would have.
     nonisolated static let slides = SlideTools(measure: SlideMeasure { text, size in
         slideHeight(text, size)
@@ -78,7 +91,7 @@ extension TestLibrary {
         let store = try #require(UserDefaults(suiteName: "Tests-\(UUID().uuidString)"))
         return HubModel(
             library: library, tools: Archiver(), pdf: try pdf(jobs: jobs), word: WordPreferences(store: store),
-            jobs: jobs, sheetMeasure: Self.sheetMeasure, slides: Self.slides, start: start
+            jobs: jobs, office: Self.office, start: start
         )
     }
 

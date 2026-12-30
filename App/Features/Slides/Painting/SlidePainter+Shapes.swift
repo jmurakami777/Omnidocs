@@ -9,9 +9,10 @@ extension SlidePainter {
         if let shadow = item.shadow, item.fill != .none || picture != nil || item.line != nil {
             // The shadow belongs to everything together.
             let matrix = context.ctm, scale = hypot(matrix.a, matrix.b)
-            let turn = -item.frame.rotation * .pi / 180
-            let across = shadow.offset.width * cos(turn) - shadow.offset.height * sin(turn)
-            let down = shadow.offset.width * sin(turn) + shadow.offset.height * cos(turn)
+            let turn = CGFloat(-item.frame.rotation * .pi / 180)
+            let cosine: CGFloat = cos(turn), sine: CGFloat = sin(turn)
+            let across = shadow.offset.width * cosine - shadow.offset.height * sine
+            let down = shadow.offset.width * sine + shadow.offset.height * cosine
             let step = CGSize(width: across, height: down).applying(matrix)
             context.setShadow(offset: step, blur: shadow.blur * scale, color: UIColor(shadow.color).cgColor)
             context.beginTransparencyLayer(auxiliaryInfo: nil)
@@ -69,7 +70,7 @@ extension SlidePainter {
             )
             return
         }
-        let angle = degrees * .pi / 180, (across, down) = (cos(angle), sin(angle))
+        let angle = CGFloat(degrees * .pi / 180), across: CGFloat = cos(angle), down: CGFloat = sin(angle)
         let reach = (abs(area.width * across) + abs(area.height * down)) / 2
         context.drawLinearGradient(
             paint, start: CGPoint(x: area.midX - across * reach, y: area.midY - down * reach),

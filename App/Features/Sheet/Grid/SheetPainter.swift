@@ -21,6 +21,9 @@ struct SheetPainter {
     /// The thinnest line that the screen or the paper has.
     private let hairline: Double
     private let context: CGContext
+    /// On paper there is nothing to touch, and lines between the cells only when their author wants them.
+    private var isForPaper = false
+    private var hidesGrid = false
 
     nonisolated static func image(_ order: Order) async -> UIImage {
         let format = UIGraphicsImageRendererFormat()
@@ -33,7 +36,7 @@ struct SheetPainter {
             renderer.fill(CGRect(origin: .zero, size: area.size))
             SheetPainter(
                 shown: order.shown, zoom: order.zoom, area: area, hairline: 1 / order.scale,
-                context: renderer.cgContext
+                in: renderer.cgContext
             ).draw()
         }
     }
@@ -41,7 +44,7 @@ struct SheetPainter {
     func draw() {
         let columns = shown.columns.indices(from: area.minX / zoom, to: area.maxX / zoom)
         let rows = shown.rows.indices(from: area.minY / zoom, to: area.maxY / zoom)
-        if !shown.sheet.hidesGridLines { drawGrid(columns, rows) }
+        if !hidesGrid { drawGrid(columns, rows) }
         let plan = SheetCellPlan(CellRange(rows: rows, columns: columns), of: shown, width: SheetText.measure.width)
         UIColor.white.setFill()
         for box in plan.mergedBoxes { context.fill(inner(box)) }
@@ -51,7 +54,7 @@ struct SheetPainter {
         }
         for line in plan.lines { draw(line) }
         for piece in plan.pieces { draw(piece) }
-        drawSigns(CellRange(rows: rows, columns: columns))
+        if !isForPaper { drawSigns(CellRange(rows: rows, columns: columns)) }
     }
 
     /// Sheets can be so large that only the distance to this part is exact enough for drawing.
@@ -174,8 +177,8 @@ struct SheetPainter {
 
     private func drawTurned(_ text: NSAttributedString, _ piece: SheetCellPlan.Piece) {
         let size = text.size(), angle = -Double(piece.look.rotation) * .pi / 180, box = frame(piece.box)
-        let width = abs(size.width * cos(angle)) + abs(size.height * sin(angle))
-        let height = abs(size.width * sin(angle)) + abs(size.height * cos(angle))
+        let across: CGFloat = abs(cos(CGFloat(angle))), down: CGFloat = abs(sin(CGFloat(angle)))
+        let width = size.width * across + size.height * down, height = size.width * down + size.height * across
         let x = switch piece.side {
         case .left where piece.look.horizontal != .general: box.minX + width / 2 + zoom
         case .right: box.maxX - width / 2 - zoom
@@ -239,7 +242,17 @@ struct SheetPainter {
 
 extension SheetPainter {
     init(shown: ShownSheet, zoom: Double, area: CGRect, hairline: Double, in context: CGContext) {
-        self.init(shown: shown, zoom: zoom, area: area, hairline: hairline, context: context)
+        self.init(
+            shown: shown, zoom: zoom, area: area, hairline: hairline, context: context,
+            hidesGrid: shown.sheet.hidesGridLines
+        )
+    }
+
+    init(onPaper shown: ShownSheet, scale: Double, area: CGRect, showsGrid: Bool, in context: CGContext) {
+        self.init(
+            shown: shown, zoom: scale, area: area, hairline: 0.4, context: context, isForPaper: true,
+            hidesGrid: !showsGrid
+        )
     }
 }
 

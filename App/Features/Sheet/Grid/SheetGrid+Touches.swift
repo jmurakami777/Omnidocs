@@ -147,7 +147,7 @@ extension SheetGrid {
     // MARK: Dragging
 
     /// What a finger at this point would move. Nil: the sheet scrolls.
-    private func dragged(from point: CGPoint) -> Drag? {
+    private func startOfDrag(at point: CGPoint) -> Drag? {
         guard let content else { return nil }
         let shown = content.shown, place = geometry.place(at: point)
         if isFilling, isNear(point, handle: .end) { return .fill }
@@ -188,7 +188,7 @@ extension SheetGrid {
         let point = recognizer.location(in: self)
         switch recognizer.state {
         case .began:
-            drag = dragged(from: touchStart)
+            drag = startOfDrag(at: touchStart)
             menu?.dismissMenu()
             keyboard.takeFocus()
             startScroller()
@@ -354,7 +354,7 @@ extension SheetGrid: UIGestureRecognizerDelegate {
 
     /// Nil: this is not about dragging.
     func shouldDrag(_ recognizer: UIGestureRecognizer) -> Bool? {
-        recognizer is SheetPanRecognizer ? dragged(from: touchStart) != nil : nil
+        recognizer is SheetPanRecognizer ? startOfDrag(at: touchStart) != nil : nil
     }
 }
 

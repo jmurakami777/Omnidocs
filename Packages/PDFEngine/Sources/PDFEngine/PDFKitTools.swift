@@ -127,6 +127,11 @@ actor PDFWorker: PDFDrawing {
         return try autoreleasepool { try page.covering(areas) }
     }
 
+    func picture(of page: Int, as format: PDFPictureFormat, resolution: Double) throws -> Data {
+        guard let page = pages.page(at: page) else { throw PDFError.damaged }
+        return try autoreleasepool { try page.picture(as: format, resolution: resolution) }
+    }
+
     func recognizedWords(on page: Int, languages: [String]) throws -> [PDFWord] {
         guard let page = pages.page(at: page) else { throw PDFError.damaged }
         return try autoreleasepool { try page.recognizedWords(languages: languages) }

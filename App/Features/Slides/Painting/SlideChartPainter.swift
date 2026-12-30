@@ -89,10 +89,9 @@ struct SlideChartPainter {
         var angle = -Double.pi / 2
         for (index, value) in values.enumerated() where value > 0 {
             let end = angle + value / all * 2 * .pi
-            let slice = CGMutablePath()
-            slice.move(to: CGPoint(
-                x: center.x + cos(angle) * radius * chart.hole, y: center.y + sin(angle) * radius * chart.hole
-            ))
+            let slice = CGMutablePath(), hole = radius * CGFloat(chart.hole)
+            let across: CGFloat = cos(CGFloat(angle)), down: CGFloat = sin(CGFloat(angle))
+            slice.move(to: CGPoint(x: center.x + across * hole, y: center.y + down * hole))
             slice.addArc(center: center, radius: radius, startAngle: angle, endAngle: end, clockwise: false)
             slice.addArc(
                 center: center, radius: radius * chart.hole, startAngle: end, endAngle: angle, clockwise: true

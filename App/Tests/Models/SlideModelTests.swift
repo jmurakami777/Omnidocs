@@ -10,7 +10,7 @@ struct SlideModelTests {
 
     init() async throws { test = try await TestLibrary() }
 
-    private func url(_ name: String) -> URL { test.folder.url.appendingPathComponent("Documents/\(name)") }
+    private func url(_ name: String) -> URL { test.url(name) }
 
     private func open(_ name: String = "Meýilnama.pptx") async throws -> SlideModel {
         if !FileManager.default.fileExists(atPath: url(name).path) {

@@ -18,9 +18,14 @@ public protocol PDFFile: Sendable {
     func text(of page: Int) async -> String
     /// The page as a picture in which these areas are black, and the words beside them.
     func covering(_ areas: [PDFArea], on page: Int) async throws -> PDFCoveredPage
+    /// The page as people see it, as a file of its own.
+    /// - Parameter resolution: in points for each inch.
+    func picture(of page: Int, as format: PDFPictureFormat, resolution: Double) async throws -> Data
     /// What stands in the picture of a page, in the languages with these names, or in any if there are none.
     func recognizedWords(on page: Int, languages: [String]) async throws -> [PDFWord]
 }
+
+public enum PDFPictureFormat: String, Sendable { case png, jpeg }
 
 /// What the screen shows around the pages.
 public struct PDFInfo: Equatable, Sendable {

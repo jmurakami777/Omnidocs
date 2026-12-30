@@ -6,24 +6,8 @@ import WordCore
 
 @MainActor
 struct WordExportTests {
-    /// Writes what it has got instead of printing it.
-    private final class TestPrinter: WordPrinting {
-        var error: CocoaError?
-
-        func text(of file: WordFile) async throws -> String {
-            if let error { throw error }
-            return String(decoding: try file.page(), as: UTF8.self)
-        }
-
-        func printPDF(
-            of file: WordFile, named title: String, to target: URL, _ progress: ProgressHandler
-        ) async throws {
-            try Data(try await (title + "\n" + text(of: file)).utf8).write(to: target)
-        }
-    }
-
     @Test func exportsWhatIsOnTheScreen() async throws {
-        let test = try await TestLibrary(), page = TestWordPage(), printer = TestPrinter()
+        let test = try await TestLibrary(), page = TestWordPage(), printer = TestWordPrinter()
         try test.word("Şertnama.docx", "Salam")
         let model = try test.wordModel("Şertnama.docx")
         await model.open(in: page)

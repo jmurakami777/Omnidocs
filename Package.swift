@@ -30,7 +30,8 @@ let package = Package(
             exclude: ["Tests", "UITests", "Resources"],
             sources: [
                 "Shared/Models", "Features/Archive/Models", "Features/FileHub/Models", "Features/PDF/Models",
-                "Features/Forms/Models", "Features/Sheet/Models", "Features/Slides/Models", "Features/Word/Models",
+                "Features/Convert/Models", "Features/Forms/Models",
+                "Features/Sheet/Models", "Features/Slides/Models", "Features/Word/Models",
                 "Launch/DemoSheet.swift",
                 "Launch/DemoSlides.swift", "Launch/DemoSurvey.swift", "Launch/DemoWord.swift",
             ]

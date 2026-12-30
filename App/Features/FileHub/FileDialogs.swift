@@ -12,6 +12,7 @@ enum FileDialog: Hashable, Identifiable {
     case tags([FileItem])
     case info(FileItem)
     case compress([FileItem])
+    case convert([FileItem])
     /// Several PDF files.
     case merge([FileItem])
     /// Items from one folder of an archive. Nil means everything.
@@ -114,6 +115,10 @@ private struct FileDialogs: ViewModifier {
             }
         case .compress(let items):
             CompressionView(items: items) { draft in work = { await hub.compress(items, draft) } }
+        case .convert(let items):
+            if let draft = ConversionDraft(items) {
+                ConversionView(draft: draft) { draft in work = { await hub.convert(draft) } }
+            }
         case .merge(let items):
             if let draft = PDFMergeDraft(items) {
                 PDFMergeView(draft: draft) { draft in work = { await hub.merge(draft) } }

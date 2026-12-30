@@ -142,3 +142,19 @@ extension WordFile {
         String(decoding: try page(margin: margin), as: UTF8.self).contains(text)
     }
 }
+
+/// Writes what it has got instead of printing it.
+final class TestWordPrinter: WordPrinting {
+    var error: CocoaError?
+
+    func text(of file: WordFile) async throws -> String {
+        if let error { throw error }
+        return String(decoding: try file.page(), as: UTF8.self)
+    }
+
+    func printPDF(
+        of file: WordFile, named title: String, to target: URL, _ progress: ProgressHandler
+    ) async throws {
+        try Data(try await (title + "\n" + text(of: file)).utf8).write(to: target)
+    }
+}

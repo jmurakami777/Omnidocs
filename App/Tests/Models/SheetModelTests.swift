@@ -14,7 +14,7 @@ struct SheetModelTests {
 
     init() async throws { test = try await TestLibrary() }
 
-    private func url(_ name: String) -> URL { test.folder.url.appendingPathComponent("Documents/\(name)") }
+    private func url(_ name: String) -> URL { test.url(name) }
 
     private func open(_ texts: KeyValuePairs<String, String> = [:], name: String = "Býujet.xlsx") async throws
         -> SheetModel {

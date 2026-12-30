@@ -44,6 +44,9 @@ struct FileMenu: View {
                 Button("Extract", systemImage: "arrow.up.bin") { extract(item) }
             }
             Button("Compress", systemImage: "archivebox") { dialog = .compress(items) }
+            if ConversionDraft(items) != nil {
+                Button("Convert", systemImage: "arrow.triangle.2.circlepath") { dialog = .convert(items) }
+            }
             if PDFMergeDraft(items) != nil {
                 Button("Merge into one PDF", systemImage: "doc.badge.plus") { dialog = .merge(items) }
             }
