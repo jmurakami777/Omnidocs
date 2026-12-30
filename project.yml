@@ -115,6 +115,10 @@ targets:
               - org.openxmlformats.presentationml.presentation.macroenabled
               - org.openxmlformats.presentationml.template
               - org.openxmlformats.presentationml.slideshow
+          - CFBundleTypeName: Office file from before 2007
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [com.microsoft.word.doc, com.microsoft.excel.xls, com.microsoft.powerpoint.ppt]
           - CFBundleTypeName: Table as text
             CFBundleTypeRole: Editor
             LSHandlerRank: Alternate

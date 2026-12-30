@@ -18,11 +18,12 @@ This is a suite that commercial vendors build with teams. The plan is realistic 
 | ZIPFoundation for ZIP | no encryption; the request is still open | used for Office files only, minizip-ng for the archive manager |
 | UnrarKit or libarchive for RAR | libarchive cannot decrypt RAR; Unrar.swift has no multi-part support; UnrarKit can block for ever on a missing part and does not build on Linux | the UnRAR source itself, with a small wrapper of our own (since milestone 1.5) |
 | CoreXLSX | read-only, last change March 2024 | not used |
+| libxls for `.xls` | C code for untrusted files; it stops at the first chart inside a sheet and refuses files with some joined cells | a small reader in Swift of our own, tested with files from Excel 16 in the formats of 1995 and 1997 |
 | SwiftDocX | I found no such library. DocX (shinjukunian) only writes | own Word code |
 | XMLCoder | turns XML into fixed types, so unknown parts would be lost | own small XML tree |
 | PDFKit for AES-256 | offers passwords, but no choice of cipher; a developer reports changing results between iOS versions | qpdf writes the encryption |
 | "Pure Swift" Word editor | text tables for iOS appear to be public only since iOS 27: two independent developer sources say so, Apple's page says 6.0 | offline web editor; gate 3.2 tests the native way once |
-| UIKit only where the framework requires it | SwiftUI has no grid with frozen panes for very large tables | one exception: `UICollectionView` for Excel |
+| UIKit only where the framework requires it | SwiftUI has no grid with frozen panes for very large tables, and no canvas that also draws into a PDF with exact text | two exceptions: the grid for Excel and the canvas for slides |
 | OAuth for Microsoft Forms | Microsoft has no supported interface for submitting answers | sign-in and submission happen in the web page |
 | `UIDocumentBrowserViewController` | it wants to be the app's main screen and has no tags, trash or text search | own hub plus the system file picker |
 | Forms export to `.xlsx` in phase 3 | the Excel engine comes in phase 4 | a small table writer moves into phase 3 |
@@ -35,8 +36,7 @@ This is a suite that commercial vendors build with teams. The plan is realistic 
 | [minizip-ng](https://github.com/zlib-ng/minizip-ng) | commit `e98091124cc1` (2026-12-25) | zlib | ZIP: list, extract one file, AES-256, levels | medium: C code, our own thin wrapper. Release 4.2.2 does not notice changed AES files and can overflow memory; move to the next release |
 | [UnRAR](https://www.rarlab.com/rar_add.htm) | 7.30 beta 2 | UnRAR | RAR | medium: C++ code reading untrusted files, see below |
 | [ZIPFoundation](https://github.com/weichsel/ZIPFoundation) | 0.9.21 | MIT | the ZIP container of Office files, also on Linux | low |
-| [qpdf](https://github.com/qpdf/qpdf) | 12.4.4 | Apache-2.0 | PDF AES-256 | medium: C++ build for iOS, needs a JPEG library |
-| [libxls](https://github.com/libxls/libxls) | 1.6.4 | BSD-2 | import of `.xls` | medium: C code reading untrusted files |
+| [qpdf](https://github.com/qpdf/qpdf) | 12.4.4 | Apache-2.0 | every change of a PDF file, AES-256 | medium: C++ code reading untrusted files, with a small wrapper. No JPEG library: pictures are copied as they are |
 | [ProseMirror](https://prosemirror.net) | npm, fixed by lock file | MIT | Word editor | low |
 
 Apple frameworks: PDFKit, PencilKit, Vision, WebKit, Quick Look, Swift Charts, UniformTypeIdentifiers.
@@ -51,9 +51,10 @@ Apple frameworks: PDFKit, PencilKit, Vision, WebKit, Quick Look, Swift Charts, U
 
 1. **Office files are edited in place.** The original container is kept; only changed parts are rewritten. Unknown content survives.
 2. **Word: web editor.** ProseMirror in a local `WKWebView` without network. The Swift model stays the source of truth, and the editor sits behind a protocol, so a native editor can replace it once iOS 27 is the minimum. There is no exact page view while editing; a paged PDF preview shows the result.
-3. **Excel: native grid** on `UICollectionView`, drawing only visible cells. Charts are shown with Swift Charts and saved as real Excel charts.
+3. **Excel: native grid**, tiles in a scroll view that draw only visible cells. Charts are shown with Swift Charts and saved as real Excel charts.
 4. **PowerPoint: native canvas.** One renderer draws the editor, thumbnails, presenter mode and PDF.
-5. **Core code without Apple frameworks** is tested on Linux within minutes, because free Macs are scarce.
+5. **PDF: qpdf writes, PDFKit shows.** PDFKit's own way of saving loses parts of a file (tested in milestone 2.2), so every change is a list of steps that qpdf applies to the original.
+6. **Core code without Apple frameworks** is tested on Linux within minutes, because free Macs are scarce.
 
 ## 5. Phases
 

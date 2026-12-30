@@ -38,8 +38,10 @@ The development PC runs Windows: no Xcode and no Swift toolchain. `xcodebuild` r
   | `ui/<class>`             | the screen tests of one class, on an iPhone and an iPad                   |
   | `ui/<class>/<test>`      | one screen test, four times on each device, for something that rarely fails |
 
+  Several names can stand in one branch, with a dot between them: `ui/WordUITests.FormUITests`.
+
 - The Linux tests also build everything with Swift 6.2, the compiler in Xcode 26.3. It refuses some code that newer ones accept.
-- Results of these trials: the pre-releases `linux-<branch>` and `trial-<branch>`, with `-` instead of `/`. The next push to `main` removes them.
+- Results of these trials: the pre-releases `linux-<branch>` and `trial-<branch>`, with `-` instead of `/`. A push to `main` removes those that are older than a day.
 - GitHub allows 60 interface calls per hour without signing in. `git ls-remote --tags` shows when a result is published, and downloads from a release do not count.
 - Every push of code: images `macos-15` and `macos-15-intel`, Xcode 26.3, iOS 18.6 simulator. Both try, the first good result is enough. This is the lowest iOS we can test and the build that ships. 18.0 itself is compiled for, not tested. A commit that changes only documents says `[skip ci]`, except for `THIRD-PARTY.md`, which is part of the app.
 - Every finished milestone: push a tag such as `milestone-1.2`. It starts the `xcode-27` image with Xcode 27.2 and the iOS 27.2 simulator. GitHub drops a job when no Mac is free for 15 minutes, so it tries up to three times. Judge by the job that ran: the run as a whole can show "cancelled" although a later try passed.
@@ -95,12 +97,12 @@ omnidocs/
     Features/                 one folder per screen group: views, and their models in `Models`
       FileHub/  Archive/  PDF/  Word/  Sheet/  Slides/  Forms/  Convert/
     Shared/                   design tokens, reusable views, models that several screens use
-    Resources/WordEditor/     bundled web editor (offline)
+    Resources/Editor/         the page of the Word editor (offline), made from `Web`
   Packages/
     TextCore/  CoreStorage/  ArchiveEngine/  PDFEngine/
-    OfficeEngine/  FormsEngine/  ConversionEngine/
-                              sample files: <package>/Tests/<target>/Samples/, own or freely licensed only
-  WebEditor/                  source of the web editor, npm lock file
+    OfficeEngine/  FormsEngine/
+                              sample files: <package>/Tests/<target>/Samples/ or Files/, own or freely licensed only
+  Web/                        libraries of the Word editor with their lock file, and its tests (Node)
   THIRD-PARTY.md              licence texts, bundled in the app
   .github/workflows/          build.yml (Linux, when to build), mac.yml (one Mac)
   .github/scripts/            checks of test results and coverage
@@ -117,20 +119,20 @@ Each package has a Core target (Foundation only, runs on Linux) and, where neede
 | TextCore         | `TextCore`: text files in old and new encodings                           | -                                                                           | -                          |
 | CoreStorage      | `StorageCore`: protocol `FileLibrary`, folders, names, sort, filter, trash, search | `CoreStorage`: GRDB database, full-text index, bookmarks, file coordination | TextCore                   |
 | ArchiveEngine    | `ArchiveCore`: entry tree, path safety, size limits, RAR volume names     | `ArchiveEngine`: minizip-ng, UnRAR                                          | TextCore                   |
-| PDFEngine        | `PDFCore`: page ranges, edit operations, form field models                | `PDFEngine`: PDFKit, Vision, PencilKit, qpdf                                | -                          |
-| OfficeEngine     | `OOXMLCore`, `WordCore`, `SheetCore`, `SlideCore`                         | `OfficeEngine`: page and slide rendering, old formats                       | -                          |
+| PDFEngine        | `PDFCore`: page ranges, changes, form fields. `PDFWriting`: writes every change with qpdf | `PDFEngine`: PDFKit, Vision, PencilKit                      | TextCore                   |
+| OfficeEngine     | `OOXMLCore`: container and XML. `WordCore`, `SheetCore` (also `.xls`), `SlideCore`. `FormulaCore`: calculation | -                                      | -                          |
 | FormsEngine      | `FormsCore`: form schema, validation, responses                           | -                                                                           | OfficeEngine (`SheetCore`) |
-| ConversionEngine | `ConversionCore`: converter protocol, registry, job queue                 | `ConversionEngine`: the converters                                          | PDFEngine, OfficeEngine    |
 
 - Engines never import SwiftUI views from the app, and never import each other except as listed.
 - Views talk to view models, view models to protocols, and only `OmniDocsApp.swift` names concrete types.
+- The converters are in the app (`Features/Convert`), because they draw with the same views as the screens. What needs Apple's frameworks stands behind `OfficeTools`, so that Linux tests the rest.
 - PDF form fields live in PDFEngine, because PDFKit owns them. The form builder lives in FormsEngine.
 - Apple targets are declared inside `#if os(macOS)` in `Package.swift`, so Linux never sees them. Exceptions: `CoreStorage` and `ArchiveEngine` also build and run on Linux; their Apple parts stand inside `#if canImport(Darwin)`.
 - Logic of a screen goes into the folder `Models` of its feature and imports no Apple framework, so that Linux can test it.
 
 ## Coding rules
 
-- SwiftUI first. UIKit only through `UIViewRepresentable` or `UIViewControllerRepresentable`, for `PDFView`, `PKCanvasView`, `WKWebView`, the document picker and Quick Look. One exception: the spreadsheet grid is a `UICollectionView`, because SwiftUI grids cannot freeze panes and scroll 100,000 cells well.
+- SwiftUI first. UIKit only through `UIViewRepresentable` or `UIViewControllerRepresentable`, for `PDFView`, `PKCanvasView`, `WKWebView`, the document picker and Quick Look. Two exceptions draw themselves: the spreadsheet grid (tiles in a `UIScrollView`), because SwiftUI cannot freeze panes and scroll 100,000 cells well, and the canvas of a slide, because screen, thumbnails, presenter and PDF share one renderer.
 - MVVM with Clean Architecture boundaries, as in the package table above.
 - Swift 6 language mode, strict concurrency, tools version 6.2 or later.
 - No `!` and no `as!` without a comment directly above that starts with `// SAFETY:` and says why it cannot fail. No `try!`. Same rule for `@unchecked Sendable` and `nonisolated(unsafe)`.
@@ -175,7 +177,7 @@ Every opened file is hostile until proven otherwise.
 - Round trip for every Office format: open, change one thing, save, reopen; every untouched part must be byte-identical or equal as XML.
 - Each fixed bug gets a test, and a sample file in the `Samples` folder of the package where a file is needed. SwiftPM bundles only files inside the package.
 - Include Turkmen, Russian and Korean text and file names in tests of every format.
-- Never add the user's own documents. The repository is public, so everything in it is public.
+- Never add the user's own documents. The repository is public, so everything in it is public. Files made with Office hold the name of the person, paths and the printer: clean them first. `check_samples.py` looks for that in every build.
 
 ## Dependencies
 

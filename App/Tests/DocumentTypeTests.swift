@@ -42,6 +42,7 @@ struct DocumentTypeTests {
             excel + "sheet", excel + "sheet.macroenabled", excel + "template", excel + "template.macroenabled",
             slides + "presentation", slides + "presentation.macroenabled", slides + "template", slides + "slideshow",
             "public.comma-separated-values-text", "public.tab-separated-values-text",
+            "com.microsoft.word.doc", "com.microsoft.excel.xls", "com.microsoft.powerpoint.ppt",
         ])
     }
 }

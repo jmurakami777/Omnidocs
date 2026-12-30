@@ -16,7 +16,7 @@ The file is written by XcodeGen from the `info:` section of `project.yml`. Docum
 | .docx | `org.openxmlformats.wordprocessingml.document` | Editor | 3 |
 | .doc | `com.microsoft.word.doc` | Viewer | 3 |
 | .xlsx | `org.openxmlformats.spreadsheetml.sheet` | Editor | 4 |
-| .xls | `com.microsoft.excel.xls` | Viewer | 4 |
+| .xls | `com.microsoft.excel.xls` | Viewer, can be converted into `.xlsx` | 4 |
 | .csv | `public.comma-separated-values-text` | Editor | 4 |
 | .pptx | `org.openxmlformats.presentationml.presentation` | Editor | 5 |
 | .ppt | `com.microsoft.powerpoint.ppt` | Viewer | 5 |
@@ -121,7 +121,7 @@ Only RAR is imported. Apple does not list a RAR type; the identifier below is th
 
 - `com.omnidocs.form` (`.omniform`): a form with its questions and answers. One file for each form, so that it can be moved, copied and shared like every other file.
 - `com.omnidocs.file-path` tells our own windows which file is being dragged, so that a file dropped inside the app is moved and not copied. No file has this type.
-- `com.omnidocs.pdf-pages` does the same for pages of a PDF file.
+- `com.omnidocs.pdf-pages` does the same for pages of a PDF file, and `com.omnidocs.slide` for the slides of a presentation.
 
 ## Other keys
 
