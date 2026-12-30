@@ -68,9 +68,9 @@ enum AnchorMap {
             beginnings.append(new.count)
             new += paragraph.inlines.flatMap(\.units)
         }
-        let shorter = min(old.count, new.count)
-        let start = (0..<shorter).first { old[$0] != new[$0] } ?? shorter
-        let end = (0..<shorter - start).first { old[old.count - 1 - $0] != new[new.count - 1 - $0] } ?? shorter - start
+        let start = commonStart(old, new)
+        // What is the same at the beginning cannot also be the same at the end.
+        let end = commonStart(old[start...].reversed(), new[start...].reversed())
         var places = Array(repeating: [WordSources.Anchor](), count: paragraphs.count)
         for anchor in anchors {
             let place = if anchor.offset <= start {
@@ -84,7 +84,21 @@ enum AnchorMap {
             let index = beginnings.lastIndex { $0 <= place } ?? 0
             places[index].append(WordSources.Anchor(offset: place - beginnings[index], element: anchor.element))
         }
-        return places.map { $0.enumerated().sorted { ($0.element.offset, $0.offset) < ($1.element.offset, $1.offset) } }
-            .map { $0.map(\.element) }
+        return places.map(sorted)
+    }
+
+    /// How many units are the same, counted from the beginning.
+    private static func commonStart(_ first: [WordUnit], _ second: [WordUnit]) -> Int {
+        zip(first, second).enumerated().first { $0.element.0 != $0.element.1 }?.offset
+            ?? min(first.count, second.count)
+    }
+
+    /// Those in the same place keep their order.
+    private static func sorted(_ anchors: [WordSources.Anchor]) -> [WordSources.Anchor] {
+        let numbered = anchors.enumerated().sorted { left, right in
+            if left.element.offset != right.element.offset { return left.element.offset < right.element.offset }
+            return left.offset < right.offset
+        }
+        return numbered.map(\.element)
     }
 }

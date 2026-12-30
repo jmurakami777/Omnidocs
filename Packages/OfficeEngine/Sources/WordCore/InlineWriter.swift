@@ -97,7 +97,7 @@ struct InlineWriter {
         } else if link.address.hasPrefix("#") {
             element["w:anchor"] = String(link.address.dropFirst())
         } else {
-            element["r:id"] = shared.relationships.add("hyperlink", toLink: link.address)
+            element["r:id"] = shared.relationships.add("hyperlink", toLink: link.target)
         }
         elements.append(element)
         linked = []

@@ -17,7 +17,8 @@ public struct WordFile: Sendable {
     public let recordsChanges: Bool
     /// The headers and footers of pages with even numbers are different.
     public let hasEvenPages: Bool
-    private let isStrict: Bool
+    /// The few files in the strict format have other names for the same things.
+    let isStrict: Bool
 
     /// An empty file.
     public init() throws(OfficeError) { try self.init(WordTemplates.document()) }
@@ -53,16 +54,17 @@ public struct WordFile: Sendable {
     /// The page setup of each section, from top to bottom. That of the last one belongs to the body.
     private static func setups(in root: XMLElement) -> [XMLElement?] {
         guard let body = root.first("w:body") else { return [nil] }
-        func visit(_ parent: XMLElement) -> [XMLElement] {
-            parent.elements.flatMap { element in
-                switch element.name {
-                case "w:p": [element.at("w:pPr", "w:sectPr")].compactMap(\.self)
-                case "w:sdt": element.first("w:sdtContent").map(visit) ?? []
-                default: []
-                }
+        return setups(inside: body) + [body.first("w:sectPr")]
+    }
+
+    private static func setups(inside parent: XMLElement) -> [XMLElement] {
+        parent.elements.flatMap { element -> [XMLElement] in
+            switch element.name {
+            case "w:p": element.at("w:pPr", "w:sectPr").map { [$0] } ?? []
+            case "w:sdt": element.first("w:sdtContent").map(setups) ?? []
+            default: []
             }
         }
-        return visit(body) + [body.first("w:sectPr")]
     }
 
     // MARK: Pictures

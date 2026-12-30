@@ -13,6 +13,13 @@ struct InlineReader {
     /// The number of footnotes and endnotes so far.
     var notes: Int
 
+    init(context: WordContext, sources: WordSources, open: [Int], notes: Int) {
+        self.context = context
+        self.sources = sources
+        self.open = open
+        self.notes = notes
+    }
+
     mutating func read(_ paragraph: XMLElement) {
         comments.all = open
         read(paragraph.elements.flatMap(Self.split), link: nil)

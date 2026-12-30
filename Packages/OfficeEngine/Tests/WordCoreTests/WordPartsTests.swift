@@ -1,0 +1,225 @@
+import Foundation
+import Testing
+@testable import OOXMLCore
+@testable import WordCore
+
+struct WordPartsTests {
+    // MARK: Comments
+
+    private let commented = """
+    <w:p><w:commentRangeStart w:id="0"/><w:r><w:t>one</w:t></w:r></w:p><w:p><w:r><w:t>two</w:t></w:r></w:p>\
+    <w:p><w:r><w:t>three</w:t></w:r><w:commentRangeEnd w:id="0"/><w:r><w:commentReference w:id="0"/></w:r></w:p>
+    """
+
+    private func fileWithComments() throws -> WordFile {
+        var package = try TestWord.file(commented).package
+        let main = PartName("/word/document.xml"), part = PartName("/word/comments.xml")
+        var references = try package.relationships(of: main)
+        _ = references.add("comments", to: part)
+        package.set(references, of: main)
+        let comment = WordComment(id: 0, author: "Aýna", date: nil, text: "Barla")
+        let styles = WordStyles(nil, theme: nil)
+        package.set(
+            WordTemplates.root("w:comments", isStrict: false, [comment.element(styles: styles)]), for: part,
+            type: WordComment.type
+        )
+        return try WordFile(package)
+    }
+
+    @Test func keepsCommentsOverSeveralParagraphs() throws {
+        let file = try fileWithComments()
+        #expect(file.body.blocks.flatMap(\.paragraphs).map { $0.inlines[0].style.comments } == [[0], [0], [0]])
+        // The paragraphs with its beginning and with its end have been deleted.
+        #expect(try TestWord.body(file) { $0 = [$0[1]] } == """
+        <w:p><w:commentRangeStart w:id="0"/><w:r><w:t>two</w:t></w:r><w:commentRangeEnd w:id="0"/>\
+        <w:r><w:commentReference w:id="0"/></w:r></w:p>
+        """)
+        // Another order.
+        #expect(try TestWord.body(file) { $0 = [$0[2], $0[0]] } == """
+        <w:p><w:commentRangeStart w:id="0"/><w:r><w:t>three</w:t></w:r></w:p>\
+        <w:p><w:r><w:t>one</w:t></w:r><w:commentRangeEnd w:id="0"/><w:r><w:commentReference w:id="0"/></w:r></w:p>
+        """)
+        // It belongs to a part of the first paragraph only.
+        let body = try TestWord.body(file) { blocks in
+            var some = WordTextStyle()
+            some.comments = [0]
+            blocks[0] = .paragraph(WordParagraph(source: 0, inlines: [
+                .text("o", WordTextStyle()), .text("n", some), .text("e", WordTextStyle()),
+            ]))
+            blocks.removeLast(2)
+        }
+        #expect(body == """
+        <w:p><w:r><w:t xml:space="preserve">o</w:t></w:r><w:commentRangeStart w:id="0"/>\
+        <w:r><w:t xml:space="preserve">n</w:t></w:r><w:commentRangeEnd w:id="0"/>\
+        <w:r><w:commentReference w:id="0"/></w:r><w:r><w:t xml:space="preserve">e</w:t></w:r></w:p>
+        """)
+    }
+
+    @Test func addsAndRemovesComments() throws {
+        let file = try TestWord.rich()
+        var edits = WordEdits(), style = WordTextStyle()
+        edits.comments = [WordComment(id: 7, author: "Мерет Аннаев", date: edits.date, text: "Birinji\nikinji < 3")]
+        style.comments = [7]
+        edits.body = file.body.unchanged + [.paragraph(WordParagraph(inlines: [.text("Bellik", style)]))]
+        let new = try TestWord.saved(file, edits, sample: "comments")
+        #expect(new.comments.map(\.text) == ["Birinji\nikinji < 3"] && new.comments[0].author == "Мерет Аннаев")
+        #expect(abs(try #require(new.comments[0].date).timeIntervalSince(edits.date)) < 1)
+        // The old one is gone from the text, although its paragraph was not changed.
+        #expect(new.body.root.descendants("w:commentRangeStart").map { $0["w:id"] } == ["7"])
+        #expect(new.body.root.descendants("w:commentReference").map { $0["w:id"] } == ["7"])
+        #expect(new.body.rangedComments == [7])
+        // Only the comment has been deleted, nothing else.
+        edits.body = nil
+        edits.comments = []
+        let none = try TestWord.saved(file, edits)
+        #expect(none.comments.isEmpty && none.body.root.descendants("w:commentRangeStart").isEmpty)
+        #expect(none.body.blocks.count == file.body.blocks.count)
+    }
+
+    /// One that begins between two paragraphs stays where it is.
+    @Test func leavesOtherCommentsAlone() throws {
+        let file = try TestWord.file("""
+        <w:commentRangeStart w:id="0"/><w:p><w:r><w:t>a</w:t></w:r><w:commentRangeEnd w:id="0"/>\
+        <w:r><w:commentReference w:id="0"/></w:r></w:p>
+        """)
+        var package = file.package
+        let part = PartName("/word/comments.xml")
+        var references = try package.relationships(of: PartName("/word/document.xml"))
+        _ = references.add("comments", to: part)
+        package.set(references, of: PartName("/word/document.xml"))
+        package.set(
+            WordTemplates.root("w:comments", isStrict: false, [XMLElement("w:comment", ["w:id": "0"])]), for: part,
+            type: WordComment.type
+        )
+        let commented = try WordFile(package)
+        #expect(commented.body.rangedComments.isEmpty)
+        #expect(commented.body.blocks.flatMap(\.paragraphs)[0].inlines[0].style.comments == [0])
+        let body = try TestWord.body(commented) { blocks in
+            guard case .paragraph(var paragraph) = commented.body.blocks[0] else { return }
+            paragraph.inlines = [.text("ab", paragraph.inlines[0].style)]
+            blocks = [.paragraph(paragraph)]
+        }
+        #expect(body == """
+        <w:commentRangeStart w:id="0"/><w:p><w:r><w:t xml:space="preserve">ab</w:t></w:r>\
+        <w:commentRangeEnd w:id="0"/><w:r><w:commentReference w:id="0"/></w:r></w:p>
+        """)
+    }
+
+    // MARK: Headers and footers
+
+    @Test func changesAHeader() throws {
+        let file = try TestWord.rich()
+        let header = try #require(file.margins.first { $0.text == "Header: Şertnama" })
+        var edits = WordEdits()
+        edits.margins[header.id] = [.paragraph(WordParagraph("Türkmenistanyň Ilçihanasy"))]
+        let new = try TestWord.saved(file, edits, sample: "header")
+        #expect(new.margins[header.id].text == "Türkmenistanyň Ilçihanasy")
+        #expect(new.body.root == file.body.root)
+        #expect(new.package.names == file.package.names)
+        let page = try JSONDecoder().decode(PageDocument.self, from: new.page(margin: header.id))
+        #expect(page.blocks.count == 1 && page.papers.count == 1)
+    }
+
+    @Test func addsAFooterWithThePageNumber() throws {
+        let file = try WordFile()
+        #expect(file.margins.map(\.kind) == [WordMargin.Kind(.header, .all), WordMargin.Kind(.footer, .all)])
+        var edits = WordEdits(), paragraph = WordParagraph("– ")
+        paragraph.layout.alignment = .center
+        paragraph.inlines += [
+            .kept(WordKept(kind: .pageNumber, label: "1"), WordTextStyle()), .text(" –", WordTextStyle()),
+        ]
+        edits.margins = [0: [.paragraph(WordParagraph())], 1: [.paragraph(paragraph)]]
+        edits.body = [.paragraph(WordParagraph("Text"))]
+        let new = try TestWord.saved(file, edits, sample: "footer")
+        #expect(new.margins.first { $0.kind.place == .footer }?.text == "– 1 –")
+        // An empty header is no header.
+        #expect(!new.package.names.contains { $0.path.contains("header") })
+        #expect(new.body.root.descendants("w:footerReference").count == 1)
+        #expect(new.body.root.descendants("w:sectPr").first?.elements.first?.name == "w:footerReference")
+    }
+
+    // MARK: Pictures
+
+    @Test func addsAPicture() throws {
+        let file = try TestWord.rich()
+        let data = try #require(file.media("/word/media/image1.png")).data
+        var edits = WordEdits()
+        edits.media = ["new-1": WordEdits.Media(data, kind: "png"), "unused": WordEdits.Media(data, kind: "png")]
+        let picture = WordPicture(media: "new-1", width: 120, height: 60, description: "Möhür \"1\"")
+        edits.body = file.body.unchanged + [
+            .paragraph(WordParagraph(inlines: [.picture(picture, WordTextStyle())])),
+        ]
+        let new = try TestWord.saved(file, edits, sample: "picture")
+        let pictures = new.body.blocks.flatMap(\.paragraphs).flatMap(\.inlines).compactMap { inline in
+            if case .picture(let picture, _) = inline { picture } else { nil }
+        }
+        let added = try #require(pictures.last)
+        #expect(pictures.count == 2 && added.width == 120 && added.height == 60)
+        #expect(added.description == "Möhür \"1\"" && added.media == "/word/media/image2.png")
+        #expect(new.media(added.media)?.data == data)
+        #expect(!new.package.names.contains(PartName("/word/media/image3.png")))
+    }
+
+    @Test func changesTheSizeOfAPicture() throws {
+        let file = try TestWord.rich()
+        let place = try #require(file.body.blocks.firstIndex { block in
+            block.paragraphs.contains { $0.inlines.contains { if case .picture = $0 { true } else { false } } }
+        })
+        let new = try TestWord.saved(file) { blocks in
+            guard case .paragraph(var paragraph) = file.body.blocks[place] else { return }
+            paragraph.inlines = paragraph.inlines.map { inline in
+                guard case .picture(var picture, let style) = inline else { return inline }
+                picture.width = 200
+                picture.height = 100
+                return .picture(picture, style)
+            }
+            blocks[place] = .paragraph(paragraph)
+        }
+        let drawing = try #require(new.body.root.descendants("pic:pic").first)
+        #expect(drawing.descendants("a:ext").first?["cx"] == "2540000")
+        #expect(new.body.root.descendants("wp:extent").first?["cy"] == "1270000")
+    }
+
+    // MARK: The rest of the file
+
+    @Test func writesWhoAndWhen() throws {
+        let file = try TestWord.rich()
+        var edits = WordEdits()
+        edits.body = file.body.unchanged
+        edits.author = "Aýna Öwezowa"
+        edits.date = Date(timeIntervalSince1970: 1_798_000_000)
+        let core = try #require(try file.changed(by: edits).xml(of: PartName("/docProps/core.xml")))
+        #expect(core.first("dcterms:modified")?.text == "2026-12-23T04:26:40Z")
+        #expect(core.first("cp:lastModifiedBy")?.text == "Aýna Öwezowa")
+        #expect(core.first("dc:creator")?.text == "OmniDocs Test")
+        // Without any change nothing is written.
+        #expect(try file.changed(by: WordEdits()).data(of: PartName("/docProps/core.xml"))
+            == file.package.data(of: PartName("/docProps/core.xml")))
+    }
+
+    /// The page can send any number. A wrong one must not end the app.
+    @Test func survivesWrongNumbers() throws {
+        let file = try TestWord.rich()
+        var style = WordTextStyle()
+        style.look = 999
+        style.comments = [88]
+        style.link = WordLink("https://example.com", source: 999)
+        var edits = WordEdits()
+        edits.body = [
+            .paragraph(WordParagraph(source: 9999, inlines: [
+                .text("Salam", style), .kept(WordKept(source: 9999, kind: .field, label: "x"), style),
+                .picture(WordPicture(source: 9999, media: "?", width: 1, height: 1), style),
+            ])),
+            .table(WordTable(source: 0, rows: [WordRow(source: 0, cells: [WordCell(source: 0, blocks: [])])])),
+            .table(WordTable(rows: [])),
+        ]
+        let new = try TestWord.saved(file, edits)
+        #expect(new.body.blocks.flatMap(\.paragraphs).map(\.text).first == "Salam")
+        let kept = WordKept(source: 9999, kind: .other, label: "")
+        for block in [WordBlock.same(9999), .group(source: 0, blocks: []), .kept(kept)] {
+            edits.body = [block]
+            #expect(throws: OfficeError.cannotWrite) { try file.changed(by: edits) }
+        }
+        #expect(edits.body?.isEmpty == false)
+    }
+}

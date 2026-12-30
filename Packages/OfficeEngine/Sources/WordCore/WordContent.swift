@@ -111,6 +111,18 @@ public struct WordLink: Equatable, Sendable {
         self.address = address
         self.source = source
     }
+
+    /// Only with characters that an address may contain. Word refuses a file with others.
+    var target: String {
+        let refused = Set("\"<>\\^`{|}".utf8), digits = Array("0123456789ABCDEF")
+        return address.utf8.reduce(into: "") { text, byte in
+            if byte > 0x20, byte < 0x7F, !refused.contains(byte) {
+                text.unicodeScalars.append(UnicodeScalar(byte))
+            } else {
+                text += "%" + String([digits[Int(byte >> 4)], digits[Int(byte & 15)]])
+            }
+        }
+    }
 }
 
 public struct WordPicture: Equatable, Sendable {
