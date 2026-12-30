@@ -91,11 +91,17 @@ struct PDFReader: View {
     // MARK: Touches without a tool
 
     private func touch(_ page: PDFPageID, _ point: PDFPoint) {
-        guard let editor = model.stage?.editor else { return }
-        if let mark = editor.mark(at: point, on: page, tolerance: 8), case .note = mark.content {
-            display.sheet = .note(mark)
-        } else if let (field, place) = editor.contents.form.field(at: point, page: page.value) {
-            Task { await fill(field, at: place) }
+        Task {
+            // The first touch can come while the file is still being examined. A file that cannot be changed has
+            // nothing to touch.
+            guard let stage = model.stage, let editor = try? await stage.ready(), stage.id == model.stage?.id else {
+                return
+            }
+            if let mark = editor.mark(at: point, on: page, tolerance: 8), case .note = mark.content {
+                display.sheet = .note(mark)
+            } else if let (field, place) = editor.contents.form.field(at: point, page: page.value) {
+                await fill(field, at: place)
+            }
         }
     }
 

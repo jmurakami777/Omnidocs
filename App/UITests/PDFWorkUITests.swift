@@ -26,9 +26,11 @@ final class PDFWorkUITests: PDFUITestCase {
         tap(app.buttons["Korea"].firstMatch)
         tap(app.buttons["Done"].firstMatch)
 
+        sleep(2) // The keyboard and the panel leave.
         place(300, 457, in: app).tap()
         let pad = app.descendants(matching: .any)["signature pad"].firstMatch
-        XCTAssertTrue(pad.waitForExistence(timeout: patience))
+        if !pad.waitForExistence(timeout: patience) { try savePicture("pdf-signature-problem") }
+        XCTAssertTrue(pad.exists, "The field for the signature does not open")
         sleep(1)
         for (start, end) in [((0.2, 0.3), (0.4, 0.7)), ((0.4, 0.7), (0.6, 0.3)), ((0.55, 0.5), (0.8, 0.45))] {
             pad.coordinate(withNormalizedOffset: CGVector(dx: start.0, dy: start.1)).press(
@@ -90,8 +92,13 @@ final class PDFWorkUITests: PDFUITestCase {
         let third = app.buttons["Page 3"].firstMatch, first = app.buttons["Page 1"].firstMatch
         XCTAssertTrue(third.waitForExistence(timeout: patience))
         sleep(2)
-        third.press(forDuration: 1, thenDragTo: first, withVelocity: .slow, thenHoldForDuration: 1)
-        XCTAssertTrue(app.buttons["Page 1, was 3"].firstMatch.waitForExistence(timeout: 20), "The page did not move")
+        // A slow simulator sometimes misses the beginning of a drag.
+        let moved = app.buttons["Page 1, was 3"].firstMatch
+        for _ in 0..<3 where !moved.exists && third.exists {
+            third.press(forDuration: 1.5, thenDragTo: first, withVelocity: .slow, thenHoldForDuration: 1)
+            _ = moved.waitForExistence(timeout: 15)
+        }
+        XCTAssertTrue(moved.exists, "The page did not move")
 
         tap(app.buttons["New PDF"].firstMatch)
         tap(app.buttons["Split into several files"].firstMatch)

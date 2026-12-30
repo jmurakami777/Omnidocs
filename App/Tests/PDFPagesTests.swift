@@ -55,6 +55,40 @@ struct PDFPagesTests {
         }
     }
 
+    /// Otherwise nobody could move the pages with a finger that begins on a field.
+    @Test func lockedFieldsLetTheFingerThrough() async throws {
+        let paper = CGRect(x: 0, y: 0, width: 400, height: 600)
+        let data = UIGraphicsPDFRenderer(bounds: paper).pdfData { $0.beginPage() }
+        let document = try #require(PDFDocument(data: data)), page = try #require(document.page(at: 0))
+        let area = CGRect(x: 50, y: 200, width: 300, height: 200)
+        let field = PDFAnnotation(bounds: area, forType: .widget, withProperties: nil)
+        field.widgetFieldType = .text
+        field.isMultiline = true
+        field.fieldName = "remarks"
+        field.isReadOnly = true
+        page.addAnnotation(field)
+        let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        let window = UIWindow(windowScene: scene), controller = UIViewController()
+        window.frame = CGRect(x: 0, y: 0, width: 390, height: 700)
+        let view = PDFView(frame: window.bounds)
+        controller.view = view
+        view.autoScales = true
+        view.document = document
+        window.rootViewController = controller
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        try await Task.sleep(for: .seconds(2))
+
+        var touched = view.hitTest(view.convert(CGPoint(x: area.midX, y: area.midY), from: page), with: nil)
+        var names: [String] = [], isText = false
+        while let next = touched, next !== view {
+            names.append("\(type(of: next))")
+            if next is UITextView || next is UITextField { isText = true }
+            touched = next.superview
+        }
+        #expect(!names.isEmpty && !isText, "\(names)")
+    }
+
     @Test func overlaysFitTurnedAndCroppedPages() async throws {
         let document = try document(), provider = Provider(editor())
         let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
