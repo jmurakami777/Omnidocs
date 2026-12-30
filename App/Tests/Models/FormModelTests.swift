@@ -138,6 +138,26 @@ struct FormModelTests {
         #expect(await model.send() == name.id)
     }
 
+    @Test func choosesOneOrSeveral() async throws {
+        let model = try await open(), ids = food.options.map(\.id)
+        model.edit { $0.change(food.id) { $0.allowsOther = true } }
+        var question: FormQuestion { get throws { try #require(model.form.question(food.id)) } }
+        model.choose(ids[0], in: try question)
+        model.choose(ids[1], in: try question)
+        #expect(model.draft[food.id].options == [ids[1]])
+        model.write("Balyk", instead: try question)
+        #expect(model.draft[food.id].options.isEmpty && model.draft[food.id].text == "Balyk")
+        model.choose(ids[1], in: try question)
+        #expect(model.draft[food.id].text.isEmpty)
+        model.choose(ids[1], in: try question)
+        #expect(model.draft[food.id].isEmpty)
+
+        model.edit { $0.change(food.id) { $0.allowsSeveral = true } }
+        for id in ids { model.choose(id, in: try question) }
+        model.write("Balyk", instead: try question)
+        #expect(model.draft[food.id].options == ids && model.draft[food.id].text == "Balyk")
+    }
+
     @Test func refusesEmptyAnswersAndLargeFiles() async throws {
         let model = try await open()
         model.edit { $0.change(name.id) { $0.isRequired = false } }
@@ -161,6 +181,30 @@ struct FormModelTests {
         await model.delete([first.id])
         #expect(await model.file.close())
         #expect(try saved().responses.map { $0[name.id].text } == ["Two"])
+    }
+
+    /// Both start from the same answers, but none may get lost.
+    @Test func deletesWhileSomebodySends() async throws {
+        let model = try await open()
+        model.answer(name.id) { $0.text = "One" }
+        await model.send()
+        let first = try #require(model.responses.first).id
+        model.answer(name.id) { $0.text = "Two" }
+        async let sent = model.send()
+        async let deleted: Void = model.delete([first])
+        _ = await (sent, deleted)
+        #expect(model.responses.map { $0[name.id].text } == ["Two"])
+    }
+
+    @Test func addsFilesOfOtherApps() async throws {
+        let model = try await open()
+        let url = test.folder.url.appendingPathComponent("Şertnama.txt")
+        try "Salam".write(to: url, atomically: true, encoding: .utf8)
+        await model.attach(url, to: paper.id)
+        let file = try #require(model.draft[paper.id].files.first)
+        #expect(file.name == "Şertnama.txt" && model.content(of: file) == Data("Salam".utf8))
+        await model.attach(url.appendingPathExtension("x"), to: paper.id)
+        #expect(model.file.problem != nil && model.draft.files.count == 1)
     }
 
     /// Another app has changed the form. The new answer must not get lost.

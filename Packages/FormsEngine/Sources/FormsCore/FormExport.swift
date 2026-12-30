@@ -66,14 +66,23 @@ extension FormQuestion {
 
     fileprivate func value(_ answer: FormAnswer, files: [FormExport.File]) -> TableValue {
         if answer.isEmpty { return .empty }
+        return switch kind {
+        case .text, .choice: .text(words(of: answer))
+        case .rating: answer.rating.map { .number(Double($0)) } ?? .empty
+        case .signature, .file: .text(files.map(\.name).joined(separator: "\n"))
+        }
+    }
+
+    /// An answer in words. Empty for files, which speak for themselves.
+    public func words(of answer: FormAnswer) -> String {
         switch kind {
-        case .text: return .text(answer.text)
-        case .rating: return answer.rating.map { .number(Double($0)) } ?? .empty
-        case .signature, .file: return .text(files.map(\.name).joined(separator: "\n"))
+        case .text: return answer.text
+        case .rating: return answer.rating.map { "\($0) of \(steps)" } ?? ""
+        case .signature, .file: return ""
         case .choice:
             let chosen = allOptions.filter { answer.options.contains($0.id) }.map(\.title)
             let own = answer.text.allSatisfy(\.isWhitespace) ? [] : [answer.text]
-            return .text((chosen + own).joined(separator: "; "))
+            return (chosen + own).joined(separator: "; ")
         }
     }
 }

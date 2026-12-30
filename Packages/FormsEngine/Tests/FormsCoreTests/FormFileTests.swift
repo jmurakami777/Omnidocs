@@ -169,6 +169,14 @@ struct FormFileTests {
         }
     }
 
+    @Test func putsAnswersIntoWords() {
+        let response = response("Öwezow").0
+        #expect(form.questions.map { $0.words(of: response[$0.id]) } == [
+            "Öwezow", "Et; 채식; Balyk", "4 of 5", "", "",
+        ])
+        #expect(form.questions[2].words(of: FormAnswer(UUID())).isEmpty)
+    }
+
     @Test func namesOfFilesStayInTheFolder() {
         let question = FormQuestion(.file, title: "File")
         var response = FormResponse()

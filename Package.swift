@@ -28,7 +28,7 @@ let package = Package(
             exclude: ["Tests", "UITests", "Resources"],
             sources: [
                 "Shared/Models", "Features/Archive/Models", "Features/FileHub/Models", "Features/PDF/Models",
-                "Features/Forms/Models", "Features/Word/Models", "Launch/DemoWord.swift",
+                "Features/Forms/Models", "Features/Word/Models", "Launch/DemoWord.swift", "Launch/DemoSurvey.swift",
             ]
         ),
         .testTarget(

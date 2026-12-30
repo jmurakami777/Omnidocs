@@ -17,7 +17,7 @@ extension FormModel {
         await file.attempt {
             let paths = try await file.jobs.run("Exporting the answers") { progress in
                 try await library.create(in: folder) { folder in
-                    try form.export(as: kind, named: stem, into: folder, progress)
+                    try form.read { try $0.export(as: kind, named: stem, into: folder, progress) }
                 }
             }
             guard let table = paths.first?.name else { return }

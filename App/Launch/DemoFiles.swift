@@ -44,6 +44,7 @@ enum DemoFiles {
             ("회의 자료/Scans.part1.rar", Data(base64Encoded: firstPart) ?? Data()),
         ]
         try DemoWord.write(to: documents.appending(path: "Şertnamalar/Report.docx"))
+        try DemoSurvey.write(to: documents.appending(path: "회의 자료/Visitors.omniform"))
         for (index, file) in files.enumerated() {
             let url = documents.appending(path: file.0)
             try file.1.write(to: url)

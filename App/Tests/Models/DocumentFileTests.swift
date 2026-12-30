@@ -46,7 +46,9 @@ struct DocumentFileTests {
             questions: Prompt(pause: .zero)
         )
         file.source = note
-        note.text = try String(contentsOf: try await file.makeCopy().file(), encoding: .utf8)
+        let copy = try await file.makeCopy()
+        // The file exists only as long as somebody holds the copy.
+        note.text = try withExtendedLifetime(copy) { try String(contentsOf: copy.file(), encoding: .utf8) }
         note.file = file
         return file
     }

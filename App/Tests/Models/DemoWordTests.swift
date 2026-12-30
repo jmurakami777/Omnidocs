@@ -1,11 +1,20 @@
 #if DEBUG
+import FormsCore
 import Foundation
 import Testing
 import WordCore
 @testable import OmniDocs
 
-/// The screen tests rely on this file, and only a Mac can run them.
+/// The screen tests rely on these files, and only a Mac can run them.
 struct DemoWordTests {
+    @Test func demoFormCanBeOpened() throws {
+        let url = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: url) }
+        try DemoSurvey.write(to: url)
+        let file = try FormFile(url)
+        #expect(Set(file.form.questions.map(\.kind)).count == 5 && file.responses.count == 1)
+    }
+
     @Test func demoReportHasWhatTheScreenTestsLookFor() throws {
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

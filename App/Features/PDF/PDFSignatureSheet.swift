@@ -31,7 +31,8 @@ struct PDFSignatureSheet: View {
     }
 
     private var drawing: some View {
-        PDFSignaturePad { signature in
+        SignaturePad { drawing, size in
+            guard let signature = PDFSignature(drawing, height: size.height) else { return }
             signatures.add(signature)
             use(signature)
         }
@@ -92,78 +93,17 @@ private struct PDFSignaturePicture: View {
     }
 }
 
-/// A white field to sign in, with a finger or the Apple Pencil.
-private struct PDFSignaturePad: View {
-    private static let lineWidth = 3.5
-
-    @State private var canvas = PKCanvasView()
-    @State private var isEmpty = true
-    let finish: (PDFSignature) -> Void
-
-    var body: some View {
-        VStack(spacing: 16) {
-            PDFSignatureCanvas(canvas: canvas, lineWidth: Self.lineWidth, isEmpty: $isEmpty)
-                .background(Color.white)
-                .clipShape(.rect(cornerRadius: 12))
-                .overlay { RoundedRectangle(cornerRadius: 12).stroke(Theme.paperEdge, lineWidth: 1) }
-                .overlay(alignment: .bottom) {
-                    Rectangle().fill(Theme.paperEdge).frame(height: 1).padding(.horizontal, 24).padding(.bottom, 44)
-                }
-                .frame(minHeight: 160)
-                .accessibilityIdentifier("signature pad")
-            HStack {
-                Button("Start again") { canvas.drawing = PKDrawing() }.disabled(isEmpty)
-                Spacer()
-                Button("Use this signature", action: use).buttonStyle(.borderedProminent).disabled(isEmpty)
-            }
-        }
-        .padding()
-        .background(Theme.desk)
-    }
-
-    private func use() {
-        let height = canvas.bounds.height
-        let points = canvas.drawing.strokes.map { stroke in
+extension PDFSignature {
+    /// - Parameter height: of the field that it was drawn in.
+    fileprivate init?(_ drawing: PKDrawing, height: Double) {
+        let points = drawing.strokes.map { stroke in
             let places = stroke.path.interpolatedPoints(by: .distance(2)).map(\.location)
             return (places.isEmpty ? stroke.path.map(\.location) : places).map {
                 let place = $0.applying(stroke.transform)
+                // On a page the points are counted from below.
                 return PDFPoint(x: place.x, y: height - place.y)
             }
         }
-        if let signature = PDFSignature(points: points, lineWidth: Self.lineWidth) { finish(signature) }
-    }
-}
-
-private struct PDFSignatureCanvas: UIViewRepresentable {
-    let canvas: PKCanvasView
-    let lineWidth: Double
-    @Binding var isEmpty: Bool
-
-    func makeCoordinator() -> Coordinator { Coordinator(isEmpty: $isEmpty) }
-
-    func makeUIView(context: Context) -> PKCanvasView {
-        canvas.delegate = context.coordinator
-        canvas.drawingPolicy = .anyInput
-        canvas.backgroundColor = .clear
-        canvas.isOpaque = false
-        canvas.isScrollEnabled = false
-        canvas.overrideUserInterfaceStyle = .light
-        canvas.tool = PKInkingTool(.monoline, color: .black, width: lineWidth)
-        return canvas
-    }
-
-    func updateUIView(_ canvas: PKCanvasView, context: Context) {}
-
-    @MainActor
-    final class Coordinator: NSObject, PKCanvasViewDelegate {
-        @Binding private var isEmpty: Bool
-
-        init(isEmpty: Binding<Bool>) {
-            _isEmpty = isEmpty
-        }
-
-        func canvasViewDrawingDidChange(_ canvasView: PKCanvasView) {
-            isEmpty = canvasView.drawing.strokes.isEmpty
-        }
+        self.init(points: points, lineWidth: SignaturePad.lineWidth)
     }
 }
