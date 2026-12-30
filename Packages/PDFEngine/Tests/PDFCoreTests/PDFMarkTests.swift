@@ -96,7 +96,7 @@ struct PDFMarkTests {
         )
         #expect(words.isHit(at: PDFPoint(x: 190, y: 190), tolerance: 4))
         #expect(!words.isHit(at: PDFPoint(x: 190, y: 110), tolerance: 4))
-        #expect(!words.canMove && !words.canResize && words.hasColor)
+        #expect(!words.canMove && words.handles.isEmpty && words.hasColor)
     }
 
     @Test func changesOneThingAtATime() {

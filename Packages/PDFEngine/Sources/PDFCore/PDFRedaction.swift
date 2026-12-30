@@ -50,6 +50,12 @@ public struct PDFLeftover: Hashable, Sendable {
     public let pages: [Int]
     public let places: [String]
 
+    public init(word: String, pages: [Int], places: [String]) {
+        self.word = word
+        self.pages = pages
+        self.places = places
+    }
+
     /// - Parameters:
     ///   - removed: texts, which are taken apart into words.
     ///   - pages: the text of every page of the new file.
