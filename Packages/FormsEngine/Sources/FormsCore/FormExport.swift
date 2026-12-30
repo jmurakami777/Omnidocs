@@ -39,7 +39,7 @@ public struct FormExport: Sendable {
         }
     }
 
-    /// A name from a file of somebody else could lead out of the folder, or be too long for one.
+    /// A name from a file of somebody else could lead out of the folder, be too long for one, or be none at all.
     public static func harmless(_ name: String) -> String {
         var scalars = String.UnicodeScalarView()
         for scalar in name.unicodeScalars { scalars.append(isHarmful(scalar) ? "-" : scalar) }
@@ -52,7 +52,8 @@ public struct FormExport: Sendable {
             if length > 150 { break }
             stem.append(character)
         }
-        return stem + ending
+        let isName = (stem + ending).contains { $0 != "." && !$0.isWhitespace }
+        return isName ? stem + ending : "File"
     }
 
     private static func isHarmful(_ scalar: Unicode.Scalar) -> Bool {

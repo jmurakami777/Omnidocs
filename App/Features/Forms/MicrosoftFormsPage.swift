@@ -12,6 +12,7 @@ final class MicrosoftFormsPage: NSObject {
     private(set) var isLoading = false
     private(set) var canGoBack = false
     private(set) var canGoForward = false
+    /// Why there is no page at all. As soon as one is there it stays, because it can have unfinished answers.
     private(set) var problem: String?
     let questions = Prompt<MicrosoftFormsQuestion, Bool>()
     /// Gets each file that the page hands over. The file disappears afterwards.
@@ -21,6 +22,7 @@ final class MicrosoftFormsPage: NSObject {
     @ObservationIgnored private var observations: [NSKeyValueObservation] = []
     @ObservationIgnored private var downloads: [ObjectIdentifier: TemporaryCopy] = [:]
     @ObservationIgnored private var wanted: URL?
+    @ObservationIgnored private var hasPage = false
 
     var isOpen: Bool { address != nil || isLoading || problem != nil }
 
@@ -31,19 +33,12 @@ final class MicrosoftFormsPage: NSObject {
     }
 
     func reload() {
-        guard let link = problem == nil ? view.url : wanted ?? view.url else { return }
-        open(link)
+        if let link = view.url ?? wanted { open(link) }
     }
 
-    func goBack() {
-        problem = nil
-        view.goBack()
-    }
+    func goBack() { view.goBack() }
 
-    func goForward() {
-        problem = nil
-        view.goForward()
-    }
+    func goForward() { view.goForward() }
 
     func openInSafari() {
         if let link = view.url ?? wanted { UIApplication.shared.open(link) }
@@ -57,7 +52,8 @@ final class MicrosoftFormsPage: NSObject {
         )
         observations = []
         view = makeView()
-        (address, isLoading, canGoBack, canGoForward, problem, wanted) = (nil, false, false, false, nil, nil)
+        (address, isLoading, canGoBack, canGoForward) = (nil, false, false, false)
+        (problem, wanted, hasPage) = (nil, nil, false)
     }
 
     private func makeView() -> WKWebView {
@@ -98,7 +94,15 @@ final class MicrosoftFormsPage: NSObject {
         // The user has stopped it, or it went on as a download.
         let isHarmless = error.domain == NSURLErrorDomain && error.code == NSURLErrorCancelled
             || error.domain == "WebKitErrorDomain" && error.code == 102
-        if !isHarmless { problem = error.localizedDescription }
+        if !isHarmless { tell(error.localizedDescription) }
+    }
+
+    private func tell(_ message: String) {
+        guard hasPage else {
+            problem = message
+            return
+        }
+        Task { _ = await ask("This page cannot be shown", message, yes: nil) }
     }
 }
 
@@ -116,7 +120,7 @@ extension MicrosoftFormsPage: WKNavigationDelegate {
             leave(to: link)
         case .refuse where isWhole:
             let target = link.host ?? link.scheme ?? ""
-            problem = "The page wanted to open \"\(target)\", and that is not an encrypted page."
+            tell("The page wanted to open \"\(target)\", and that is not an encrypted page.")
         case .refuse:
             break
         }
@@ -139,7 +143,7 @@ extension MicrosoftFormsPage: WKNavigationDelegate {
         download.delegate = self
     }
 
-    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation?) { problem = nil }
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation?) { (hasPage, problem) = (true, nil) }
 
     func webView(
         _ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation?, withError error: any Error
@@ -150,6 +154,7 @@ extension MicrosoftFormsPage: WKNavigationDelegate {
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation?, withError error: any Error) { fail(error) }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        hasPage = false
         problem = "iOS has closed the page to free memory. Answers that were not sent are lost."
     }
 }

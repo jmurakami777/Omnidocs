@@ -37,8 +37,19 @@ struct MicrosoftFormsPageTests {
     @Test func refusesPagesWithoutEncryption() async throws {
         let page = try await page("<a id='a' href='http://example.com/'>x</a>")
         _ = try? await page.view.evaluateJavaScript("document.getElementById('a').click()")
+        try await wait("the message") { page.questions.question != nil }
+        #expect(page.questions.question?.message.contains("example.com") == true)
+        // The page is still there, with everything that somebody has typed.
+        #expect(page.problem == nil && page.address?.host == "forms.office.com")
+        #expect(try await page.view.evaluateJavaScript("document.links.length") as? Int == 1)
+    }
+
+    /// There is nothing to lose yet.
+    @Test func explainsWhyThereIsNoPage() async throws {
+        let page = MicrosoftFormsPage(), nowhere = try #require(URL(string: "https://nowhere.invalid/"))
+        page.open(nowhere)
         try await wait("the message") { page.problem != nil }
-        #expect(page.problem?.contains("example.com") == true)
+        #expect(page.isOpen && page.questions.question == nil)
     }
 
     @Test func savesAFileOnlyAfterAQuestion() async throws {

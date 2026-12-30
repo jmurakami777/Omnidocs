@@ -36,11 +36,24 @@ public struct CSVWriter: Sendable {
 
     private func field(_ value: TableValue) -> String {
         switch value {
-        case .empty: ""
-        case .number(let number): Self.text(of: number)
-        case .date(let date): quoted(date.formatted(clock))
-        case .text(let text): quoted(guardsAgainstFormulas && Self.looksLikeFormula(text) ? "'" + text : text)
+        case .empty: return ""
+        case .number(let number): return Self.text(of: number)
+        case .date(let date): return quoted(date.formatted(clock))
+        case .text(let written):
+            let text = Self.readable(written)
+            return quoted(guardsAgainstFormulas && Self.looksLikeFormula(text) ? "'" + text : text)
         }
+    }
+
+    /// A single sign that no text may have, and Excel does not recognise UTF-8 any more: all letters of the file
+    /// are wrong, and all columns become one.
+    private static func readable(_ text: String) -> String {
+        var readable = String.UnicodeScalarView()
+        for scalar in text.unicodeScalars {
+            let isControl = scalar.properties.generalCategory == .control && !["\t", "\r", "\n"].contains(scalar)
+            if !isControl, !scalar.properties.isNoncharacterCodePoint { readable.append(scalar) }
+        }
+        return String(readable)
     }
 
     /// Without the ".0" of whole numbers.

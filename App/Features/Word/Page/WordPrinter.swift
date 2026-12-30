@@ -15,7 +15,7 @@ final class WordPrinter: WordPrinting {
             pieces: try await page.print(), sections: file.sections, hasEvenPages: file.hasEvenPages
         )
         let margins = try await margins(of: file, plan)
-        let heights = margins.mapValues(\.height)
+        let heights = margins.mapValues { $0.height }
         var texts: [Data] = [], counts: [Int] = []
         for part in plan.parts {
             try Task.checkCancellation()

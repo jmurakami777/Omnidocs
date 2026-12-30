@@ -186,6 +186,7 @@ struct FormFileTests {
         let long = FormExport.harmless(String(repeating: "한", count: 300) + ".docx")
         #expect(long == String(repeating: "한", count: 50) + ".docx")
         #expect(FormExport.harmless("a" + String(repeating: ".", count: 400)).count == 150)
+        for name in ["", ".", "..", " . "] { #expect(FormExport.harmless(name) == "File") }
         // A removed question that nobody has answered is of no interest.
         var form = Form(questions: [question])
         form.remove(question.id, keepsAnswers: true)

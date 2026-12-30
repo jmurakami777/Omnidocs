@@ -115,6 +115,8 @@ struct TableWriterTests {
         #expect(lines[6] == "6,2027-02-05 09:30,+993 12 345678")
         #expect(lines[8] == "8,2027-02-05 09:30,\"Two")
         #expect(lines[9] == "lines, \"\"quoted\"\" & <marked>\"")
+        // With one invalid sign Excel would not recognise any letter of the file.
+        #expect(lines[10] == "9,2027-02-05 09:30,\"  spaces and _x0041_ and signs  \"")
         #expect(lines.last?.isEmpty == true)
     }
 

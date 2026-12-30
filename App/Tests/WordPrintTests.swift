@@ -2,6 +2,7 @@ import Foundation
 import PDFKit
 import Testing
 import UIKit
+import WebKit
 import WordCore
 @testable import OmniDocs
 
@@ -29,6 +30,36 @@ struct WordPrintTests {
 
     private func words(of document: PDFDocument, page: Int) -> String {
         (document.page(at: page)?.string ?? "").precomposedStringWithCanonicalMapping
+    }
+
+    /// Only writes down what iOS does, so that one run explains a wrong result.
+    @Test func notesHowIOSPrints() async throws {
+        guard let folder = ProcessInfo.processInfo.environment["SAMPLE_DIR"] else { return }
+        var facts: [String] = []
+        for isInWindow in [false, true] {
+            let page = WordPage(), file = try WordFile(Self.rich)
+            page.view.frame = CGRect(x: 0, y: 0, width: 800, height: 1_000)
+            let window = isInWindow ? UIWindow(frame: page.view.frame) : nil
+            window?.addSubview(page.view)
+            window?.isHidden = false
+            try await page.open(try file.page(), changed: nil)
+            let parts = try await page.print()
+            let height = try await page.printedHeight(width: 451)
+            let formatter = page.view.viewPrintFormatter(), renderer = UIPrintPageRenderer()
+            renderer.addPrintFormatter(formatter, startingAtPageAt: 0)
+            renderer.setValue(CGRect(x: 0, y: 0, width: 595, height: 842), forKey: "paperRect")
+            renderer.setValue(CGRect(x: 72, y: 72, width: 451, height: 698), forKey: "printableRect")
+            let pdf = try await page.view.pdf(configuration: WKPDFConfiguration())
+            let box = PDFDocument(data: pdf)?.page(at: 0)?.bounds(for: .mediaBox) ?? .zero
+            facts.append("""
+                in a window: \(isInWindow), parts: \(parts), height: \(height), pages: \(renderer.numberOfPages), \
+                picture: \(pdf.count) bytes, \(box.size)
+                """)
+            window?.isHidden = true
+        }
+        try facts.joined(separator: "\n").write(
+            to: URL(filePath: folder).appending(path: "print-facts.txt"), atomically: true, encoding: .utf8
+        )
     }
 
     @Test func printsAFileOfWord() async throws {
