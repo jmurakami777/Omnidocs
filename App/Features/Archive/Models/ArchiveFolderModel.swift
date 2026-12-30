@@ -26,6 +26,8 @@ final class ArchiveFolderModel {
     static let maximumLines = 10_000
 
     private(set) var visibleLines: [Line] = []
+    /// A long list takes a moment. Until then `visibleLines` is what was there before.
+    private(set) var isArranging = false
     /// How many more there are than the screen shows.
     private(set) var hiddenCount = 0
     private(set) var selection: Set<Line.ID> = []
@@ -57,12 +59,14 @@ final class ArchiveFolderModel {
 
     private func arrange() {
         let lines = lines ?? [], order = order, filter = FileFilter(text: text)
-        arranger.arrange(lines.count) {
+        let isReady = arranger.arrange(lines.count) {
             order.sorted(filter.matching(lines, by: \.file), by: \.file)
         } show: { [weak self] in
             self?.visibleLines = Array($0.prefix(Self.maximumLines))
             self?.hiddenCount = max(0, $0.count - Self.maximumLines)
+            self?.isArranging = false
         }
+        isArranging = !isReady
     }
 
     // MARK: Selection

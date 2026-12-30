@@ -391,7 +391,7 @@ struct LibraryTests {
             let library = try await Self.open(other)
             _ = try await library.createTag(named: "x", color: .red)
             #expect(try await library.items(in: FilePath()).map(\.name) == ["a.txt"])
-            #expect(try other.names("Support") == ["Database", "Database damaged"])
+            #expect(try other.names("Support") == ["Database", "Database damaged", "Search"])
         }
     }
 }

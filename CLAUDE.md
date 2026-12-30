@@ -4,7 +4,7 @@ Offline-first iPhone and iPad app to open, edit, convert and export Word, Excel,
 
 Target: iOS 18.0 and later, iPhone and iPad, with Stage Manager, several windows and Apple Pencil.
 
-Status: phase 1. Milestones 1.1 and 1.2 passed on the iOS 18.6 simulator, last on 30 December 2026. Next: milestone 1.3.
+Status: phase 1 is complete in the iOS 18.6 simulator (milestones 1.1 to 1.6, 30 December 2026). Not tested on a real device yet. Next: phase 2, PDF.
 
 - Phases, dependencies, acceptance tests: [docs/ROADMAP.md](docs/ROADMAP.md)
 - File types, permissions, entitlements: [docs/INFO-PLIST.md](docs/INFO-PLIST.md)
@@ -26,10 +26,21 @@ The development PC runs Windows: no Xcode and no Swift toolchain. `xcodebuild` r
 | Apple targets, app, simulator tests                   | Mac job, `xcodebuild`    | slow, Macs are scarce |
 | Touch, Pencil, AirPlay, "Open in"                     | real device, by the user | by hand               |
 
-- Work in progress: a push to a branch `try/<name>` runs the Linux tests only, a push to `mac/<name>` adds one test run on an Intel Mac, without an app for the phone. The next push to the same branch stops a running build.
-- Results of these trials: the pre-releases `linux-try-<name>`, `linux-mac-<name>` and `trial-mac-<name>`. The next push to `main` removes them.
+- Work in progress: a push to a branch runs only what its name asks for. The next push to the same branch stops a running build.
+
+  | Branch                   | What runs                                                                 |
+  | ------------------------ | ------------------------------------------------------------------------- |
+  | `try/<name>`             | the Linux tests                                                           |
+  | `mac/<name>`             | the Linux tests and all tests on one Mac, without an app for the phone    |
+  | `unit/<name>`            | all tests on a Mac except the screen tests                                |
+  | `unit/<target>/<group>`  | one group of tests, such as `unit/ArchiveEngineTests/ZipTests`            |
+  | `ui/<class>`             | the screen tests of one class, on an iPhone and an iPad                   |
+  | `ui/<class>/<test>`      | one screen test, four times on each device, for something that rarely fails |
+
+- The Linux tests also build everything with Swift 6.2, the compiler in Xcode 26.3. It refuses some code that newer ones accept.
+- Results of these trials: the pre-releases `linux-<branch>` and `trial-<branch>`, with `-` instead of `/`. The next push to `main` removes them.
 - GitHub allows 60 interface calls per hour without signing in. `git ls-remote --tags` shows when a result is published, and downloads from a release do not count.
-- Every push of code: images `macos-15` and `macos-15-intel`, Xcode 26.3, iOS 18.6 simulator. Both try, the first good result is enough. This is the lowest iOS we can test and the build that ships. 18.0 itself is compiled for, not tested. A push that changes only `.md` files starts no build, except for `THIRD-PARTY.md`, which is part of the app.
+- Every push of code: images `macos-15` and `macos-15-intel`, Xcode 26.3, iOS 18.6 simulator. Both try, the first good result is enough. This is the lowest iOS we can test and the build that ships. 18.0 itself is compiled for, not tested. A commit that changes only documents says `[skip ci]`, except for `THIRD-PARTY.md`, which is part of the app.
 - Every finished milestone: push a tag such as `milestone-1.2`. It starts the `xcode-27` image with Xcode 27.2 and the iOS 27.2 simulator. GitHub drops a job when no Mac is free for 15 minutes, so it tries up to three times. Judge by the job that ran: the run as a whole can show "cancelled" although a later try passed.
 - Results of every Mac build: a pre-release in the repository with logs, test list, coverage and the unsigned IPA. Readable without signing in.
 - Select the Xcode version explicitly in the job. The default on `macos-15` is 16.4, which is too old for our dependencies.
@@ -42,6 +53,8 @@ Linux job:
 ```bash
 swift test --package-path Packages/ArchiveEngine --enable-code-coverage
 swift test --package-path Packages/CoreStorage --enable-code-coverage
+swift test --package-path Packages/TextCore --enable-code-coverage
+swift test --enable-code-coverage   # the logic of the screens, see Package.swift in the root
 ```
 
 Mac job. Do not use `swift test` here: the Apple targets import UIKit and do not build for macOS.
@@ -74,16 +87,16 @@ omnidocs/
   CLAUDE.md
   project.yml                 XcodeGen input. OmniDocs.xcodeproj is generated and git-ignored
   docs/
+  Package.swift               builds only the folders `Models` of the app, for the Linux tests
   App/
     OmniDocsApp.swift         entry point, scenes, dependency wiring
     Info.plist                written by XcodeGen from project.yml
-    Features/                 one folder per screen group: view + view model
-      FileHub/  ArchiveBrowser/  PDFReader/  WordEditor/
-      SheetEditor/  SlideEditor/  Presenter/  Forms/  Convert/
-    Shared/                   design tokens, reusable views
+    Features/                 one folder per screen group: views, and their models in `Models`
+      FileHub/  Archive/  PDF/  Word/  Sheet/  Slides/  Forms/  Convert/
+    Shared/                   design tokens, reusable views, models that several screens use
     Resources/WordEditor/     bundled web editor (offline)
   Packages/
-    CoreStorage/  ArchiveEngine/  PDFEngine/
+    TextCore/  CoreStorage/  ArchiveEngine/  PDFEngine/
     OfficeEngine/  FormsEngine/  ConversionEngine/
                               sample files: <package>/Tests/<target>/Samples/, own or freely licensed only
   WebEditor/                  source of the web editor, npm lock file
@@ -100,8 +113,9 @@ Each package has a Core target (Foundation only, runs on Linux) and, where neede
 
 | Package          | Core target                                                               | Apple target                                                                | May import                 |
 | ---------------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------------- | -------------------------- |
-| CoreStorage      | `StorageCore`: protocol `FileLibrary`, folders, names, sort, filter, trash | `CoreStorage`: GRDB database, full-text index, bookmarks, file coordination | -                          |
-| ArchiveEngine    | `ArchiveCore`: entry tree, path safety, size limits, RAR volume names     | `ArchiveEngine`: minizip-ng, UnrarKit                                       | -                          |
+| TextCore         | `TextCore`: text files in old and new encodings                           | -                                                                           | -                          |
+| CoreStorage      | `StorageCore`: protocol `FileLibrary`, folders, names, sort, filter, trash, search | `CoreStorage`: GRDB database, full-text index, bookmarks, file coordination | TextCore                   |
+| ArchiveEngine    | `ArchiveCore`: entry tree, path safety, size limits, RAR volume names     | `ArchiveEngine`: minizip-ng, UnRAR                                          | TextCore                   |
 | PDFEngine        | `PDFCore`: page ranges, edit operations, form field models                | `PDFEngine`: PDFKit, Vision, PencilKit, qpdf                                | -                          |
 | OfficeEngine     | `OOXMLCore`, `WordCore`, `SheetCore`, `SlideCore`                         | `OfficeEngine`: page and slide rendering, old formats                       | -                          |
 | FormsEngine      | `FormsCore`: form schema, validation, responses                           | -                                                                           | OfficeEngine (`SheetCore`) |
@@ -110,7 +124,8 @@ Each package has a Core target (Foundation only, runs on Linux) and, where neede
 - Engines never import SwiftUI views from the app, and never import each other except as listed.
 - Views talk to view models, view models to protocols, and only `OmniDocsApp.swift` names concrete types.
 - PDF form fields live in PDFEngine, because PDFKit owns them. The form builder lives in FormsEngine.
-- Apple targets are declared inside `#if os(macOS)` in `Package.swift`, so Linux never sees them. Exception: `CoreStorage` also builds and runs on Linux; its Apple parts stand inside `#if canImport(Darwin)`.
+- Apple targets are declared inside `#if os(macOS)` in `Package.swift`, so Linux never sees them. Exceptions: `CoreStorage` and `ArchiveEngine` also build and run on Linux; their Apple parts stand inside `#if canImport(Darwin)`.
+- Logic of a screen goes into the folder `Models` of its feature and imports no Apple framework, so that Linux can test it.
 
 ## Coding rules
 
@@ -153,6 +168,8 @@ Every opened file is hostile until proven otherwise.
 ## Tests
 
 - Swift Testing (`@Test`, `#expect`). UI tests use XCTest, because Swift Testing does not cover them.
+- A screen test finds things by identifier, because an iPad shows the sidebar behind a sheet, with buttons of the same name. It waits with `waitUntil` or `tap`, never for a fixed time.
+- When the app does not come to rest during a screen test, `watch_app.sh` writes down what the Mac and the app are busy with (`hang-*.txt`).
 - Write the test first for every parser, formula function and archive operation. At least 80% coverage in Core targets.
 - Round trip for every Office format: open, change one thing, save, reopen; every untouched part must be byte-identical or equal as XML.
 - Each fixed bug gets a test, and a sample file in the `Samples` folder of the package where a file is needed. SwiftPM bundles only files inside the package.

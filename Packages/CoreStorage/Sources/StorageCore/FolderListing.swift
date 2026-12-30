@@ -92,10 +92,11 @@ public enum FolderListing {
         )
     }
 
-    public static func scan(_ root: URL, place: Place = .workspace) throws(CancellationError) -> Scan {
+    /// Everything in `folder`, on every level. `root` is where paths in its place start.
+    public static func scan(_ root: URL, from folder: FilePath = FilePath()) throws(CancellationError) -> Scan {
         var files: [FilePath: FolderEntry] = [:]
         var isComplete = true
-        var folders = [FilePath(place)]
+        var folders = [folder]
         while let folder = folders.popLast() {
             if Task.isCancelled { throw CancellationError() }
             guard let entries = try? entries(in: folder.url(in: root)) else {

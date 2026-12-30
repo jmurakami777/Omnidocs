@@ -10,7 +10,7 @@ enum LibraryDatabase {
     static func open(in support: URL) throws -> DatabasePool {
         do {
             return try migrated(in: support)
-        } catch let error as DatabaseError where isDamage(error) {
+        } catch let error as DatabaseError where error.isDamage {
             // Kept for a later rescue. The whole folder moves, because the log files next to the database belong to it.
             let folder = support.appendingPathComponent(folderName)
             let damaged = support.appendingPathComponent(damagedFolderName)
@@ -20,10 +20,6 @@ enum LibraryDatabase {
             try FileManager.default.moveItem(at: folder, to: damaged)
             return try migrated(in: support)
         }
-    }
-
-    private static func isDamage(_ error: DatabaseError) -> Bool {
-        error.resultCode == .SQLITE_CORRUPT || error.resultCode == .SQLITE_NOTADB
     }
 
     private static func migrated(in support: URL) throws -> DatabasePool {
@@ -70,4 +66,8 @@ enum LibraryDatabase {
         }
         return migrator
     }
+}
+
+extension DatabaseError {
+    var isDamage: Bool { resultCode == .SQLITE_CORRUPT || resultCode == .SQLITE_NOTADB }
 }

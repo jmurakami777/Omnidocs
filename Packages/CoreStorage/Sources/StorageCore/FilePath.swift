@@ -53,7 +53,8 @@ public struct FilePath: Hashable, Codable, Sendable {
     }
 
     public init(_ place: Place, string: String) {
-        self.init(place, string.split(separator: "/").map(String.init))
+        // Not by characters: an accent at the start of a name forms one character with the slash before it.
+        self.init(place, string.unicodeScalars.split(separator: "/").map { String($0) })
     }
 
     public var isRoot: Bool { components.isEmpty }

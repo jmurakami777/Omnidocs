@@ -48,20 +48,33 @@ extension HubModel {
     /// A folder in the app for an archive of which iOS gave access to one part only. That part is in it. The
     /// folder from an earlier attempt is used again.
     private func folder(forPartsOf file: FilePath) async throws -> FilePath {
-        let part = try await library.item(at: file)
+        let title = ArchiveFormat.title(of: file.name)
         for number in 1...100 {
-            let name = FileName.numbered(ArchiveFormat.title(of: file.name), number, isFolder: true)
-            do {
-                let folder = try await library.createFolder(named: name, in: FilePath())
-                try await library.copy([file], to: folder)
-                return folder
-            } catch StorageError.nameTaken {
-                let folder = FilePath().appending(name)
-                let known = try? await library.item(at: folder.appending(file.name))
-                if known?.size == part.size { return folder }
-            }
+            let folder = FilePath().appending(FileName.numbered(title, number, isFolder: true))
+            guard let item = try? await library.item(at: folder), item.isFolder else { break }
+            if await haveSameContent(file, folder.appending(file.name)) { return folder }
         }
-        throw StorageError.nameTaken(file.name)
+        let part = try await library.url(for: file)
+        let folders = try await library.create(in: FilePath()) { work in
+            let folder = work.appendingPathComponent(title, isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+            try FileManager.default.copyItem(at: part, to: folder.appendingPathComponent(file.name))
+            return [folder]
+        }
+        guard let folder = folders.first else { throw StorageError.notFound(title) }
+        return folder
+    }
+
+    /// Name and size are not enough: all archives cut into parts of the same size have those in common.
+    private func haveSameContent(_ first: FilePath, _ second: FilePath) async -> Bool {
+        guard let first = try? await library.url(for: first), let second = try? await library.url(for: second)
+        else { return false }
+        return await Self.haveSameContent(first, second)
+    }
+
+    /// Not on the main actor, because the files can be large.
+    private nonisolated static func haveSameContent(_ first: URL, _ second: URL) async -> Bool {
+        FileManager.default.contentsEqual(atPath: first.path, andPath: second.path)
     }
 
     private func addMissing(_ parts: [URL], to folder: FilePath) async throws {

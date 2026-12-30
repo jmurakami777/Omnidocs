@@ -25,13 +25,20 @@ struct FolderScreen: View {
             .navigationBarTitleDisplayMode(model.folder?.isRoot == false ? .inline : .large)
             .navigationBarBackButtonHidden(model.isSelecting)
             .toolbar { FolderToolbar(model: model, dialog: $dialog, isImporting: $isImporting) }
-            .searchable(text: $model.filter.text, prompt: "Filter by name")
+            .searchable(text: $model.filter.text, prompt: model.folder == nil ? "Filter by name" : "Names and texts")
+            .searchScopes($model.scope) {
+                if model.folder != nil {
+                    Text("This folder").tag(FolderModel.Scope.folder)
+                    Text("All files").tag(FolderModel.Scope.everywhere)
+                }
+            }
             .fileDialogs($dialog)
             .fileImporter(
                 isPresented: $isImporting, allowedContentTypes: [.item, .folder], allowsMultipleSelection: true,
                 onCompletion: add
             )
             .task { await model.follow() }
+            .task(id: model.request) { await model.search() }
             .onChange(of: services.preferences.order) { _, order in model.order = order }
     }
 
@@ -57,9 +64,15 @@ struct FolderScreen: View {
             } actions: {
                 Button("Try again") { Task { await model.load() } }
             }
+        case .loaded where model.isSearching:
+            if model.hasFoundNothing {
+                ContentUnavailableView.search(text: model.filter.text)
+            } else {
+                FileList(model: model, dialog: $dialog)
+            }
         case .loaded where model.isEmpty:
             EmptyFolder(source: model.source) { isImporting = true }
-        case .loaded where model.visibleItems.isEmpty:
+        case .loaded where model.visibleItems.isEmpty && !model.isArranging:
             ContentUnavailableView {
                 Label("Nothing fits the filter", systemImage: "line.3.horizontal.decrease")
             } actions: {

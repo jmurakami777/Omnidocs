@@ -1,4 +1,5 @@
 import Foundation
+import TextCore
 
 /// The encodings in which older tools store file names. The user can choose one when the guess is wrong.
 public enum NameEncoding: String, CaseIterable, Identifiable, Sendable {
@@ -25,18 +26,18 @@ public enum NameEncoding: String, CaseIterable, Identifiable, Sendable {
         String(data: Data(bytes), encoding: encoding)
     }
 
-    /// The numbers belong to code pages of Windows and are the same in every version of Foundation.
-    private var encoding: String.Encoding {
+    /// Old tools use the encodings of DOS, also on Windows.
+    var encoding: String.Encoding {
         switch self {
         case .unicode: .utf8
+        case .korean: .korean
+        case .russianDOS: .russianDOS
         case .russianWindows: .windowsCP1251
-        case .western: .init(rawValue: 0x8000_0400) // 437
-        case .turkmen: .init(rawValue: 0x8000_0412) // 852
-        case .turkish: .init(rawValue: 0x8000_0414) // 857
-        case .russianDOS: .init(rawValue: 0x8000_041B) // 866
-        case .japanese: .init(rawValue: 0x8000_0420) // 932
-        case .chinese: .init(rawValue: 0x8000_0421) // 936
-        case .korean: .init(rawValue: 0x8000_0422) // 949
+        case .turkmen: .centralEuropeanDOS
+        case .turkish: .turkishDOS
+        case .western: .westernDOS
+        case .japanese: .japaneseWindows
+        case .chinese: .chineseWindows
         }
     }
 }

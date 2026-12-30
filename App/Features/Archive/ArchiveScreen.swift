@@ -67,7 +67,7 @@ struct ArchiveScreen: View {
             }
         case .open where list.isEmpty:
             ContentUnavailableView("Nothing here", systemImage: "archivebox", description: rejected.map { Text($0) })
-        case .open where list.isLoaded && list.visibleLines.isEmpty:
+        case .open where list.isLoaded && list.visibleLines.isEmpty && !list.isArranging:
             ContentUnavailableView {
                 Label("Nothing fits the filter", systemImage: "line.3.horizontal.decrease")
             } actions: {
@@ -114,8 +114,8 @@ struct ArchiveScreen: View {
             if list.isSelecting { list.toggle(line) } else { Task { await hub.open(line.node, in: archive) } }
         } label: {
             FileLine(
-                item: line.file, isWide: isWide, showsPlace: false,
-                isSelected: list.isSelecting ? isSelected : nil, isProtected: line.node.isProtected
+                item: line.file, isWide: isWide, isSelected: list.isSelecting ? isSelected : nil,
+                isProtected: line.node.isProtected
             )
             .contentShape(.rect)
         }

@@ -73,7 +73,8 @@ final class ExtractionWriterTests {
         let long = String(repeating: "가", count: 83) + ".txt" // 253 bytes
         try write(long, "1")
         try write(long, "2")
-        let names = try files()
+        // On the devices of Apple, a list of files shows every letter in its parts.
+        let names = try files().map(\.precomposedStringWithCanonicalMapping)
         #expect(names.count == 2)
         #expect(names.allSatisfy { $0.utf8.count <= 255 && $0.hasSuffix(".txt") })
     }

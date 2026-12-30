@@ -95,8 +95,72 @@ struct FolderModelTests {
         // Only the last word counts.
         model.filter.text = "119"
         model.filter.text = "1198"
+        #expect(model.isArranging)
         #expect(await eventually { names(model) == ["1198.txt"] })
+        #expect(!model.isArranging)
         #expect(names(model) == ["1198.txt"])
+    }
+
+    // MARK: Search
+
+    @Test func findsFilesInOtherFoldersAndByTheirText() async throws {
+        try storage.file("x/y/Möhüm.txt", "Birinji setir")
+        try storage.file("z/Annex 7.txt", "MÖHÜM maglumat")
+        let model = await model()
+        model.filter.text = "mohum"
+        #expect(model.isSearching)
+        let searching = Task { await model.search() }
+        #expect(await eventually { model.results?.isComplete == true })
+        #expect(names(model).isEmpty)
+        #expect(model.found.map(\.item.name) == ["Möhüm.txt", "Annex 7.txt"])
+        #expect(model.found.map { $0.excerpt?.text } == [nil, "MÖHÜM maglumat"])
+        #expect(!model.hasFoundNothing)
+
+        // Files that are in the list already are not listed twice. The other filters count, too.
+        model.filter.text = "annex"
+        searching.cancel()
+        let next = Task { await model.search() }
+        defer { next.cancel() }
+        #expect(await eventually { model.found.map(\.item.name) == ["Annex 7.txt"] })
+        #expect(names(model) == ["Annex 2.pdf", "Annex 10.pdf"])
+        model.filter.kinds = [.pdf]
+        #expect(model.found.isEmpty)
+        model.filter.kinds = []
+
+        model.toggleEverything()
+        #expect(model.selectedItems.count == 3)
+        #expect(model.isEverythingSelected)
+        await model.load()
+        #expect(model.selection.count == 3)
+    }
+
+    @Test func searchesHereOrEverywhere() async throws {
+        let model = await model(.folder(FilePath(.workspace, ["x"])))
+        #expect(model.request == nil)
+        model.filter.text = " "
+        #expect(model.request == nil)
+        model.filter.text = "보고"
+        #expect(model.request?.folder == FilePath(.workspace, ["x"]))
+        let here = Task { await model.search() }
+        #expect(await eventually { model.hasFoundNothing })
+        here.cancel()
+
+        model.scope = .everywhere
+        #expect(model.request == FolderModel.SearchRequest(text: "보고", folder: nil))
+        let everywhere = Task { await model.search() }
+        #expect(await eventually { model.found.map(\.item.name) == ["보고서.docx"] })
+        everywhere.cancel()
+
+        model.filter.text = ""
+        await model.search()
+        #expect(model.results == nil)
+        #expect(model.found.isEmpty)
+    }
+
+    @Test func aCollectionIsOnlyFiltered() async {
+        let model = await model(.collection(.favourites))
+        model.filter.text = "a"
+        #expect(!model.isSearching)
     }
 
     @Test func followsChanges() async throws {

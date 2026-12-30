@@ -19,7 +19,11 @@ final class HubModel {
     }
 
     var section: HubLocation? {
-        didSet { if section != oldValue { path = [] } }
+        didSet {
+            guard section != oldValue else { return }
+            opening?.task.cancel()
+            path = []
+        }
     }
     var path: [HubLocation] = [] {
         didSet { if path != oldValue { opening?.task.cancel() } }
@@ -68,6 +72,13 @@ final class HubModel {
         case .trash: "Recently deleted"
         case .archive(let archive, let folder): folder.flatMap { archive.tree.node($0)?.name } ?? archive.name
         }
+    }
+
+    /// For lists with files from several folders. Nil for the top level of the app's own storage.
+    func placeName(of file: FilePath) -> String? {
+        let place = places.first { $0.path == FilePath(file.place) }?.name
+        let names = [place].compactMap { $0 } + file.components.dropLast()
+        return names.isEmpty ? nil : names.joined(separator: "/")
     }
 
     // MARK: Sidebar

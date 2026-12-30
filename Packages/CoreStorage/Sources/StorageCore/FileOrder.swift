@@ -60,7 +60,7 @@ public struct FileOrder: Equatable, Codable, Sendable {
     }
 }
 
-public struct FileFilter: Equatable, Sendable {
+public struct FileFilter: Hashable, Sendable {
     public var kinds: Set<FileKind>
     public var tags: Set<Tag.ID>
     public var isFavourite: Bool
@@ -81,13 +81,13 @@ public struct FileFilter: Equatable, Sendable {
 
     /// Within one group any choice is enough, between groups all must fit.
     public func matching<Element>(_ elements: [Element], by file: (Element) -> FileItem) -> [Element] {
-        let text = SearchText.folded(text.trimmingCharacters(in: .whitespaces))
+        let query = SearchQuery(text)
         return elements.filter { element in
             let item = file(element)
             return (kinds.isEmpty || kinds.contains(item.kind))
                 && (tags.isEmpty || item.tags.contains { tags.contains($0.id) })
                 && (!isFavourite || item.isFavourite)
-                && (text.isEmpty || SearchText.folded(item.name).contains(text))
+                && (query.isEmpty || query.fits(item.name))
         }
     }
 }

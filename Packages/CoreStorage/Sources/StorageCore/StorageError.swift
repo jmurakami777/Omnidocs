@@ -13,6 +13,7 @@ public enum StorageError: Error, Equatable, Sendable {
     /// Another app saved something while the file was moved, so the original must stay.
     case changed(String)
     case tagsUnavailable
+    case searchUnavailable
     case failed(String)
 
     /// Turns an error of the system into one of ours. `name` is the file the user was working with.
@@ -46,6 +47,7 @@ extension StorageError: LocalizedError {
         case .incomplete(let name): "\"\(name)\" could not be copied completely. Parts of it may still be in the cloud."
         case .changed(let name): "\"\(name)\" was changed while it was moved. The original is still there."
         case .tagsUnavailable: "Tags and favourites could not be read or saved."
+        case .searchUnavailable: "The text of your files cannot be searched at the moment."
         case .failed(let name): "This did not work with \"\(name)\"."
         }
     }
