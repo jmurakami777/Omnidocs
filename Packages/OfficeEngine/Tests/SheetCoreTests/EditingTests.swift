@@ -86,6 +86,15 @@ struct EditingTests {
         #expect(book.sheets[0].frozen == (2, 1))
     }
 
+    /// Cells that only touch at a corner belong to it too, as in Excel.
+    @Test func findsTheAreaOfAList() throws {
+        var book = try Workbook.with(["B2": "1", "C3": "2", "D2": "3", "D5": "4", "F2": "5"])
+        #expect(book.area(around: cell("B2"), of: 1) == range("B2:D3"))
+        #expect(book.area(around: cell("F2"), of: 1) == range("F2:F2"))
+        for row in 0..<3_000 { try book.type("1", into: CellPosition(row: row, column: 7), of: 1) }
+        #expect(book.area(around: CellPosition(row: 1_500, column: 7), of: 1) == range("H1:H3000"))
+    }
+
     @Test func sorts() throws {
         var book = try Workbook.with([
             "A1": "At", "B1": "San", "C1": "Iki esse", "A2": "Çary", "B2": "3", "C2": "=B2*2", "A3": "Aman", "B3": "1",

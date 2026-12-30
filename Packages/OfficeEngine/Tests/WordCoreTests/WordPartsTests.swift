@@ -11,8 +11,8 @@ struct WordPartsTests {
     <w:p><w:r><w:t>three</w:t></w:r><w:commentRangeEnd w:id="0"/><w:r><w:commentReference w:id="0"/></w:r></w:p>
     """
 
-    private func fileWithComments() throws -> WordFile {
-        var package = try TestWord.file(commented).package
+    private func fileWithComments(_ body: String? = nil) throws -> WordFile {
+        var package = try TestWord.file(body ?? commented).package
         let main = PartName("/word/document.xml"), part = PartName("/word/comments.xml")
         var references = try package.relationships(of: main)
         _ = references.add("comments", to: part)
@@ -53,6 +53,36 @@ struct WordPartsTests {
         <w:r><w:t xml:space="preserve">n</w:t></w:r><w:commentRangeEnd w:id="0"/>\
         <w:r><w:commentReference w:id="0"/></w:r><w:r><w:t xml:space="preserve">e</w:t></w:r></w:p>
         """)
+    }
+
+    /// It is about a place, not about words, so the page cannot mark anything.
+    @Test func keepsCommentsWithoutWords() throws {
+        let file = try fileWithComments("""
+        <w:p><w:commentRangeStart w:id="0"/><w:commentRangeEnd w:id="0"/><w:r><w:commentReference w:id="0"/></w:r>\
+        <w:r><w:t>a</w:t></w:r></w:p>
+        """)
+        #expect(file.body.rangedComments.isEmpty)
+        let new = try TestWord.saved(file) { blocks in
+            guard case .paragraph(var paragraph) = file.body.blocks[0] else { return }
+            paragraph.inlines = [.text("ab", WordTextStyle())]
+            blocks = [.paragraph(paragraph)]
+        }
+        #expect(new.comments == file.comments && new.body.root.descendants("w:commentReference").count == 1)
+    }
+
+    /// Another part of the file knows by this number whether the comment is done.
+    @Test func changedCommentsKeepTheirNumbers() throws {
+        let old = try XMLElement(Data("""
+        <w:comments xmlns:w="w" xmlns:w14="w14"><w:comment w:id="3" w:author="Aýna" w:initials="A.B.">\
+        <w:p w14:paraId="1F"><w:r><w:t>Barla</w:t></w:r></w:p></w:comment></w:comments>
+        """.utf8))
+        var comment = try #require(old.first("w:comment").flatMap(WordComment.init))
+        comment.text = "Barlandy\nдва"
+        let new = WordComment.changing(
+            old, to: [comment], styles: WordStyles(nil, theme: nil), isStrict: false
+        ).first("w:comment")
+        #expect(new?.all("w:p").map { $0["w14:paraId"] } == [nil, "1F"] && new?["w:initials"] == "A.B.")
+        #expect(new.flatMap(WordComment.init) == comment)
     }
 
     @Test func addsAndRemovesComments() throws {
@@ -224,6 +254,7 @@ struct WordPartsTests {
                 guard case .picture(var picture, let style) = inline else { return inline }
                 picture.width = 200
                 picture.height = 100
+                picture.description = "Baýdak"
                 return .picture(picture, style)
             }
             blocks[place] = .paragraph(paragraph)
@@ -231,6 +262,7 @@ struct WordPartsTests {
         let shape = try #require(new.body.root.descendants("pic:spPr").first)
         #expect(shape.at("a:xfrm", "a:ext")?["cx"] == "2540000")
         #expect(new.body.root.descendants("wp:extent").first?["cy"] == "1270000")
+        #expect(new.body.root.descendants("wp:docPr").first?["descr"] == "Baýdak")
     }
 
     // MARK: The rest of the file

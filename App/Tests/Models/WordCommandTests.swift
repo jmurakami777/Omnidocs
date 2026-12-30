@@ -32,11 +32,11 @@ struct WordCommandTests {
         let state = """
             {"bold":true,"italic":false,"size":11,"style":"Heading2","align":"center","line":1.5,"list":"number",
             "comments":[3],"table":{"canMerge":true,"canMergeRight":false,"canMergeDown":true,"canSplit":false},
-            "selected":true,"undo":true,"redo":false}
+            "selected":true,"comment":true,"undo":true,"redo":false}
             """
         let selection = try JSONDecoder().decode(WordSelection.self, from: Data(state.utf8))
         var expected = WordSelection()
-        (expected.isBold, expected.isRange, expected.canUndo) = (true, true, true)
+        (expected.isBold, expected.isRange, expected.canUndo, expected.canComment) = (true, true, true, true)
         (expected.size, expected.style, expected.alignment, expected.lineHeight) = (11, "Heading2", "center", 1.5)
         (expected.list, expected.comments) = (.number, [3])
         expected.table = WordSelection.Table(canMerge: true, canMergeDown: true)

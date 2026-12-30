@@ -93,6 +93,23 @@ struct WordModelTests {
         #expect(header.kind == margin.kind)
     }
 
+    /// Somebody goes on writing while the header is fetched.
+    @Test func losesNoWordsBetweenTwoTexts() async throws {
+        let model = try await open()
+        let margin = try #require(model.word?.margins.first)
+        page.afterAnswer = { [page] in try page.write("soňky söz", isKnown: false) }
+        // The page still tells about the old text. That must not become the header.
+        page.whileOpening = { [page] in try page.write("gijä galan") }
+        await model.show(.margin(margin.id))
+        #expect(model.phase == .ready && model.story == .margin(margin.id))
+        await model.addComment("x")
+        #expect(page.commands.isEmpty && model.comments.isEmpty, "A header cannot have comments")
+        try await model.file.save()
+        let saved = try storage.word("a.docx")
+        #expect(try saved.shows("soňky söz"))
+        #expect(!saved.margins.contains { $0.text.contains("söz") || $0.text.contains("galan") })
+    }
+
     @Test func savesPictures() async throws {
         let model = try await open()
         let data = Data([1, 2, 3])

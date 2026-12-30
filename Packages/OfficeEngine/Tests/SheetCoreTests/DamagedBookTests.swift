@@ -26,7 +26,8 @@ struct DamagedBookTests {
         let sheet = book.sheets[0], columns = sheet.columnAxis, rows = sheet.rowAxis
         #expect(columns.end(of: CellPosition.columns - 1) <= Double(CellPosition.columns) * Sheet.widestColumn)
         #expect(columns.end(of: 5) >= 0 && rows.end(of: 5) >= 0 && rows.end(of: 5) <= 6 * Sheet.highestRow)
-        #expect(sheet.filters.allSatisfy(\.conditions.isEmpty))
+        let hasConditions = sheet.filters.contains { !$0.conditions.isEmpty }
+        #expect(!hasConditions)
         let setup = SheetPrintSetup(sheet, names: [])
         let range = CellRange(rows: 0...20, columns: 0...5)
         let plan = try SheetPrintPlan(setup, used: range, columns: columns, rows: rows)

@@ -48,7 +48,7 @@ struct PresenterScreen: View {
             UIApplication.shared.isIdleTimerDisabled = true
         }
         .onDisappear {
-            screen.show = nil
+            leaveScreen()
             UIApplication.shared.isIdleTimerDisabled = false
         }
         .onChange(of: screen.isConnected) { _, isConnected in if isConnected { show.showsNotes = true } }
@@ -60,8 +60,13 @@ struct PresenterScreen: View {
     }
 
     private func close() {
-        screen.show = nil
+        leaveScreen()
         dismiss()
+    }
+
+    /// Another window can have a show of its own there.
+    private func leaveScreen() {
+        if screen.show === show { screen.show = nil }
     }
 
     @discardableResult

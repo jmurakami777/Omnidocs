@@ -69,6 +69,53 @@ struct SheetModelTests {
         #expect(await eventually { text("A2", model) == "2" } && text("A1", model) == "1")
     }
 
+    /// The workbook on the screen can be one step behind.
+    @Test func typesTheOldValueAgain() async throws {
+        let model = try await open(["A1": "2"])
+        model.beginEditing(with: "5")
+        #expect(model.startCommit() != nil)
+        model.beginEditing(with: "2")
+        #expect(await model.commit())
+        await model.settle()
+        #expect(text("A1", model) == "2")
+    }
+
+    /// The cell would be somewhere else afterwards.
+    @Test func writesBeforeRowsMove() async throws {
+        let model = try await open(["A1": "2", "A2": "3"])
+        model.beginEditing(with: "9")
+        await model.insert(.rows)
+        #expect(model.edit == nil && text("A1", model).isEmpty && text("A2", model) == "9" && text("A3", model) == "3")
+        model.beginEditing(with: "=1+*2")
+        await model.insert(.rows)
+        #expect(text("A2", model) == "9" && model.edit?.text == "=1+*2" && model.file.problem != nil)
+    }
+
+    @Test func undoTakesBackWhatIsTyped() async throws {
+        let model = try await open(["A1": "2"])
+        await type("3", into: "A2", model)
+        model.choose(cell("A1"))
+        model.beginEditing(with: "9")
+        await model.undo()
+        #expect(text("A1", model) == "2" && text("A2", model) == "3" && model.state?.redoTitle == "Typing")
+        await model.redo()
+        #expect(text("A1", model) == "9")
+        model.beginEditing(with: "=1+*2")
+        await model.undo()
+        #expect(model.edit == nil && text("A1", model) == "9")
+    }
+
+    @Test func anotherSheetStaysOnTheScreen() async throws {
+        let model = try await open(["A1": "2"])
+        await model.addSheet()
+        let new = model.sheetID
+        let change = Task { await model.insert(.rows) }
+        await Task.yield()
+        await model.show(sheet: 1)
+        await change.value
+        #expect(new != 1 && model.sheetID == 1)
+    }
+
     @Test func goesOnWithAMistake() async throws {
         let model = try await open()
         model.beginEditing(with: "=1+*2")

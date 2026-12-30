@@ -32,6 +32,10 @@ final class TestWordPage: WordEditing {
     var isUseful = true
     /// Stops at the next question, as if iOS had taken its memory.
     var error: WordPageError?
+    /// What happens once, right after the next answer about the text.
+    var afterAnswer: (() throws -> Void)?
+    /// What happens once, while the next text is on its way.
+    var whileOpening: (() throws -> Void)?
 
     private(set) var blocks: [Block] = []
     private(set) var opened: [Data?] = []
@@ -48,6 +52,9 @@ final class TestWordPage: WordEditing {
 
     func open(_ page: Data, changed: Data?) async throws -> Data {
         try check()
+        let next = whileOpening
+        whileOpening = nil
+        try next?()
         opened.append(changed)
         // What does not come from the file is always sent as a whole.
         let original = try JSONDecoder().decode(Text.self, from: page).blocks.map { block in
@@ -59,7 +66,10 @@ final class TestWordPage: WordEditing {
 
     func text() async throws -> Data {
         try check()
-        return try encoded(blocks)
+        let answer = try encoded(blocks), next = afterAnswer
+        afterAnswer = nil
+        try next?()
+        return answer
     }
 
     /// The user writes a paragraph at the end. The app hears about it a moment later.

@@ -21,6 +21,8 @@ public struct SlideRunLook: Equatable, Sendable {
     public var capitals = Capitals.none
     /// Somewhere on the internet.
     public var link: String?
+
+    public init() {}
 }
 
 public struct SlideRun: Equatable, Sendable {
@@ -35,6 +37,10 @@ public struct SlideRun: Equatable, Sendable {
     public var text: String
     public var look: SlideRunLook
     public var kind = Kind.text
+
+    public init(text: String, look: SlideRunLook, kind: Kind = .text) {
+        (self.text, self.look, self.kind) = (text, look, kind)
+    }
 }
 
 public struct SlideParagraph: Equatable, Sendable {
@@ -67,6 +73,8 @@ public struct SlideParagraph: Equatable, Sendable {
     /// For an empty paragraph.
     public var endLook = SlideRunLook()
 
+    public init() {}
+
     public var text: String { runs.map { $0.kind == .line ? "\n" : $0.text }.joined() }
 }
 
@@ -91,6 +99,8 @@ public struct SlideText: Equatable, Sendable {
     public var wraps = true
     public var fit = Fit.none
     public var direction = Direction.normal
+
+    public init() {}
 
     public var isEmpty: Bool { paragraphs.allSatisfy { $0.runs.allSatisfy(\.text.isEmpty) } }
     public var text: String { paragraphs.map(\.text).joined(separator: "\n") }

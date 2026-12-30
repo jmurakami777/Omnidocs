@@ -5,14 +5,16 @@ import SlideCore
 /// Writing on a slide. The text goes into the deck when somebody stops writing.
 extension SlideModel {
     func beginTyping(_ place: Deck.TextPlace) async {
-        if typing?.place == place { return }
+        if typing?.place == place, typing?.slide == slide { return }
         await endTyping()
+        let slide = slide
         guard let deck, var text = deck.text(at: place, on: slide) else { return }
         if text.paragraphs.isEmpty { text.paragraphs = [.init(runs: [], properties: nil)] }
-        guard let shown = await Self.shown(deck, text, place, slide) else { return }
+        // The user can have gone on to another slide.
+        guard let shown = await Self.shown(deck, text, place, slide), slide == self.slide else { return }
         item = place.item
         let end = text.flat.utf16.count
-        typing = SlideTyping(place: place, text: text, shown: shown, selection: end..<end)
+        typing = SlideTyping(slide: slide, place: place, text: text, shown: shown, selection: end..<end)
     }
 
     private nonisolated static func shown(
@@ -34,7 +36,7 @@ extension SlideModel {
         // The new letter has got the look that was waiting.
         (typing.text, typing.selection, typing.next) = (text, selection, nil)
         self.typing = typing
-        let place = typing.place, slide = slide
+        let place = typing.place, slide = typing.slide
         Task {
             let shown = await Self.shown(deck, text, place, slide)
             // The next letter can be there already.
@@ -46,7 +48,7 @@ extension SlideModel {
     func endTyping(stays: Bool = false) async {
         guard let typing, let deck else { return }
         if !stays { self.typing = nil }
-        let slide = slide, place = typing.place, text = typing.text, measure = tools.measure
+        let slide = typing.slide, place = typing.place, text = typing.text, measure = tools.measure
         guard let old = deck.text(at: place, on: slide), old.joined != text.joined else { return }
         await change("Typing", key: stays ? "typing \(place)" : nil) { deck in
             deck.setText(text, at: place, on: slide)
@@ -127,7 +129,7 @@ extension SlideModel {
     }
 
     private func replace(_ text: SlideTextEdit) async {
-        guard let typing, let deck, let shown = await Self.shown(deck, text, typing.place, slide),
+        guard let typing, let deck, let shown = await Self.shown(deck, text, typing.place, typing.slide),
             // Something was typed in the meantime.
             self.typing?.text == typing.text else { return }
         self.typing?.text = text

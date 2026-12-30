@@ -170,15 +170,11 @@ final class SlideCanvas: UIScrollView {
     private func showText() {
         guard let content, let typing = content.typing, let area = area(of: typing, in: content.scene) else {
             // Nobody writes any more, so the keyboard can go.
-            if let text {
-                self.text = nil
-                text.delegate = nil
-                text.resignFirstResponder()
-                text.removeFromSuperview()
-            }
-            return
+            return removeText()
         }
-        let view = text ?? SlideTextView(model: model)
+        // Another shape gets a view of its own. The old one still has the old letters.
+        if let text, !text.isFor(typing) { removeText() }
+        let view = text ?? SlideTextView(model: model, typing: typing)
         let place = SlideTextPlace(typing.shown, size: area.box.size), zoom = scale
         view.contentScaleFactor = sharpness
         view.show(typing, zoom: zoom * place.scale)
@@ -187,6 +183,15 @@ final class SlideCanvas: UIScrollView {
         text = view
         stage.insertSubview(view, belowSubview: marks)
         view.becomeFirstResponder()
+    }
+
+    private func removeText() {
+        guard let old = text else { return }
+        text = nil
+        // It must not tell the model that somebody has stopped writing.
+        old.delegate = nil
+        old.resignFirstResponder()
+        old.removeFromSuperview()
     }
 
     /// The frame that is turned, and the place of the text in it.
@@ -314,12 +319,11 @@ final class SlideCanvas: UIScrollView {
     }
 
     override var keyCommands: [UIKeyCommand]? {
-        let arrows = [
+        // While somebody writes, all keys belong to the text.
+        guard text == nil else { return nil }
+        let inputs = [
             UIKeyCommand.inputLeftArrow, UIKeyCommand.inputRightArrow, UIKeyCommand.inputUpArrow,
-            UIKeyCommand.inputDownArrow,
-        ]
-        let inputs = arrows + [
-            UIKeyCommand.inputDelete, "\u{8}", UIKeyCommand.inputEscape, UIKeyCommand.inputPageUp,
+            UIKeyCommand.inputDownArrow, UIKeyCommand.inputDelete, "\u{8}", UIKeyCommand.inputEscape, UIKeyCommand.inputPageUp,
             UIKeyCommand.inputPageDown, "\r",
         ]
         return inputs.map { input in

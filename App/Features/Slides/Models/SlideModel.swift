@@ -23,6 +23,7 @@ struct SlideTools: Sendable {
 
 /// What somebody is writing at the moment.
 struct SlideTyping: Equatable {
+    let slide: Int
     let place: Deck.TextPlace
     var text: SlideTextEdit
     /// With the look of each letter.
@@ -32,6 +33,12 @@ struct SlideTyping: Equatable {
     var next: XMLElement?
     /// Goes up when a button has changed the text, and not the keyboard.
     var revision = 0
+}
+
+/// What the speaker has written, on its way into the presentation.
+struct SlideNotesDraft: Equatable {
+    let slide: Int
+    let text: String
 }
 
 /// A PowerPoint file on the screen.
@@ -54,6 +61,7 @@ final class SlideModel {
     /// The shape with handles.
     var item: SlideItem.ID?
     var typing: SlideTyping?
+    var notesDraft: SlideNotesDraft?
 
     @ObservationIgnored private var engine: DeckEngine?
     /// The deck reads from it, so it has to stay.
@@ -98,7 +106,7 @@ final class SlideModel {
     func show(slide id: Int) async {
         guard let state, id != slide, state.deck.index(of: id) != nil else { return }
         await endTyping()
-        item = nil
+        await endNotes()
         await show(self.state ?? state, slide: id)
     }
 
@@ -106,6 +114,8 @@ final class SlideModel {
         let scene = await Self.scene(new.deck, id)
         // A newer one can have been faster.
         if let state, state.version > new.version { return }
+        // Another slide can have something with the same number.
+        if id != slide { item = nil }
         (state, slide, self.scene) = (new, id, scene)
         if let item, scene?.item(item) == nil { self.item = nil }
     }
@@ -162,6 +172,7 @@ final class SlideModel {
 
     private func step(_ go: @escaping @Sendable (DeckEngine) async -> DeckEngine.State) async {
         await endTyping()
+        await endNotes()
         await inTurn { engine in
             let state = await go(engine)
             await self.show(state, slide: self.known(self.slide, in: state.deck))
@@ -175,6 +186,7 @@ final class SlideModel {
 extension SlideModel: DocumentSource {
     func catchUp() async {
         await endTyping(stays: true)
+        await endNotes()
         await settle()
     }
 

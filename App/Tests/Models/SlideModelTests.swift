@@ -96,6 +96,40 @@ struct SlideModelTests {
         #expect(titles(model)[0] == "Meselename")
     }
 
+    /// Another slide can have a shape with the same number.
+    @Test func textStaysOnItsSlide() async throws {
+        let model = try await open(), title = try #require(model.scene?.items.first?.id), other = model.slides[1].id
+        await model.beginTyping(.shape(title))
+        try type("Täze at", model)
+        await model.change("Go on", slide: { _ in other }) { _ in }
+        #expect(model.slide == other && model.item == nil)
+        await model.endTyping()
+        #expect(titles(model).prefix(2) == ["Täze at", "Çykyşlar"])
+    }
+
+    @Test func notesAreSaved() async throws {
+        let model = try await open(), first = model.slide
+        model.writeNotes("Salam")
+        #expect(model.notes == "Salam" && model.deck?.notes(of: first) != "Salam")
+        await model.goOn(by: 1)
+        #expect(model.deck?.notes(of: first) == "Salam" && model.notes.hasPrefix("Welcome"))
+        model.writeNotes("Привет")
+        try await model.file.save()
+        let saved = try Deck(url("Meýilnama.pptx"))
+        #expect(saved.slides.prefix(2).map { saved.notes(of: $0.id) } == ["Salam", "Привет"])
+        // "Undo" takes back what the field shows, also when nothing of it is in the deck yet.
+        model.writeNotes("한국어")
+        await model.undo()
+        #expect(model.notesDraft == nil && model.notes != "한국어")
+        // The slide goes, and its notes with it.
+        model.writeNotes("gone")
+        await model.change("Delete slide") { [slide = model.slide] in $0.deleteSlide(slide) }
+        await model.endNotes()
+        #expect(model.notesDraft == nil && model.file.problem == nil && !model.slides.contains {
+            model.deck?.notes(of: $0.id) == "gone"
+        })
+    }
+
     /// Saving in the middle of a sentence keeps the keyboard open.
     @Test func savesWhileSomebodyTypes() async throws {
         let model = try await open(), title = try #require(model.scene?.items.first?.id)

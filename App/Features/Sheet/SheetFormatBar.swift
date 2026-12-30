@@ -238,7 +238,7 @@ private struct SheetListMenu: View {
                 Task { await model.sort(isDescending: true) }
             }
             Button("Sort by several columns", systemImage: "arrow.up.arrow.down") {
-                if let area = model.listArea { display.dialog = .sort(area) }
+                Task { if let area = await model.listArea() { display.dialog = .sort(area) } }
             }
             Section {
                 Toggle("Filter", systemImage: "line.3.horizontal.decrease.circle", isOn: Binding {

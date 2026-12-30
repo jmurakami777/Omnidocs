@@ -9,9 +9,10 @@ extension SheetGrid {
         case range(anchor: CellPosition, active: CellPosition)
         case fill
         case columns(from: Int), rows(from: Int)
-        case width(column: Int), height(row: Int)
-        /// A chart or picture, where it is at the moment, and the point of the sheet where the finger was.
-        case object(Int, SheetBox, last: CGPoint, isResizing: Bool)
+        /// With the place where the finger has begun.
+        case width(column: Int, from: CGPoint), height(row: Int, from: CGPoint)
+        /// A chart or picture, where it is at the moment, and where it and the finger have begun.
+        case object(Int, SheetBox, from: (box: SheetBox, point: CGPoint), isResizing: Bool)
     }
 
     /// As far as a finger can miss a small handle.
@@ -155,11 +156,12 @@ extension SheetGrid {
             let frame = frame(of: object, in: shown),
             frame.insetBy(dx: -Self.reach / 2, dy: -Self.reach / 2).contains(point) {
             let isResizing = abs(point.x - frame.maxX) < Self.reach && abs(point.y - frame.maxY) < Self.reach
-            return .object(id, box(of: object, in: shown), last: geometry.position(at: point), isResizing: isResizing)
+            let box = box(of: object, in: shown)
+            return .object(id, box, from: (box, travelled(point)), isResizing: isResizing)
         }
         switch place {
-        case .columnEdge(let column): return content.edit == nil ? .width(column: column) : nil
-        case .rowEdge(let row): return content.edit == nil ? .height(row: row) : nil
+        case .columnEdge(let column): return content.edit == nil ? .width(column: column, from: point) : nil
+        case .rowEdge(let row): return content.edit == nil ? .height(row: row, from: point) : nil
         case .column(let column):
             let isChosen = content.selection.range.isWholeColumns && content.selection.range.columns.contains(column)
             return isMouse || isChosen ? .columns(from: column) : nil
@@ -174,6 +176,12 @@ extension SheetGrid {
             }
             return isMouse ? .range(anchor: cell, active: cell) : nil
         }
+    }
+
+    /// How far a finger has come, together with the sheet that has scrolled below it. Positions on the sheet would
+    /// jump where the rows and columns end that stay in their place.
+    private func travelled(_ point: CGPoint) -> CGPoint {
+        CGPoint(x: point.x + geometry.offset.x, y: point.y + geometry.offset.y)
     }
 
     private enum Handle { case start, end }
@@ -203,7 +211,7 @@ extension SheetGrid {
 
     private func move(to point: CGPoint) {
         guard let content, let drag else { return }
-        let sheet = content.shown.sheet, position = geometry.position(at: point)
+        let sheet = content.shown.sheet
         let cell = geometry.cell(at: inside(point))
         let allRows = 0...CellPosition.rows - 1, allColumns = 0...CellPosition.columns - 1
         switch drag {
@@ -221,14 +229,16 @@ extension SheetGrid {
             model.choose(SheetSelection(range, active: CellPosition(row: first, column: 0), in: sheet))
         case .width: showSizeLine(CGRect(x: point.x - 0.75, y: 0, width: 1.5, height: bounds.height))
         case .height: showSizeLine(CGRect(x: 0, y: point.y - 0.75, width: bounds.width, height: 1.5))
-        case .object(let id, var box, let last, let isResizing):
-            let (x, y) = (position.x - last.x, position.y - last.y)
+        case .object(let id, _, let start, let isResizing):
+            let now = travelled(point), zoom = geometry.zoom
+            let (x, y) = (Double(now.x - start.point.x) / zoom, Double(now.y - start.point.y) / zoom)
+            var box = start.box
             if isResizing {
                 (box.width, box.height) = (max(box.width + x, 40), max(box.height + y, 30))
             } else {
                 (box.x, box.y) = (max(box.x + x, 0), max(box.y + y, 0))
             }
-            self.drag = .object(id, box, last: position, isResizing: isResizing)
+            self.drag = .object(id, box, from: start, isResizing: isResizing)
             layoutCells()
         }
     }
@@ -257,7 +267,7 @@ extension SheetGrid {
     }
 
     private func finishDrag(at point: CGPoint) {
-        let done = drag, position = geometry.position(at: point), target = target
+        let done = drag, target = target
         stopScroller()
         showSizeLine(nil)
         (drag, self.target) = (nil, nil)
@@ -265,8 +275,10 @@ extension SheetGrid {
         case .fill:
             isFilling = false
             if let target { Task { await model.fill(to: target) } }
-        case .width(let column): resize(.columns, column, to: position.x - geometry.columns.start(of: column))
-        case .height(let row): resize(.rows, row, to: position.y - geometry.rows.start(of: row))
+        case .width(let column, let start):
+            resize(.columns, column, to: geometry.columns.size(of: column) + Double(point.x - start.x) / geometry.zoom)
+        case .height(let row, let start):
+            resize(.rows, row, to: geometry.rows.size(of: row) + Double(point.y - start.y) / geometry.zoom)
         case .object(let id, let box, _, _):
             // Until the workbook knows the new place, the picture stays where the finger has left it.
             drag = done

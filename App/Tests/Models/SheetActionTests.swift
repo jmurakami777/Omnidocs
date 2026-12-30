@@ -95,6 +95,20 @@ struct SheetActionTests {
         #expect(text("A15", model) == "1")
     }
 
+    /// As in Excel. Otherwise the wrong cells would be emptied later.
+    @Test func forgetsWhatWasCutAfterAChange() async throws {
+        let model = try await open()
+        try choose("D2:D3", model)
+        _ = await model.copy()
+        await model.insert(.rows)
+        #expect(model.clip != nil)
+        try choose("D4:D5", model)
+        _ = await model.copy(isCut: true)
+        #expect(model.clip?.isCut == true)
+        await model.insert(.rows)
+        #expect(model.clip == nil)
+    }
+
     @Test func addsUp() async throws {
         let model = try await open()
         try choose("E2:E6", model)

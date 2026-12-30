@@ -77,8 +77,8 @@ private struct SlideInsertButtons: View {
             Button("Arrow", systemImage: "line.diagonal.arrow") { Task { await model.add(.line(isArrow: true)) } }
         }
         Menu("Picture", systemImage: "photo") {
-            Button("Photos", systemImage: "photo.on.rectangle") { display.pictureSource = .photos }
-            Button("Files", systemImage: "folder") { display.pictureSource = .files }
+            Button("Photos", systemImage: "photo.on.rectangle") { display.choosePicture(from: .photos) }
+            Button("Files", systemImage: "folder") { display.choosePicture(from: .files) }
         }
         Button("Background", systemImage: "rectangle.inset.filled") { display.dialog = .background }
             .accessibilityIdentifier("slides.background")

@@ -47,18 +47,17 @@ private struct SlideDialogs: ViewModifier {
     }
 
     private func isChoosing(from source: SlideScreen.PictureSource) -> Binding<Bool> {
-        Binding { display.pictureSource == source } set: { if !$0 { display.pictureSource = nil } }
+        Binding { display.pictureSource == source } set: { if !$0 { display.endChoosingPicture() } }
     }
 
     private func insert(_ picture: @escaping @Sendable () async throws -> PictureFile) {
-        let isForBackground = display.isForBackground
-        display.isForBackground = false
+        let use = display.pictureUse
         Task {
             await model.file.attempt {
                 let picture = try await model.file.jobs.run("Preparing the picture") { _ in try await picture() }
-                if isForBackground {
+                if case .background(let isForAll) = use {
                     let background = Deck.Background.picture(picture.data, fileExtension: picture.kind)
-                    await model.setBackground(background, isForAll: false)
+                    await model.setBackground(background, isForAll: isForAll)
                 } else {
                     await model.add(picture)
                 }
@@ -72,9 +71,8 @@ private struct SlideDialogs: ViewModifier {
         case .shapes: SlideShapePicker(model: model)
         case .design: SlideDesignPicker(model: model)
         case .background:
-            SlideBackgroundPicker(model: model) {
-                display.isForBackground = true
-                display.pictureSource = .photos
+            SlideBackgroundPicker(model: model) { isForAll in
+                display.choosePicture(from: .photos, for: .background(isForAll: isForAll))
             }
         case .explanation: SlideExplanationView(model: model)
         case .share(let copy): ShareSheet(files: copy.items)
@@ -239,7 +237,7 @@ private struct SlideBackgroundPicker: View {
     @Environment(\.dismiss) private var dismiss
     @State private var isForAll = false
     let model: SlideModel
-    let choosePicture: () -> Void
+    let choosePicture: (_ isForAll: Bool) -> Void
 
     var body: some View {
         SlideSheet(title: "Background") {
@@ -262,7 +260,7 @@ private struct SlideBackgroundPicker: View {
                     // iOS shows nothing new while this sheet is still leaving.
                     Task {
                         try? await Task.sleep(for: .leaving)
-                        choosePicture()
+                        choosePicture(isForAll)
                     }
                 }
             }

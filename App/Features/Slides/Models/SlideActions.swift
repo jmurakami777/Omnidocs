@@ -154,11 +154,29 @@ extension SlideModel {
 
     // MARK: Notes
 
-    var notes: String { deck?.notes(of: slide) ?? "" }
+    var notes: String {
+        if let notesDraft, notesDraft.slide == slide { return notesDraft.text }
+        return deck?.notes(of: slide) ?? ""
+    }
 
-    func setNotes(_ text: String, of slide: Int) async {
-        guard deck?.notes(of: slide) != text else { return }
-        await change("Notes", key: "notes \(slide)") { try $0.setNotes(text, of: slide) }
+    /// The speaker is writing. The words go into the presentation with `endNotes`, not with every letter.
+    func writeNotes(_ text: String) {
+        guard text != notes else { return }
+        if let old = notesDraft, old.slide != slide { Task { await setNotes(old) } }
+        notesDraft = SlideNotesDraft(slide: slide, text: text)
+    }
+
+    func endNotes() async {
+        guard let draft = notesDraft else { return }
+        await setNotes(draft)
+        // More can be there already.
+        if notesDraft == draft { notesDraft = nil }
+    }
+
+    private func setNotes(_ draft: SlideNotesDraft) async {
+        // The slide can be gone.
+        guard let deck, deck.index(of: draft.slide) != nil, deck.notes(of: draft.slide) != draft.text else { return }
+        await change("Notes", key: "notes \(draft.slide)") { try $0.setNotes(draft.text, of: draft.slide) }
     }
 }
 

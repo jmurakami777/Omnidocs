@@ -188,6 +188,15 @@ private struct SheetFilterView: View {
 
     private enum Kind: String, CaseIterable { case texts = "From a list", test = "By a rule" }
 
+    /// Everything that the user can change here.
+    private struct Choice: Equatable {
+        let kind: Kind
+        let chosen: Set<String>
+        let hasBlanks: Bool
+        let sign: SheetFilter.Condition.Sign
+        let value: String
+    }
+
     @Environment(\.dismiss) private var dismiss
     @State private var texts: Texts?
     @State private var chosen: Set<String> = []
@@ -195,6 +204,8 @@ private struct SheetFilterView: View {
     @State private var kind = Kind.texts
     @State private var test = SheetFilter.Condition.Test(.equal, "")
     @State private var words = ""
+    /// What it was when the window opened.
+    @State private var old: Choice?
     let model: SheetModel
     let filter: SheetFilter
     let column: Int
@@ -298,6 +309,11 @@ private struct SheetFilterView: View {
             (kind, test) = (.test, tests.first ?? test)
         case .other, nil: chosen = Set(all)
         }
+        old = choice
+    }
+
+    private var choice: Choice {
+        Choice(kind: kind, chosen: chosen, hasBlanks: hasBlanks, sign: test.sign, value: test.value)
     }
 
     private nonisolated static func texts(
@@ -308,7 +324,8 @@ private struct SheetFilterView: View {
     }
 
     private func apply() {
-        guard let texts else { return }
+        // The file can have a filter that this window cannot show completely. It stays unless somebody changes it.
+        guard let texts, let old, choice != old else { return }
         if kind == .test { return set(test.value.isEmpty ? nil : .tests([test], needsAll: true)) }
         let isEverything = chosen.count == texts.all.count && (hasBlanks || !texts.hasBlanks)
         set(isEverything ? nil : .texts(chosen, blanks: hasBlanks && texts.hasBlanks))

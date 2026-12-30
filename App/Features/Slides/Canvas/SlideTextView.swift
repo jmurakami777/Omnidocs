@@ -40,6 +40,8 @@ private extension NSAttributedString.Key {
 /// Somebody writes on the slide. It looks like the painted text, at the same place.
 final class SlideTextView: UITextView {
     private let model: SlideModel
+    private let slide: Int
+    private let place: Deck.TextPlace
     private let storage = NSTextStorage()
     private let signs = SlideSignsView()
     private var revision = -1
@@ -47,8 +49,9 @@ final class SlideTextView: UITextView {
     private var shown: SlideText?
     private var isShowing = false
 
-    init(model: SlideModel) {
+    init(model: SlideModel, typing: SlideTyping) {
         self.model = model
+        (slide, place) = (typing.slide, typing.place)
         let layout = NSLayoutManager(), container = NSTextContainer()
         // The text view does not hold it.
         storage.addLayoutManager(layout)
@@ -74,6 +77,8 @@ final class SlideTextView: UITextView {
     required init?(coder: NSCoder) { nil }
 
     // MARK: Showing
+
+    func isFor(_ typing: SlideTyping) -> Bool { typing.slide == slide && typing.place == place }
 
     /// - Parameter zoom: points of the screen for each point of the letters.
     func show(_ typing: SlideTyping, zoom: Double) {

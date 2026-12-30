@@ -6,13 +6,25 @@ struct SlideScreen: View {
     /// What is open around the slide.
     struct Display {
         var dialog: SlideDialog?
-        var pictureSource: PictureSource?
-        /// A picture for the whole slide instead of one on it.
-        var isForBackground = false
+        private(set) var pictureSource: PictureSource?
+        /// It stays after the picker has closed, because the picture comes later.
+        private(set) var pictureUse = PictureUse.item
         var showsNotes = false
         /// The colours above the lower bar.
         var palette: SlidePalette?
         var show: PresenterModel?
+
+        mutating func choosePicture(from source: PictureSource, for use: PictureUse = .item) {
+            (pictureSource, pictureUse) = (source, use)
+        }
+
+        mutating func endChoosingPicture() { pictureSource = nil }
+    }
+
+    enum PictureUse: Equatable {
+        /// Something on the slide.
+        case item
+        case background(isForAll: Bool)
     }
 
     enum PictureSource { case photos, files }
@@ -142,20 +154,16 @@ private struct SlideCanvasView: UIViewRepresentable {
 
 /// What the speaker wants to say. Only they see it.
 private struct SlideNotesField: View {
-    @State private var text = ""
-    @FocusState private var isWriting: Bool
     let model: SlideModel
 
     var body: some View {
-        let slide = model.slide
-        TextEditor(text: $text)
-            .focused($isWriting)
+        TextEditor(text: Binding { model.notes } set: { model.writeNotes($0) })
             .font(.callout)
             .scrollContentBackground(.hidden)
             .padding(.horizontal, 12)
             .background(Theme.paper)
             .overlay(alignment: .topLeading) {
-                if text.isEmpty {
+                if model.notes.isEmpty {
                     Text("Notes for the speaker")
                         .font(.callout).foregroundStyle(Theme.quiet)
                         .padding(.horizontal, 17).padding(.vertical, 8)
@@ -164,20 +172,11 @@ private struct SlideNotesField: View {
             }
             .accessibilityLabel("Notes for the speaker")
             .accessibilityIdentifier("notes")
-            .onAppear { text = model.notes }
-            // Undo can change them too.
-            .onChange(of: model.notes) { _, notes in if !isWriting { text = notes } }
-            .task(id: text) {
+            .task(id: model.notesDraft) {
                 // Not with every letter.
                 try? await Task.sleep(for: .milliseconds(400))
-                if !Task.isCancelled { await model.setNotes(text, of: slide) }
+                if !Task.isCancelled { await model.endNotes() }
             }
-            .onDisappear { save(slide) }
-            .onChange(of: isWriting) { _, isWriting in if !isWriting { save(slide) } }
-    }
-
-    private func save(_ slide: Int) {
-        let text = text
-        Task { await model.setNotes(text, of: slide) }
+            .onDisappear { Task { await model.endNotes() } }
     }
 }

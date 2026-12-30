@@ -42,7 +42,7 @@ struct SlideToolbar: ToolbarContent {
         Section {
             Button("Save", systemImage: "square.and.arrow.down") { attempt { try await model.file.save() } }
                 .keyboardShortcut("s")
-                .disabled(!model.file.hasUnsavedChanges && model.typing == nil)
+                .disabled(!model.file.hasUnsavedChanges && model.typing == nil && model.notesDraft == nil)
             Button("Save as a copy", systemImage: "doc.on.doc") { attempt { try await model.file.saveCopy() } }
             Button("Export as PDF", systemImage: "arrow.up.doc") { Task { await model.exportPDF() } }
             Button("Share", systemImage: "square.and.arrow.up") {

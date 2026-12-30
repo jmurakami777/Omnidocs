@@ -158,9 +158,13 @@ final class SheetModel {
     }
 
     func show(sheet id: Int) async {
-        guard let state, id != sheetID, state.book.sheet(id) != nil else { return }
+        guard let book, id != sheetID, book.sheet(id) != nil else { return }
         object = nil
-        await show(state, id: id)
+        // In turn with the changes. Otherwise the end of a long one would bring the old sheet back.
+        await inTurn { engine in
+            let state = await engine.state
+            if state.book.sheet(id) != nil { await self.show(state, id: id) }
+        }
         if !search.query.isEmpty { await find() }
     }
 
@@ -195,14 +199,38 @@ final class SheetModel {
         _ title: String, sheet: (@Sendable (Answer) -> Int?)? = nil,
         _ edit: @escaping @Sendable (inout Workbook) throws -> Answer
     ) async -> Answer? {
-        await inTurn { engine in
+        // What is typed at the moment belongs to a cell that the change could move.
+        if self.edit != nil { guard await commit() else { return nil } }
+        return await inTurn { engine in
             let (state, answer) = try await engine.change(title, edit)
             await self.show(state, id: sheet?(answer) ?? self.sheetID)
-            self.file.noteChange()
+            self.noteChange()
             return answer
         }
     }
 
+    /// Puts a text into a cell, unless it is there already.
+    func enter(_ text: String, into cell: CellPosition, of id: Int) async {
+        let height = measure.height
+        await inTurn { engine in
+            // Not the workbook on the screen: an earlier change can still be on its way.
+            if await engine.state.book.typed(cell, of: id) == text { return }
+            let (state, _) = try await engine.change("Typing") { book in
+                try book.type(text, into: cell, of: id)
+                book.fit(rows: cell.row...cell.row, of: id, height)
+            }
+            await self.show(state, id: self.sheetID)
+            self.noteChange()
+        }
+    }
+
+    private func noteChange() {
+        // As in Excel: what was cut can be somewhere else now, or gone.
+        if clip?.isCut == true { clip = nil }
+        file.noteChange()
+    }
+
+    @discardableResult
     private func inTurn<Answer: Sendable>(
         _ work: @escaping @MainActor (WorkbookEngine) async throws -> Answer
     ) async -> Answer? {
@@ -223,11 +251,18 @@ final class SheetModel {
     func redo() async { await step { await $0.redo() } }
 
     private func step(_ go: @escaping @Sendable (WorkbookEngine) async -> WorkbookEngine.State) async {
-        edit = nil
+        if let edit, let book {
+            let text = FormulaTyping.closed(edit.text)
+            guard (try? book.check(text, for: edit.cell, of: edit.sheet)) != nil else {
+                // It cannot go into the cell, so only the typing is taken back.
+                return await cancelEditing()
+            }
+            await commit()
+        }
         await inTurn { engine in
             let state = await go(engine), id = self.sheetID
             await self.show(state, id: state.book.sheet(id) == nil ? state.book.firstShown : id)
-            self.file.noteChange()
+            self.noteChange()
         }
     }
 

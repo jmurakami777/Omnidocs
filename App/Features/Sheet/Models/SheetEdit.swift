@@ -103,16 +103,12 @@ extension SheetModel {
             file.problem = error.localizedDescription
             return nil
         }
-        let isBack = id == sheetID, isSame = text == book.typed(cell, of: id), height = measure.height
+        let isBack = id == sheetID
         self.edit = nil
         if isBack { move(direction) }
         return Task {
             if !isBack { await show(sheet: id) }
-            if isSame { return }
-            await change("Typing") { book in
-                try book.type(text, into: cell, of: id)
-                book.fit(rows: cell.row...cell.row, of: id, height)
-            }
+            await enter(text, into: cell, of: id)
         }
     }
 

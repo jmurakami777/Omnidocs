@@ -19,34 +19,30 @@ extension Workbook {
             grid.forEachCell(in: range) { _, cell in if !cell.isBlank { isFilled = true } }
             return isFilled
         }
-        var area = CellRange(cell), hasGrown = true
-        while hasGrown {
-            hasGrown = false
-            let (rows, columns) = (area.rows, area.columns)
-            // Also corners, as in Excel.
-            let wide = max(0, columns.lowerBound - 1)...min(columns.upperBound + 1, CellPosition.columns - 1)
-            let high = max(0, rows.lowerBound - 1)...min(rows.upperBound + 1, CellPosition.rows - 1)
-            if high.lowerBound < rows.lowerBound,
-                isFilled(CellRange(rows: high.lowerBound...high.lowerBound, columns: wide)) {
-                area.rows = high.lowerBound...area.rows.upperBound
-                hasGrown = true
-            }
-            if high.upperBound > rows.upperBound,
-                isFilled(CellRange(rows: high.upperBound...high.upperBound, columns: wide)) {
-                area.rows = area.rows.lowerBound...high.upperBound
-                hasGrown = true
-            }
-            if wide.lowerBound < columns.lowerBound,
-                isFilled(CellRange(rows: high, columns: wide.lowerBound...wide.lowerBound)) {
-                area.columns = wide.lowerBound...area.columns.upperBound
-                hasGrown = true
-            }
-            if wide.upperBound > columns.upperBound,
-                isFilled(CellRange(rows: high, columns: wide.upperBound...wide.upperBound)) {
-                area.columns = area.columns.lowerBound...wide.upperBound
-                hasGrown = true
-            }
+        func wide(_ area: CellRange) -> ClosedRange<Int> {
+            max(0, area.columns.lowerBound - 1)...min(area.columns.upperBound + 1, CellPosition.columns - 1)
         }
+        func high(_ area: CellRange) -> ClosedRange<Int> {
+            max(0, area.rows.lowerBound - 1)...min(area.rows.upperBound + 1, CellPosition.rows - 1)
+        }
+        var area = CellRange(cell), old = area
+        // Each direction as far as it goes. Otherwise a long list would be looked through once for each of its rows.
+        // The strips are one cell longer on both sides, because corners count, as in Excel.
+        repeat {
+            old = area
+            while case let row = high(area).lowerBound, row < area.rows.lowerBound,
+                isFilled(CellRange(rows: row...row, columns: wide(area))) { area.rows = row...area.rows.upperBound }
+            while case let row = high(area).upperBound, row > area.rows.upperBound,
+                isFilled(CellRange(rows: row...row, columns: wide(area))) { area.rows = area.rows.lowerBound...row }
+            while case let column = wide(area).lowerBound, column < area.columns.lowerBound,
+                isFilled(CellRange(rows: high(area), columns: column...column)) {
+                area.columns = column...area.columns.upperBound
+            }
+            while case let column = wide(area).upperBound, column > area.columns.upperBound,
+                isFilled(CellRange(rows: high(area), columns: column...column)) {
+                area.columns = area.columns.lowerBound...column
+            }
+        } while area != old
         return area
     }
 

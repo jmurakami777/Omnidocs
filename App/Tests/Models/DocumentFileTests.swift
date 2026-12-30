@@ -114,6 +114,31 @@ struct DocumentFileTests {
         #expect(file.hasUnsavedChanges)
     }
 
+    @Test func closingWaitsForWhatIsWrittenLast() async throws {
+        let file = try await open()
+        note.pause = .milliseconds(200)
+        note.text = "1"
+        let closing = Task { await file.close() }
+        #expect(await eventually { file.isSaving && !file.jobs.jobs.isEmpty })
+        note.draft = "2"
+        #expect(await closing.value)
+        #expect(try storage.text("a.txt") == "2" && !file.hasUnsavedChanges)
+    }
+
+    /// Otherwise the new version could end up in the old file.
+    @Test func copiesOnlyAfterSaving() async throws {
+        let file = try await open()
+        note.pause = .milliseconds(200)
+        note.text = "1"
+        let saving = Task { try await file.save() }
+        #expect(await eventually { file.isSaving && !file.jobs.jobs.isEmpty })
+        note.text = "2"
+        try await file.saveCopy()
+        try await saving.value
+        #expect(try storage.text("a.txt") == "1")
+        #expect(try storage.text("a 2.txt") == "2" && file.name == "a 2.txt" && !file.hasUnsavedChanges)
+    }
+
     @Test func savesACopy() async throws {
         let file = try await open("Şertnamalar/a.txt")
         note.text = "1"

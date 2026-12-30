@@ -39,6 +39,17 @@ struct FormTests {
         #expect(form.questions.count == Form.mostQuestions && question.options.count == Form.mostOptions)
     }
 
+    /// A file with more questions could not be opened again.
+    @Test func bringsNothingBackIntoAFullForm() {
+        var form = Form()
+        for _ in 0..<Form.mostQuestions { form.add(FormQuestion(.text)) }
+        let old = form.questions[0].id
+        form.remove(old, keepsAnswers: true)
+        form.add(FormQuestion(.text))
+        form.restore(old)
+        #expect(form.questions.count == Form.mostQuestions && form.removedQuestions.map(\.id) == [old])
+    }
+
     // MARK: Answers
 
     @Test func remembersOnlyRealAnswers() {

@@ -103,6 +103,9 @@ extension SheetModel {
 
     /// - Returns: the text for other apps.
     func copy(isCut: Bool = false) async -> String? {
+        // Together with what was typed a moment ago.
+        guard await commit() else { return nil }
+        await settle()
         let range = selection.range, id = sheetID
         guard let book else { return nil }
         clip = await file.attempt { try book.clip(range, of: id, isCut: isCut) } ?? nil
@@ -111,6 +114,7 @@ extension SheetModel {
 
     /// - Parameter text: from another app. Nil: what was copied here.
     func paste(_ text: String?, _ what: Pasting = .all) async {
+        guard await commit() else { return }
         let target = selection.range, id = sheetID, height = measure.height, clip = text == nil ? clip : nil
         let area = await change("Paste") { book -> CellRange? in
             let area: CellRange? = if let text {
@@ -121,8 +125,6 @@ extension SheetModel {
             if let area { book.fit(rows: area.rows, of: id, height) }
             return area
         }
-        // What was cut is somewhere else now.
-        if clip?.isCut == true, area != nil { self.clip = nil }
         if let area = area ?? nil, let shown { selection = SheetSelection(area, in: shown.sheet) }
     }
 
@@ -227,9 +229,16 @@ extension SheetModel {
 
 extension SheetModel {
     /// The chosen area, or the filled cells around the only chosen one.
-    var listArea: CellRange? {
+    func listArea() async -> CellRange? {
+        guard await commit() else { return nil }
+        await settle()
         guard let book else { return nil }
-        return selection.isOneCell ? book.area(around: selection.active, of: sheetID) : selection.range
+        return selection.isOneCell ? await Self.area(book, selection.active, sheetID) : selection.range
+    }
+
+    /// A long list takes a moment.
+    private nonisolated static func area(_ book: Workbook, _ cell: CellPosition, _ sheet: Int) async -> CellRange {
+        book.area(around: cell, of: sheet)
     }
 
     func sort(_ range: CellRange, by keys: [Workbook.SortKey], hasTitles: Bool) async {
@@ -239,7 +248,7 @@ extension SheetModel {
 
     /// By the column of the active cell.
     func sort(isDescending: Bool) async {
-        guard let book, let area = listArea else { return }
+        guard let area = await listArea(), let book else { return }
         let key = Workbook.SortKey(column: selection.active.column, isDescending: isDescending)
         await sort(area, by: [key], hasTitles: book.hasTitles(area, of: sheetID))
     }
@@ -247,10 +256,10 @@ extension SheetModel {
     var hasFilter: Bool { shown?.filters.contains { $0.table == nil } ?? false }
 
     func toggleFilter() async {
-        let id = sheetID, area = listArea
+        let id = sheetID
         if hasFilter {
             await change("Remove the filter") { try $0.endFilter(in: id) }
-        } else if let area {
+        } else if let area = await listArea() {
             await change("Filter") { try $0.startFilter(area, in: id) }
         }
     }
