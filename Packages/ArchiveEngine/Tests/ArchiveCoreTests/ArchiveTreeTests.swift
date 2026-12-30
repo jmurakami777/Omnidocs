@@ -8,7 +8,7 @@ struct ArchiveTreeTests {
         protection: ArchiveEntry.Protection = .none
     ) -> ArchiveEntry {
         ArchiveEntry(
-            id: id, path: path, kind: kind, size: kind == .file ? size : 0, packedSize: 5,
+            id: id, path: path, kind: kind, size: kind == .file ? size : 0,
             modified: Date(timeIntervalSince1970: Double(id)), protection: protection
         )
     }
@@ -18,7 +18,7 @@ struct ArchiveTreeTests {
     }
 
     @Test func buildsFoldersThatAreNotStored() throws {
-        let tree = ArchiveTree([
+        let tree = try ArchiveTree([
             entry(0, "문서/보고서.txt", size: 100),
             entry(1, "문서/2026/справка.txt", size: 20, protection: .aes(bits: 256)),
             entry(2, "readme.txt", size: 3),
@@ -39,7 +39,7 @@ struct ArchiveTreeTests {
     }
 
     @Test func usesStoredFoldersOnlyOnce() throws {
-        let tree = ArchiveTree([
+        let tree = try ArchiveTree([
             entry(0, "a/b.txt"), entry(1, "a/", .folder), entry(2, "empty/", .folder), entry(3, "a/c/", .folder),
         ])
         #expect(names(tree) == ["a", "empty"])
@@ -50,16 +50,18 @@ struct ArchiveTreeTests {
     }
 
     /// Both copies are shown, and a folder may have the name of a file.
-    @Test func keepsEqualPathsApart() {
-        let tree = ArchiveTree([entry(0, "a.txt", size: 1), entry(1, "a.txt", size: 2), entry(2, "a.txt/b", size: 3)])
+    @Test func keepsEqualPathsApart() throws {
+        let tree = try ArchiveTree([
+            entry(0, "a.txt", size: 1), entry(1, "a.txt", size: 2), entry(2, "a.txt/b", size: 3),
+        ])
         #expect(names(tree) == ["a.txt", "a.txt", "a.txt"])
         #expect(tree.children(of: nil).map(\.size) == [1, 2, 3])
         #expect(Set(tree.children(of: nil).map(\.id)).count == 3)
     }
 
-    @Test func leavesOutLinksAndUnsafePaths() {
+    @Test func leavesOutLinksAndUnsafePaths() throws {
         let deep = Array(repeating: "x", count: 200).joined(separator: "/")
-        let tree = ArchiveTree([
+        let tree = try ArchiveTree([
             entry(0, "../evil.txt"), entry(1, "link", .link), entry(2, "/etc/passwd"), entry(3, "ok.txt"),
             entry(4, deep),
         ])
@@ -72,7 +74,7 @@ struct ArchiveTreeTests {
             entry(0, "a/1.txt"), entry(1, "b.txt"), entry(2, "a/c/2.txt"), entry(3, "a/empty/", .folder),
             entry(4, "../x"),
         ]
-        let tree = ArchiveTree(entries)
+        let tree = try ArchiveTree(entries)
         let folder = try #require(tree.children(of: nil).first)
         #expect(tree.entries(in: [folder.id]).map(\.id) == [0, 2, 3])
         #expect(tree.entries(in: [folder.id, folder.id]).count == 3)
@@ -83,12 +85,21 @@ struct ArchiveTreeTests {
         #expect(tree.path(to: 99).isEmpty)
     }
 
-    @Test func handlesManyFilesQuickly() {
+    @Test func handlesManyFilesQuickly() throws {
         let entries = (0..<100_000).map { entry(Int64($0), "folder \($0 % 100)/part \($0 % 1_000)/file \($0).txt") }
         let start = ContinuousClock.now
-        let tree = ArchiveTree(entries)
+        let tree = try ArchiveTree(entries)
         #expect(tree.fileCount == 100_000)
         #expect(ContinuousClock.now - start < .seconds(20))
+    }
+
+    /// Each path brings many folders of its own, so a small file could fill the memory.
+    @Test func refusesTooManyFolders() throws {
+        let deep = Array(repeating: "a", count: 90).joined(separator: "/")
+        let entries = (0..<50).map { entry(Int64($0), "\($0)/\(deep)") }
+        #expect(throws: ArchiveError.tooManyFiles) { try ArchiveTree(entries, limit: 1_000) }
+        #expect(try ArchiveTree(Array(entries.prefix(10)), limit: 1_000).fileCount == 10)
+        #expect(ArchiveTree().isEmpty)
     }
 
     @Test func warnsBeforeLargeArchives() {

@@ -109,7 +109,9 @@ final class HubUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["The password was wrong."].waitForExistence(timeout: Self.patience))
         try savePicture("password")
         enterPassword("demo", in: app)
-        sleep(4)
+        XCTAssertTrue(app.navigationBars["Password"].waitForNonExistence(timeout: Self.patience))
+        XCTAssertTrue(waitUntil { !self.file("회의록.txt", in: app).isHittable }, "Nothing opened")
+        sleep(2) // The preview is still moving.
         try savePicture("archive-preview")
     }
 
@@ -135,6 +137,57 @@ final class HubUITests: XCTestCase {
         try savePicture("compress")
         app.navigationBars["Compress"].buttons["Compress"].tap()
         XCTAssertTrue(file("Attachments 2.zip", in: app).waitForExistence(timeout: Self.patience))
+    }
+
+    @MainActor
+    func testOpensRarArchives() throws {
+        let app = launch()
+        file("회의 자료", in: app).tap()
+        file("Материалы.rar", in: app).tap()
+        file("Приложения", in: app).tap()
+        XCTAssertTrue(file("Таблица.csv", in: app).waitForExistence(timeout: Self.patience))
+        try savePicture("rar")
+        goBack(app)
+        goBack(app)
+
+        file("Scans.part1.rar", in: app).tap()
+        XCTAssertTrue(app.buttons["Choose the other parts"].waitForExistence(timeout: Self.patience))
+        try savePicture("rar-part")
+    }
+
+    /// The screen of one folder becomes that of another.
+    @MainActor
+    func testShowsWhereTheFilesWent() throws {
+        let app = launch()
+        file("회의 자료", in: app).tap()
+        file("Материалы.rar", in: app).tap()
+        XCTAssertTrue(file("Приложения", in: app).waitForExistence(timeout: Self.patience))
+        app.navigationBars.buttons["Extract"].firstMatch.tap()
+        app.buttons["Extract everything to a folder"].firstMatch.tap()
+        let target = app.buttons["Şertnamalar"].firstMatch
+        XCTAssertTrue(target.waitForExistence(timeout: Self.patience))
+        try savePicture("destination")
+        target.tap()
+        app.buttons["Extract here"].firstMatch.tap()
+
+        let show = app.buttons["Show"].firstMatch
+        XCTAssertTrue(show.waitForExistence(timeout: Self.patience))
+        try savePicture("notice")
+        show.tap()
+        XCTAssertTrue(file("Agreement.pdf", in: app).waitForExistence(timeout: Self.patience))
+        XCTAssertTrue(file("Материалы", in: app).exists)
+    }
+
+    /// Another app hands over a file while OmniDocs is not running.
+    @MainActor
+    func testOpensAFileFromAnotherApp() throws {
+        let letters = FileManager.default.temporaryDirectory.appendingPathComponent("Letters.part1.rar")
+        let part = "UmFyIRoHAQBTKjRFAwEAAWbIS3YUAhIGBAukgwLA/C3qAAEFYS50eHRIZWxsbyCPgj1CAwUAAQ=="
+        try XCTUnwrap(Data(base64Encoded: part)).write(to: letters)
+        let app = XCUIApplication()
+        app.launchArguments = ["-demo"]
+        app.open(letters)
+        XCTAssertTrue(app.buttons["Choose the other parts"].waitForExistence(timeout: Self.patience))
     }
 
     /// iOS checks labels and touch areas of everything that is visible.
@@ -194,7 +247,7 @@ final class HubUITests: XCTestCase {
     @MainActor
     private func openSidebar(_ app: XCUIApplication) {
         guard !app.descendants(matching: .any)["sidebar.trash"].firstMatch.isHittable else { return }
-        app.navigationBars.buttons.firstMatch.tap()
+        goBack(app)
     }
 
     /// For everything that iOS draws in its own time.

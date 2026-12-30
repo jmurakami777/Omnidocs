@@ -27,13 +27,15 @@ final class ArchiveModel {
         case loading
         case open
         case failed(String)
+        /// Another part of the archive is not where this one lies.
+        case incomplete(String)
     }
 
     let name: String
     /// Where the archive lies. Nil for one that was inside another archive.
     let file: FilePath?
     private(set) var state = State.loading
-    private(set) var tree = ArchiveTree([])
+    private(set) var tree = ArchiveTree()
     /// Grows whenever the tree changes. Comparing two large trees would take too long.
     private(set) var version = 0
     /// Nil when the archive says clearly how its names are written.
@@ -62,6 +64,8 @@ final class ArchiveModel {
             try await open()
         } catch is CancellationError {
             state = .failed("Opening was stopped.")
+        } catch ArchiveError.missingPart(let name) {
+            state = .incomplete(ArchiveError.missingPart(name).localizedDescription)
         } catch {
             state = .failed(error.localizedDescription)
         }
@@ -69,13 +73,7 @@ final class ArchiveModel {
 
     func open() async throws {
         let locate = locate, tools = context.tools
-        let (reader, size) = try await context.jobs.run("Opening \"\(name)\"") { _ in
-            let url = try await locate()
-            let size = try FileManager.default.attributesOfItem(atPath: url.path)[.size] as? NSNumber
-            return (try await tools.reader(for: url), size?.int64Value ?? 0)
-        }
-        self.reader = reader
-        packedSize = size
+        reader = try await context.jobs.run("Opening \"\(name)\"") { _ in try await tools.reader(for: locate()) }
         try await show(encoding: nil)
         state = .open
     }
@@ -83,15 +81,22 @@ final class ArchiveModel {
     /// For old archives whose names look wrong.
     func show(encoding: NameEncoding?) async throws {
         guard let reader else { throw ArchiveError.cannotOpen }
-        let contents = try await unlocking { try await reader.contents(password: $0, encoding: encoding) }
-        tree = await Self.tree(of: contents.entries)
+        let (contents, tree) = try await unlocking { password in
+            // The names of an archive in many parts can take as long as its files.
+            try await context.jobs.run("Opening \"\(name)\"") { _ in
+                let contents = try await reader.contents(password: password, encoding: encoding)
+                return (contents, try await Self.tree(of: contents.entries))
+            }
+        }
+        self.tree = tree
         nameEncoding = contents.nameEncoding
+        packedSize = contents.packedSize
         version += 1
     }
 
     /// Not on the main actor, because an archive can hold very many files.
-    private nonisolated static func tree(of entries: [ArchiveEntry]) async -> ArchiveTree {
-        ArchiveTree(entries)
+    private nonisolated static func tree(of entries: [ArchiveEntry]) async throws -> ArchiveTree {
+        try ArchiveTree(entries)
     }
 
     // MARK: Extracting
@@ -129,9 +134,7 @@ final class ArchiveModel {
     /// Several items get a folder of their own, so that they do not mix with other files.
     private var wrapper: String? {
         let top = tree.children(of: nil)
-        if top.count == 1, !top[0].name.hasPrefix(".") { return nil }
-        let stem = FileName.split(name).stem
-        return stem.hasPrefix(".") ? "Archive" : stem
+        return top.count == 1 && !top[0].name.hasPrefix(".") ? nil : ArchiveFormat.title(of: name)
     }
 
     private func confirm(_ request: ExtractionRequest, in folder: FilePath) async throws {
@@ -163,7 +166,7 @@ final class ArchiveModel {
                 return try await work(password)
             } catch ArchiveError.passwordRequired {
                 try await askForPassword(isWrong: false)
-            } catch ArchiveError.wrongPassword {
+            } catch ArchiveError.wrongPassword, ArchiveError.passwordTooLong {
                 try await askForPassword(isWrong: true)
             }
         }

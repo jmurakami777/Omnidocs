@@ -103,7 +103,6 @@ final class ZipReadHandle {
             path: "",
             kind: currentKind(),
             size: info.uncompressed_size,
-            packedSize: info.compressed_size,
             modified: info.modified_date == 0 ? nil : Date(timeIntervalSince1970: TimeInterval(info.modified_date)),
             protection: Self.protection(of: info)
         ))

@@ -70,9 +70,45 @@ jobs:
           name: linux-${{ matrix.name }}
           path: ${{ env.LOG }}
 
+  # The compiler in the oldest Xcode we use refuses some code that the newest one accepts. Finding that out
+  # on a Mac takes half an hour.
+  core-older:
+    name: core with Swift 6.2 (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: ArchiveEngine, path: Packages/ArchiveEngine}
+          - {name: CoreStorage, path: Packages/CoreStorage}
+          - {name: App, path: .}
+    runs-on: ubuntu-24.04
+    # swift:6.2.4-noble. A tag can be moved, a digest cannot.
+    container: swift@sha256:0c3cb5ee1d26d362bed002529027e9eda5389bd67319a2bb0734ede78be6e122
+    timeout-minutes: 20
+    env:
+      LOG: ${{ matrix.name }}-older.log
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Libraries
+        run: apt-get update -qq && apt-get install -y -qq libsqlite3-dev zlib1g-dev libssl-dev > /dev/null
+      - name: Build the parts that need no Apple framework
+        run: |
+          swift --version
+          if ! swift build --build-tests --package-path "${{ matrix.path }}" > "$LOG" 2>&1; then
+            cat "$LOG"
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: linux-${{ matrix.name }}-older
+          path: ${{ env.LOG }}
+
   # Trial builds publish their complete output, so that it can be read without signing in.
   trial-logs:
-    needs: core
+    needs: [core, core-older]
     if: ${{ !cancelled() && (startsWith(github.ref, 'refs/heads/try/') || startsWith(github.ref, 'refs/heads/mac/')) }}
     runs-on: ubuntu-latest
     permissions:
@@ -89,8 +125,8 @@ jobs:
       - name: Publish the output
         env:
           GH_TOKEN: ${{ github.token }}
-          TITLE: Linux tests of ${{ github.ref_name }} (${{ needs.core.result }})
-          RESULT: ${{ needs.core.result }}
+          TITLE: Linux tests of ${{ github.ref_name }} (${{ needs.core.result }}, ${{ needs.core-older.result }})
+          RESULT: "${{ needs.core.result }}, with Swift 6.2: ${{ needs.core-older.result }}"
         run: |
           TAG="linux-${GITHUB_REF_NAME//\//-}"
           echo "$RESULT" > out/summary.txt

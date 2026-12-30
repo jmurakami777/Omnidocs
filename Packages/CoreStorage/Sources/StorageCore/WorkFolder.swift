@@ -3,6 +3,10 @@ import Foundation
 /// A temporary folder on the same volume as the target. Slow work happens in here, so that the last
 /// step is one quick move and nobody ever sees a half-finished file.
 public struct WorkFolder: Sendable {
+    private static let hiddenPrefix = ".omnidocs-"
+    /// No work takes this long. The folder of a younger one can belong to another device.
+    private static let longestWork: TimeInterval = 24 * 3_600
+
     public let url: URL
 
     public init(for target: URL) throws {
@@ -14,7 +18,8 @@ public struct WorkFolder: Sendable {
 
     /// For a drive or a cloud service that offers no such folder: one inside the target that no list shows.
     public init(hiddenIn target: URL) throws {
-        url = target.appendingPathComponent(".\(UUID().uuidString)", isDirectory: true)
+        Self.removeLeftovers(in: target)
+        url = target.appendingPathComponent(Self.hiddenPrefix + UUID().uuidString, isDirectory: true)
         do {
             try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
         } catch {
@@ -24,6 +29,17 @@ public struct WorkFolder: Sendable {
 
     private init(url: URL) {
         self.url = url
+    }
+
+    /// When iOS ends the app in the middle of the work, its hidden folder stays, maybe with decrypted files.
+    private static func removeLeftovers(in target: URL) {
+        let manager = FileManager.default
+        for name in (try? manager.contentsOfDirectory(atPath: target.path)) ?? [] where name.hasPrefix(hiddenPrefix) {
+            let folder = target.appendingPathComponent(name)
+            let created = (try? manager.attributesOfItem(atPath: folder.path))?[.modificationDate] as? Date
+            guard let created, created.timeIntervalSinceNow < -longestWork else { continue }
+            try? manager.removeItem(at: folder)
+        }
     }
 
     /// Returns a copy that has everything the original has, or throws.

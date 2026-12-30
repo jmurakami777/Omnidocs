@@ -11,15 +11,14 @@ extension HubModel {
 
     /// Opens something inside an archive: a folder, a file, or another archive.
     func open(_ node: ArchiveTree.Node, in archive: ArchiveModel) async {
-        if node.isFolder {
-            path.append(.archive(archive, folder: node.id))
-            return
-        }
-        await attempt {
-            let copy = try await archive.copy([node])
+        let location = HubLocation.archive(archive, folder: node.id)
+        if node.isFolder { return push(location) }
+        await open(location) {
+            try await archive.copy([node])
+        } show: { copy in
             guard let file = copy.items.first else { return }
-            guard ArchiveFormat.canOpen(fileExtension: file.pathExtension) else { return show(copy, file) }
-            path.append(.archive(ArchiveModel(name: node.name, file: nil, context: archives) {
+            guard ArchiveFormat.canOpen(fileExtension: file.pathExtension) else { return self.show(copy, file) }
+            self.path.append(.archive(ArchiveModel(name: node.name, file: nil, context: self.archives) {
                 withExtendedLifetime(copy) { file }
             }, folder: nil))
         }
@@ -30,13 +29,58 @@ extension HubModel {
         file.flatMap { isInOpenFolder($0) ? $0.parent : nil }
     }
 
+    /// Brings the missing parts of an archive to the others and opens it again. The user can also choose parts
+    /// that are there already.
+    func add(_ parts: [URL], to archive: ArchiveModel) async {
+        guard let file = archive.file else { return }
+        await attempt {
+            if let folder = folder(around: file) {
+                try await addMissing(parts, to: folder)
+                return await archive.load()
+            }
+            let folder = try await folder(forPartsOf: file)
+            try await addMissing(parts, to: folder)
+            guard let place = path.firstIndex(of: .archive(archive, folder: nil)) else { return }
+            path[place] = .archive(self.archive(folder.appending(file.name)), folder: nil)
+        }
+    }
+
+    /// A folder in the app for an archive of which iOS gave access to one part only. That part is in it. The
+    /// folder from an earlier attempt is used again.
+    private func folder(forPartsOf file: FilePath) async throws -> FilePath {
+        let part = try await library.item(at: file)
+        for number in 1...100 {
+            let name = FileName.numbered(ArchiveFormat.title(of: file.name), number, isFolder: true)
+            do {
+                let folder = try await library.createFolder(named: name, in: FilePath())
+                try await library.copy([file], to: folder)
+                return folder
+            } catch StorageError.nameTaken {
+                let folder = FilePath().appending(name)
+                let known = try? await library.item(at: folder.appending(file.name))
+                if known?.size == part.size { return folder }
+            }
+        }
+        throw StorageError.nameTaken(file.name)
+    }
+
+    private func addMissing(_ parts: [URL], to folder: FilePath) async throws {
+        let present = Set(try await library.items(in: folder).map { $0.name.lowercased() })
+        let missing = parts.filter {
+            !present.contains($0.lastPathComponent.precomposedStringWithCanonicalMapping.lowercased())
+        }
+        if !missing.isEmpty { await add(missing, to: folder) }
+    }
+
     /// `nodes` belong to one folder of the archive. Nil means everything.
     func extract(_ nodes: [ArchiveTree.Node]?, from archive: ArchiveModel, to folder: FilePath) async {
         await attempt {
             if archive.state != .open { try await archive.open() }
             let files = try await archive.extract(nodes, to: folder)
             guard let first = files.first else { return }
-            let message = files.count == 1 ? "\"\(first.name)\" is ready" : "\(files.count) items are ready"
+            var message = files.count == 1 ? "\"\(first.name)\" is ready" : "\(files.count) items are ready"
+            // Otherwise the user would look for it in vain.
+            if files.count == 1, first.name.hasPrefix(".") { message += ". Files that start with a dot are hidden." }
             notice = Notice(message: message, folder: folder)
         }
     }

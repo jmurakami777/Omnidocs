@@ -34,6 +34,7 @@ final class FolderModel {
         didSet { arrange() }
     }
     private let library: any FileLibrary
+    private let arranger = ListArranger<FileItem>()
 
     init(source: Source, library: any FileLibrary, order: FileOrder = FileOrder()) {
         self.source = source
@@ -78,8 +79,13 @@ final class FolderModel {
     }
 
     private func arrange() {
-        let matching = filter.matching(items)
-        visibleItems = hasFixedOrder ? matching : order.sorted(matching)
+        let items = items, filter = filter, order = hasFixedOrder ? nil : order
+        arranger.arrange(items.count) {
+            let matching = filter.matching(items)
+            return order?.sorted(matching) ?? matching
+        } show: { [weak self] in
+            self?.visibleItems = $0
+        }
     }
 
     // MARK: Selection

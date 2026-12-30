@@ -24,10 +24,11 @@ public final class ExtractionWriter {
     }
 
     /// `fill` passes the content on in pieces. It fails when more arrives than the archive announced.
+    @discardableResult
     public func writeFile(
         _ path: EntryPath, size: Int64, modified: Date?,
         fill: ((UnsafeRawBufferPointer) throws -> Void) throws -> Void
-    ) throws {
+    ) throws -> URL {
         let folder = try folder(path.components.dropLast())
         let (url, descriptor) = try createNew(path.components[path.components.count - 1], in: folder) { url in
             let descriptor = open(url.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o644)
@@ -47,8 +48,10 @@ public final class ExtractionWriter {
         guard written == size else { throw ArchiveError.damaged }
         isComplete = true
         // A wrong date is no reason to lose the file.
-        guard let modified else { return }
-        try? FileManager.default.setAttributes([.modificationDate: modified], ofItemAtPath: url.path)
+        if let modified {
+            try? FileManager.default.setAttributes([.modificationDate: modified], ofItemAtPath: url.path)
+        }
+        return url
     }
 
     private func folder(_ components: ArraySlice<String>) throws -> URL {

@@ -1,5 +1,5 @@
-/// A file name the way a ZIP file stores it: bytes that often do not say which encoding they use.
-public struct StoredName: Equatable, Sendable {
+/// A file name the way an archive stores it: bytes that often do not say which encoding they use.
+public struct StoredName: Hashable, Sendable {
     private static let unicodePathField = 0x7075
 
     public let bytes: [UInt8]

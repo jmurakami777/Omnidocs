@@ -148,6 +148,14 @@ struct ArchiveModelTests {
         #expect(hub.notice?.message == "2 items are ready")
     }
 
+    @Test func tellsWhyAFileIsNotInTheList() async throws {
+        let archive = try await makeArchive("x.zip", ["a/.env": "1", "a/b.txt": "2"])
+        await archive.load()
+        await hub.extract([try node("a", ".env", in: archive)], from: archive, to: FilePath())
+        #expect(hub.notice?.message == "\".env\" is ready. Files that start with a dot are hidden.")
+        #expect(try storage.folder.content("Documents/.env") == "1")
+    }
+
     @Test func asksBeforeLargeArchives() async throws {
         let archive = try await makeArchive("x.zip", ["a.txt": "1", "b.txt": "2"])
         var context = hub.archives
@@ -186,6 +194,17 @@ struct ArchiveModelTests {
         #expect(hub.problem == nil)
     }
 
+    /// ZIP allows 128 bytes, and a Korean letter takes three.
+    @Test func asksAgainWhenThePasswordIsTooLong() async throws {
+        let archive = try await makeArchive("x.zip", ["a.txt": "Hello"], password: "right")
+        await archive.load()
+        let answers = answer(String(repeating: "가", count: 43), "right")
+        await hub.extract(nil, from: archive, to: FilePath())
+        #expect(await answers.value.last == .password(archive: "x.zip", isWrong: true))
+        #expect(try await names() == ["a.txt", "x.zip"])
+        #expect(hub.problem == nil)
+    }
+
     @Test func givingUpLeavesNothingBehind() async throws {
         let archive = try await makeArchive("x.zip", ["a.txt": "Hello"], password: "right")
         await archive.load()
@@ -195,6 +214,85 @@ struct ArchiveModelTests {
         #expect(try await names() == ["x.zip"])
         #expect(hub.problem == nil)
         #expect(hub.notice == nil)
+    }
+
+    // MARK: Several parts
+
+    /// Made by hand. "a.txt" begins in the first part and ends in the second.
+    private static let parts = [
+        "UmFyIRoHAQBTKjRFAwEAAWbIS3YUAhIGBAukgwLA/C3qAAEFYS50eHRIZWxsbyCPgj1CAwUAAQ==",
+        "UmFyIRoHAQDtVTTXBAEAAwGC0GWDFAIKBQQLpIMCVrEXSgABBWEudHh0V29ybGTTT3biFAICAQQBpIMCDb7VGgABBWIudHh0MhmyOjUDBQAA",
+    ]
+
+    /// Where another app keeps them.
+    private func makeParts() throws -> [URL] {
+        try Self.parts.enumerated().map { index, content in
+            let file = try storage.folder.file("Mail/Şertnama.part\(index + 1).rar")
+            try #require(Data(base64Encoded: content)).write(to: file)
+            return file
+        }
+    }
+
+    @Test func bringsTheMissingPart() async throws {
+        let parts = try makeParts()
+        _ = try await storage.library.add([parts[0]], to: FilePath())
+        let archive = hub.archive(path("Şertnama.part1.rar"))
+        await archive.load()
+        #expect(archive.state == .incomplete(ArchiveError.missingPart("Şertnama.part2.rar").localizedDescription))
+
+        // The user chooses both, although one is there already.
+        await hub.add(parts, to: archive)
+        #expect(archive.state == .open)
+        #expect(try await names() == ["Şertnama.part1.rar", "Şertnama.part2.rar"])
+        await hub.extract(nil, from: archive, to: FilePath())
+        #expect(try await names("Şertnama") == ["a.txt", "b.txt"])
+        #expect(hub.problem == nil)
+    }
+
+    /// iOS gives access to one file here, not to its folder.
+    @Test func partsFromAnotherAppGetAFolder() async throws {
+        let following = Task { await hub.follow() }
+        defer { following.cancel() }
+        let parts = try makeParts()
+        let away = try storage.folder.folder("Away").appendingPathComponent(parts[1].lastPathComponent)
+        try FileManager.default.moveItem(at: parts[1], to: away)
+        await hub.receive(parts[0])
+        #expect(await eventually { hub.places.count == 1 })
+        guard case .archive(let part, nil) = hub.path.last else { return #expect(Bool(false), "no archive") }
+        await part.load()
+        #expect(part.state != .open)
+
+        await hub.add([away], to: part)
+        guard case .archive(let archive, nil) = hub.path.last else { return #expect(Bool(false), "no archive") }
+        #expect(archive.file == path("Şertnama/Şertnama.part1.rar"))
+        await archive.load()
+        #expect(archive.state == .open)
+        #expect(try await names("Şertnama") == ["Şertnama.part1.rar", "Şertnama.part2.rar"])
+        #expect(try await names() == ["Şertnama"])
+        #expect(FileManager.default.fileExists(atPath: parts[0].path))
+    }
+
+    @Test func partsNeverMixWithOtherFiles() async throws {
+        let following = Task { await hub.follow() }
+        defer { following.cancel() }
+        let parts = try makeParts()
+        let away = try storage.folder.folder("Away").appendingPathComponent(parts[1].lastPathComponent)
+        try FileManager.default.moveItem(at: parts[1], to: away)
+        // This folder has the right name, but another archive in it.
+        try storage.file("Şertnama/Şertnama.part1.rar", "other")
+        // The second time, the folder from the first time is used.
+        for _ in 0..<2 {
+            hub.path = []
+            await hub.receive(parts[0])
+            #expect(await eventually { hub.places.count == 1 })
+            guard case .archive(let part, nil) = hub.path.last else { return #expect(Bool(false), "no archive") }
+            await hub.add([away], to: part)
+            guard case .archive(let archive, nil) = hub.path.last else { return #expect(Bool(false), "no archive") }
+            #expect(archive.file == path("Şertnama 2/Şertnama.part1.rar"))
+        }
+        #expect(hub.problem == nil)
+        #expect(try await names() == ["Şertnama", "Şertnama 2"])
+        #expect(try await names("Şertnama 2") == ["Şertnama.part1.rar", "Şertnama.part2.rar"])
     }
 
     // MARK: Compressing
@@ -265,7 +363,7 @@ struct ArchiveModelTests {
         await archive.load()
         let list = ArchiveFolderModel()
         #expect(!list.isLoaded)
-        list.show(archive.tree.children(of: nil))
+        await list.show(archive.tree.children(of: nil))
         #expect(list.visibleLines.map(\.file.name) == ["b", "Annex 2.txt", "Annex 10.txt"])
         #expect(list.visibleLines.map(\.file.kind) == [.folder, .text, .text])
         list.order = FileOrder(.name, isAscending: false)
@@ -283,5 +381,20 @@ struct ArchiveModelTests {
         #expect(list.selectedNodes.isEmpty)
         list.stopSelecting()
         #expect(!list.isSelecting)
+    }
+
+    @Test func showsOnlyTheBeginningOfAVeryLongList() async throws {
+        let entries = (0..<10_500).map { number in
+            ArchiveEntry(
+                id: Int64(number), path: "\(number).txt", kind: .file, size: 1, modified: nil, protection: .none
+            )
+        }
+        let list = ArchiveFolderModel()
+        await list.show(try ArchiveTree(entries).children(of: nil))
+        #expect(await eventually { list.visibleLines.count == ArchiveFolderModel.maximumLines })
+        #expect(list.hiddenCount == 500)
+        list.text = "10499"
+        #expect(await eventually { list.visibleLines.map(\.file.name) == ["10499.txt"] })
+        #expect(list.hiddenCount == 0)
     }
 }

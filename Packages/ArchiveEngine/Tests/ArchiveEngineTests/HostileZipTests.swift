@@ -21,7 +21,7 @@ struct HostileZipTests {
     func writesNothingOutsideTheFolder(name: String) async throws {
         let reader = try reader([RawZip(name), RawZip("good.txt")])
         let entries = try await reader.contents().entries
-        #expect(ArchiveTree(entries).allEntries.map(\.path) == ["good.txt"])
+        #expect(try ArchiveTree(entries).allEntries.map(\.path) == ["good.txt"])
 
         // Even if somebody forgets the tree, the engine refuses.
         let target = folder.url.appendingPathComponent("a/b", isDirectory: true)
@@ -88,7 +88,7 @@ struct HostileZipTests {
                 try bytes.write(to: url)
                 let reader = ZipReader(url: url)
                 guard let contents = try? await reader.contents(), contents.entries.count < 1_000 else { continue }
-                let tree = ArchiveTree(contents.entries)
+                let tree = try ArchiveTree(contents.entries)
                 _ = try? await reader.extracted(tree.allEntries)
             }
         }

@@ -20,6 +20,13 @@ public enum ArchiveFormat: Equatable, Sendable {
         self = match.format
     }
 
+    /// The name for what is inside: "Annex" for "Annex.zip" and for "Annex.part01.rar".
+    public static func title(of fileName: String) -> String {
+        let ending = #"(\.part[0-9]+)?\.rar$|\.[^.]*$"#
+        let title = fileName.replacingOccurrences(of: ending, with: "", options: [.regularExpression, .caseInsensitive])
+        return title.isEmpty || title.hasPrefix(".") ? "Archive" : title
+    }
+
     /// Whether a tap on a file with this name should open it as an archive.
     public static func canOpen(fileExtension: String) -> Bool {
         ["zip", "rar"].contains(fileExtension.lowercased())
