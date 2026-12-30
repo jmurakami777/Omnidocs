@@ -170,6 +170,14 @@ private:
 
 void removeUnused(QPDF &pdf, const std::vector<QPDFPageObjectHelper> &pages, bool isStrict) {
     pdf.pushInheritedAttributesToPage();
+    auto form = lookup(pdf.getRoot(), "/AcroForm");
+    auto defaults = lookup(form, "/DR");
+    if (defaults.isDictionary()) {
+        // A form needs fonts for its answers. Some files give it the list of a page.
+        auto left = defaults.shallowCopy();
+        for (const auto *key : {"/XObject", "/Pattern", "/Properties", "/Shading"}) left.removeKey(key);
+        form.replaceKey("/DR", left);
+    }
     Cleaner cleaner(isStrict);
     for (const auto &page : pages) cleaner.clean(page);
 }

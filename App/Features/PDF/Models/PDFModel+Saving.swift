@@ -82,7 +82,7 @@ extension PDFModel {
     func close() async -> Bool {
         if isBusy { return false }
         if hasOpenDraft || stage?.editor?.question != nil {
-            say("Finish what you are doing here first. The file from the other app is in your documents.")
+            say("Finish what you are doing here first. Then open the other file again.")
             return false
         }
         guard phase == .ready, let stage else { return true }

@@ -130,7 +130,7 @@ struct PDFWorkTests {
         let work = Task { try await model.arrange { $0.deleting([PDFPageID(1)]) } }
         #expect(await eventually { model.isBusy })
         #expect(editor.isLocked)
-        try await model.note("late")
+        editor.answer(.note(PDFPageID(0), PDFPoint(x: 100, y: 100)), with: "late")
         // iOS can end the app at any time, so what is there already is saved meanwhile.
         await model.saveQuietly()
         #expect(try storage.text("a.pdf") == "a *x\u{0C}b")

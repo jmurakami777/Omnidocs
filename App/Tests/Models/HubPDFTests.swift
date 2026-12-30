@@ -95,7 +95,6 @@ struct HubPDFTests {
         document.hasOpenDraft = true
         await hub.receive(try storage.folder.file("Cloud/b.pdf", "b"))
         #expect(hub.document?.pdf === document && document.notice?.hasPrefix("Finish what you are doing") == true)
-        #expect(try storage.text("b.pdf") == "b")
 
         document.hasOpenDraft = false
         let editor = try await document.prepare(for: .marking)

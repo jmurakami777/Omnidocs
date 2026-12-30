@@ -117,13 +117,6 @@ void removeHiddenCopies(Change &change) {
         form.removeKey("/XFA");
         change.losses.insert("xfa");
     }
-    auto defaults = lookup(form, "/DR");
-    if (defaults.isDictionary()) {
-        // A form needs fonts for its answers. Some files give it the list of a page.
-        auto left = defaults.shallowCopy();
-        for (const auto *key : {"/XObject", "/Pattern", "/Properties", "/Shading"}) left.removeKey(key);
-        form.replaceKey("/DR", left);
-    }
     for (auto &page : QPDFPageDocumentHelper(*change.pdf).getAllPages()) {
         page.getObjectHandle().removeKey("/PieceInfo");
     }
