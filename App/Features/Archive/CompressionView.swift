@@ -29,8 +29,8 @@ struct CompressionView: View {
                 Section {
                     Toggle("Protect with a password", isOn: $draft.isProtected)
                     if draft.isProtected {
-                        PasswordField(title: "Password", text: $draft.password)
-                        PasswordField(title: "Repeat the password", text: $draft.repetition)
+                        PasswordField(title: "Password", text: $draft.password, isNew: true)
+                        PasswordField(title: "Repeat the password", text: $draft.repetition, isNew: true)
                     }
                 } footer: {
                     if draft.isProtected {
@@ -75,6 +75,8 @@ private extension CompressionLevel {
 struct PasswordField: View {
     let title: String
     @Binding var text: String
+    /// For something that gets a password now.
+    var isNew = false
     @State private var isVisible = false
     @FocusState private var isFocused: Bool
 
@@ -84,8 +86,8 @@ struct PasswordField: View {
                 if isVisible { TextField(title, text: $text) } else { SecureField(title, text: $text) }
             }
             .focused($isFocused)
-            // Otherwise iOS takes two such fields for a new account and offers a password of its own.
-            .textContentType(.password)
+            // Two password fields look like a new account to iOS. Then it covers them with a password of its own.
+            .textContentType(isNew ? .oneTimeCode : .password)
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
             Button(isVisible ? "Hide password" : "Show password", systemImage: isVisible ? "eye.slash" : "eye") {
