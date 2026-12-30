@@ -2,9 +2,6 @@ import XCTest
 
 /// Walks through the app with invented files and saves a picture of every screen next to the build results.
 final class HubUITests: UITestCase {
-    /// Where a short text stands in Quick Look.
-    private static let text = CGRect(x: 0, y: 0.14, width: 1, height: 0.36)
-
     @MainActor
     func testShowsTheFiles() throws {
         let app = launch()
@@ -123,7 +120,7 @@ final class HubUITests: UITestCase {
         enterPassword("demo", in: app)
         XCTAssertTrue(app.navigationBars["Password"].waitForNonExistence(timeout: patience))
         XCTAssertTrue(waitUntil { !self.file("회의록.txt", in: app).isHittable }, "Nothing opened")
-        let isShown = waitUntil { self.shades(in: Self.text).count > 2 }
+        let isShown = waitUntil { self.shades().count > 8 }
         try savePicture("archive-preview")
         XCTAssertTrue(isShown, "The preview is empty")
     }

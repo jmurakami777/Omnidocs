@@ -26,9 +26,9 @@ class UITestCase: XCTestCase {
     /// Waits for the file, because the screen before it can still be moving.
     @MainActor
     func open(_ name: String, in app: XCUIApplication) {
-        let file = file(name, in: app)
-        XCTAssertTrue(file.waitForExistence(timeout: patience), "\(name) is missing")
-        file.tap()
+        let button = file(name, in: app)
+        XCTAssertTrue(button.waitForExistence(timeout: patience), "\(name) is missing")
+        button.tap()
     }
 
     /// A list knows only the files that it shows.
@@ -87,7 +87,8 @@ class UITestCase: XCTestCase {
     /// Whether more than a third of the middle of an element has a strong colour.
     @MainActor
     func isColourful(_ element: XCUIElement) -> Bool {
-        let points = colours(of: element.screenshot(), in: UITestCase.middle, space: CGColorSpaceCreateDeviceRGB(), bytes: 4)
+        let picture = element.screenshot()
+        let points = colours(of: picture, in: Self.middle, space: CGColorSpaceCreateDeviceRGB(), bytes: 4)
         return points.filter { ($0.max() ?? 0) - ($0.min() ?? 0) > 40 }.count * 3 > points.count
     }
 

@@ -10,7 +10,8 @@ on:
       # false: only the tests, no app for the phone.
       full: {type: boolean, default: true}
       # Which tests run. "unit/...": without those that walk through the screens, which take most of the time.
-      # "ui/<name>": only this group of screen tests. Anything else: all.
+      # "unit/<package>Tests/<group>": only this group. "ui/<name>": only this group of screen tests. Anything
+      # else: all.
       tests: {type: string, default: ""}
     outputs:
       app:
@@ -81,6 +82,7 @@ jobs:
           TESTS: ${{ inputs.tests }}
         run: |
           case "$TESTS" in
+            unit/*/*) CHOICE=("-only-testing:${TESTS#unit/}") ;;
             unit/*) CHOICE=(-skip-testing:OmniDocsUITests) ;;
             ui/*) CHOICE=("-only-testing:OmniDocsUITests/${TESTS#ui/}") ;;
           esac
@@ -91,7 +93,7 @@ jobs:
             -resultBundlePath result.xcresult CODE_SIGNING_ALLOWED=NO "${CHOICE[@]}" 2>&1 \
             | tee "$OUT/test.log" | grep -E "error:|✘|✔|Test run with|TEST"
       - name: Test the screens on an iPad
-        if: ${{ !cancelled() && !startsWith(inputs.tests, 'unit/') && steps.test.outcome == 'success' }}
+        if: ${{ !cancelled() && !startsWith(inputs.tests, 'unit/') && steps.test.outcome != 'skipped' }}
         timeout-minutes: 30
         env:
           TESTS: ${{ inputs.tests }}
