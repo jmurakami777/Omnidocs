@@ -29,8 +29,9 @@ struct WordSources: Sendable {
         /// What stands between the block in front of it and this one, and has no width.
         var leading: [XMLElement] = []
         var anchors: [Anchor] = []
-        /// What the anchors count.
-        var units: [WordUnit] = []
+        /// Of a paragraph: what is in it. The anchors count its units.
+        var words: [WordInline] = []
+        var units: [WordUnit] { words.flatMap(\.units) }
         var comments = Comments()
         /// How it looks beside what the editor can change.
         var css: String?

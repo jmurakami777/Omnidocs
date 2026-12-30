@@ -31,7 +31,8 @@ struct WordContext: Sendable {
         }
         // The format from before 2007.
         guard let data = element.descendants("v:imagedata").first, let media = media(data["r:id"]),
-              let look = element.descendants("v:shape").first, let shape = look["style"] else { return nil }
+              let look = element.descendants("v:shape").first(where: { !$0.descendants("v:imagedata").isEmpty }),
+              let shape = look["style"] else { return nil }
         return WordPicture(
             source: source, media: media, width: VMLStyle.length("width", in: shape),
             height: VMLStyle.length("height", in: shape), description: look["alt"] ?? data["o:title"] ?? ""

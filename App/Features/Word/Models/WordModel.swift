@@ -192,6 +192,8 @@ final class WordModel {
 
 extension WordModel: DocumentSource {
     func catchUp() async {
+        // While the page answers, the user can go to a header.
+        let story = story
         guard let page, phase == .ready, let text = try? await page.text() else { return }
         take(text, of: story)
         if story == .body, !deleted.isEmpty, let words = try? await page.commentedWords() {

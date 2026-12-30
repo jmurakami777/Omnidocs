@@ -70,8 +70,9 @@ struct LostParagraphs {
 
     /// What goes to this paragraph when nobody has changed it.
     func halves(around source: Int) -> (front: [XMLElement], back: [XMLElement]) {
-        let own = anchors(in: source), last = blocks[source].units.count
         let before = before(source).flatMap(anchors(in:)), after = after(source).flatMap(anchors(in:))
+        if before.isEmpty, after.isEmpty { return ([], []) }
+        let own = anchors(in: source), last = blocks[source].units.count
         let front = Halves.left(of: before, meeting: "end", in: own.filter { $0.offset == 0 })
         let back = Halves.left(of: after, meeting: "begin", in: own.filter { $0.offset == last })
         return (front.map(\.element), back.map(\.element))

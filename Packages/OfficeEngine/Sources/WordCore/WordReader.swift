@@ -41,9 +41,6 @@ struct WordReader {
             }
             if let source {
                 sources.blocks[source].leading = waiting
-                if !waiting.isEmpty, case .paragraph(let paragraph) = block {
-                    sources.blocks[source].units = paragraph.inlines.flatMap(\.units)
-                }
                 if case .kept = block { sources.blocks[source].comments.all = before }
             }
             waiting = []
@@ -110,10 +107,8 @@ struct WordReader {
         notes = reader.notes
         sources.blocks[source].comments = reader.comments
         sources.blocks[source].css = styles.css(ofDirect: properties)
-        if !reader.anchors.isEmpty {
-            sources.blocks[source].anchors = reader.anchors
-            sources.blocks[source].units = reader.inlines.flatMap(\.units)
-        }
+        sources.blocks[source].anchors = reader.anchors
+        sources.blocks[source].words = reader.inlines
         return WordParagraph(
             source: source, layout: layout, inlines: reader.inlines, section: sections(in: element, source)
         )

@@ -57,7 +57,7 @@ struct TablePart {
                 continue
             }
             let wrapper = part.around[level]
-            let group = rest.prefix { $0.around.indices.contains(level) && $0.around[level].path == wrapper.path }
+            let group = rest.prefix(count(with: wrapper, in: rest, level))
             rest.removeFirst(group.count)
             if used.insert(wrapper.path).inserted {
                 elements.append(wrapper.original.wrapping(joined(Array(group), &used, level: level + 1)))
@@ -67,6 +67,16 @@ struct TablePart {
             }
         }
         return elements
+    }
+
+    /// How many at the beginning belong together. A new row between two of them does, too.
+    private static func count(with wrapper: Wrapper, in parts: ArraySlice<TablePart>, _ level: Int) -> Int {
+        var count = 1
+        for (index, part) in parts.enumerated() where part.around.indices.contains(level) {
+            guard part.around[level].path == wrapper.path else { break }
+            count = index + 1
+        }
+        return count
     }
 }
 

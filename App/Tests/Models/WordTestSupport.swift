@@ -34,6 +34,8 @@ final class TestWordPage: WordEditing {
     var error: WordPageError?
     /// What happens once, right after the next answer about the text.
     var afterAnswer: (() throws -> Void)?
+    /// What happens once, while the next answer about the text is on its way.
+    var whileAnswering: (@MainActor () async -> Void)?
     /// What happens once, while the next text is on its way.
     var whileOpening: (() throws -> Void)?
 
@@ -69,6 +71,9 @@ final class TestWordPage: WordEditing {
         let answer = try encoded(blocks), next = afterAnswer
         afterAnswer = nil
         try next?()
+        let other = whileAnswering
+        whileAnswering = nil
+        await other?()
         return answer
     }
 

@@ -174,6 +174,7 @@ extension SlideModel {
     }
 
     private func setNotes(_ draft: SlideNotesDraft) async {
+        await settle()
         // The slide can be gone.
         guard let deck, deck.index(of: draft.slide) != nil, deck.notes(of: draft.slide) != draft.text else { return }
         await change("Notes", key: "notes \(draft.slide)") { try $0.setNotes(draft.text, of: draft.slide) }

@@ -262,18 +262,24 @@ enum PictureXML {
     /// Changes the size and the description where they are written, also in the form for older programs.
     static func changed(_ element: XMLElement, to picture: WordPicture) -> XMLElement {
         let size = (width: InlineWriter.units(picture.width), height: InlineWriter.units(picture.height))
-        return described(resized(element, width: size.width, height: size.height), picture)
+        var isDone = false
+        return described(resized(element, width: size.width, height: size.height), picture, &isDone)
     }
 
-    private static func described(_ element: XMLElement, _ picture: WordPicture) -> XMLElement {
+    /// - Parameter isDone: whether the old form of the picture has been found. A group can contain other shapes.
+    private static func described(
+        _ element: XMLElement, _ picture: WordPicture, _ isDone: inout Bool
+    ) -> XMLElement {
         var copy = element
         switch copy.name {
         case "wp:docPr":
             if (copy["descr"] ?? "") != picture.description { copy["descr"] = picture.description }
             return copy
         case "v:shape":
+            guard !isDone, let image = copy.descendants("v:imagedata").first else { return copy }
+            isDone = true
             copy["style"] = copy["style"].map { VMLStyle.resized($0, width: picture.width, height: picture.height) }
-            let old = copy["alt"] ?? copy.descendants("v:imagedata").first?["o:title"] ?? ""
+            let old = copy["alt"] ?? image["o:title"] ?? ""
             if old != picture.description { copy["alt"] = picture.description }
             return copy
         // A drawing can contain other drawings. Those are not the picture.
@@ -281,7 +287,7 @@ enum PictureXML {
         default: break
         }
         copy.children = copy.children.map { node in
-            if case .element(let child) = node { .element(described(child, picture)) } else { node }
+            if case .element(let child) = node { .element(described(child, picture, &isDone)) } else { node }
         }
         return copy
     }

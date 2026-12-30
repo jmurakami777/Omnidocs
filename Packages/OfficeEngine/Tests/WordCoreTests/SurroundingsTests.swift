@@ -55,6 +55,15 @@ struct SurroundingsTests {
         #expect(xml.descendants("w:bookmarkStart").count == 1 && xml.descendants("w:bookmarkEnd").count == 1)
     }
 
+    @Test func aNewRowBetweenTwoIsInside() throws {
+        let (texts, xml) = try changed(try TestWord.file(rows)) { table in
+            for index in table.rows.indices { table.rows[index].cells = nil }
+            table.rows.insert(WordRow(cells: [WordCell(blocks: [.paragraph(WordParagraph("x"))])]), at: 1)
+        }
+        #expect(texts == [["A"], ["x"], ["B"], ["C"]])
+        #expect(xml.descendants("w:sdtContent").first?.all("w:tr").count == 3 && xml.all("w:tr").isEmpty)
+    }
+
     /// The same content control cannot stand in the file twice.
     @Test func aCopyOfARowIsOutside() throws {
         let (texts, xml) = try changed(try TestWord.file(rows)) { table in
@@ -123,6 +132,18 @@ struct SurroundingsTests {
         #expect(order(parts, in: body) == parts, "\(body)")
     }
 
+    @Test func threeJoinedParagraphsKeepTheirBookmarks() throws {
+        let file = try TestWord.file(marked + "<w:p><w:r><w:t>three</w:t></w:r></w:p>")
+        let body = try TestWord.body(file) { blocks in
+            let all = file.body.blocks.flatMap(\.paragraphs)
+            guard var first = all.first else { return }
+            first.inlines = all.flatMap(\.inlines)
+            blocks = [.paragraph(first)]
+        }
+        let parts = ["one", "<w:bookmarkStart", "two", "<w:bookmarkEnd", "three"]
+        #expect(order(parts, in: body) == parts, "\(body)")
+    }
+
     @Test func deletedParagraphsLeaveOnlyHalves() throws {
         let file = try TestWord.file(marked)
         #expect(try !TestWord.body(file) { $0.removeLast() }.contains("bookmark"))
@@ -164,6 +185,10 @@ struct SurroundingsTests {
         let new = PictureXML.changed(old, to: WordPicture(media: "", width: 80, height: 40, description: "Baýdak"))
         let style = new.first("v:shape")?["style"] ?? ""
         #expect(style.hasPrefix("position:absolute") && new.first("v:shape")?["alt"] == "Baýdak")
+        // Another shape beside it has its own size.
+        let other = XMLElement("v:shape", ["style": "width:9pt;height:9pt"])
+        let group = XMLElement("w:pict", [:], [XMLElement("v:group", [:], old.elements + [other])])
+        #expect(PictureXML.changed(group, to: same) == group)
         #expect(VMLStyle.length("width", in: style) == 80 && VMLStyle.length("height", in: style) == 40)
         #expect(VMLStyle.length("width", in: "width:2in") == 144 && VMLStyle.length("width", in: "top:1pt") == 0)
     }

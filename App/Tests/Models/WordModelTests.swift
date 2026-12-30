@@ -110,6 +110,19 @@ struct WordModelTests {
         #expect(!saved.margins.contains { $0.text.contains("söz") || $0.text.contains("galan") })
     }
 
+    /// The app saves by itself in the moment in which somebody goes to the header.
+    @Test func putsNoWordsOfTheBodyIntoAHeader() async throws {
+        let model = try await open(), margin = try #require(model.word?.margins.first)
+        try page.write("gövre", isKnown: false)
+        page.whileAnswering = { await model.show(.margin(margin.id)) }
+        await model.catchUp()
+        #expect(model.story == .margin(margin.id))
+        try await model.file.save()
+        let saved = try storage.word("a.docx")
+        #expect(try saved.shows("gövre"))
+        #expect(!saved.margins.contains { $0.text.contains("gövre") })
+    }
+
     @Test func savesPictures() async throws {
         let model = try await open()
         let data = Data([1, 2, 3])
