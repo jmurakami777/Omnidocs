@@ -156,7 +156,7 @@ struct PageCSS: Equatable, Sendable {
     /// The width is written in eighths of a point.
     static func border(_ border: XMLElement) -> String {
         guard let kind = border["w:val"], kind != "nil", kind != "none" else { return "none" }
-        let width = min(max((border["w:sz"].flatMap(Double.init) ?? 4) / 8, 0.5), 12)
+        let width = min(max((border.decimal("w:sz") ?? 4) / 8, 0.5), 12)
         let line = switch kind {
         case "dotted": "dotted"
         case "dashed", "dashSmallGap", "dotDash", "dotDotDash": "dashed"

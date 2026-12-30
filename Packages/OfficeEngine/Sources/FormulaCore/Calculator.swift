@@ -61,7 +61,7 @@ struct Calculator {
         case .group(let part): return try operand(part, mode)
         case .pair(.range, let left, let right): return try given(joined(left, right), mode)
         case .pair(.overlap, let left, let right): return try given(overlap(left, right), mode)
-        case .pair(let sign, let left, let right): return try pair(sign, left, right, mode)
+        case .pair: return try chain(formula, mode)
         case .call(let name, let arguments): return try call(name, arguments, mode)
         }
     }
@@ -144,7 +144,7 @@ struct Calculator {
         return area.range.count == 1 ? .value(context.source.value(area.sheet, area.range.start)) : try table(area)
     }
 
-    private static let largestTable = 4_000_000
+    static let largestTable = 4_000_000
 
     func table(_ area: CellArea) throws -> Operand {
         let block = CellBlock(area, context.source)
@@ -180,8 +180,19 @@ struct Calculator {
         }
     }
 
-    private func pair(_ sign: Formula.Sign, _ left: Formula, _ right: Formula, _ mode: Mode) throws -> Operand {
-        let left = try part(left, mode), right = try part(right, mode)
+    /// From left to right, and not from the outside to the inside: a long sum would need too much memory.
+    private func chain(_ formula: Formula, _ mode: Mode) throws -> Operand {
+        var steps: [(sign: Formula.Sign, right: Formula)] = [], first = formula
+        while case .pair(let sign, let left, let right) = first, sign != .range, sign != .overlap {
+            steps.append((sign, right))
+            first = left
+        }
+        var result = try part(first, mode)
+        for step in steps.reversed() { result = try pair(step.sign, result, part(step.right, mode)) }
+        return result
+    }
+
+    private func pair(_ sign: Formula.Sign, _ left: Operand, _ right: Operand) throws -> Operand {
         let first = Self.table(left), second = Self.table(right)
         guard first != nil || second != nil else {
             return .value(try Self.calculated(sign, single(left), single(right)))
@@ -189,6 +200,8 @@ struct Calculator {
         let one = try first ?? ValueTable(rows: 1, columns: 1, values: [single(left)])
         let other = try second ?? ValueTable(rows: 1, columns: 1, values: [single(right)])
         let rows = max(one.rows, other.rows), columns = max(one.columns, other.columns)
+        // A long row and a long column together make a very large table.
+        guard rows * columns <= Self.largestTable else { throw CellError.number }
         var values: [CellValue] = []
         values.reserveCapacity(rows * columns)
         for row in 0..<rows {

@@ -78,7 +78,7 @@ struct ShapeGeometry: Equatable, Sendable {
 
     private static func path(_ xml: XMLElement, _ formulas: ShapeFormulas, _ size: CGSize) -> SlidePath {
         func scale(_ own: String?, _ length: Double) -> Double {
-            guard let own = own.flatMap({ Double($0) }), own > 0 else { return 1 / 12_700 }
+            guard let own = own.flatMap({ FileNumber.decimal($0) }), own > 0 else { return 1 / 12_700 }
             return length / own
         }
         var pen = PathPen(

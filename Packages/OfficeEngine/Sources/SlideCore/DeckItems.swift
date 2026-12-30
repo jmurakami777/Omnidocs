@@ -36,7 +36,7 @@ extension Deck {
 
     private func nextNumber(on slide: Int) -> Int {
         let tree = index(of: slide).flatMap { slides[$0].xml.at("p:cSld", "p:spTree") }
-        return (tree.map(ShapeTree.numbers)?.max() ?? 1) + 1
+        return FileNumber.next(after: tree.map(ShapeTree.numbers) ?? [], from: 2)
     }
 
     // MARK: New things

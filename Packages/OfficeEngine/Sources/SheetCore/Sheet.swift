@@ -83,7 +83,7 @@ public struct Sheet: Identifiable, Sendable {
             let pane = root.at("sheetViews", "sheetView", "pane")
             guard let pane, pane["state"]?.hasPrefix("frozen") == true else { return (0, 0) }
             func count(_ name: String) -> Int {
-                Int(min(max(pane[name].flatMap { Double($0) } ?? 0, 0), 100))
+                Int(min(max(pane.decimal(name) ?? 0, 0), 100))
             }
             return (count("ySplit"), count("xSplit"))
         }

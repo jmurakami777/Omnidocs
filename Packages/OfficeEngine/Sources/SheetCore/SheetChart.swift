@@ -89,7 +89,7 @@ extension SheetChart.Series {
         let fill = shape?.first("a:solidFill") ?? shape?.at("a:ln", "a:solidFill")
         color = SheetColor(drawing: fill?.elements.first)
         // Every series gets the next color of the file by itself.
-        let number = xml.first("c:idx")?["val"].flatMap { Int($0) } ?? 0
+        let number = xml.first("c:idx")?.whole("val") ?? 0
         if color == .theme(4 + number % 6, tint: 0) { color = nil }
     }
 }
@@ -111,7 +111,8 @@ extension SheetColor {
         // Files in the strict format write "50%".
         func share(_ name: String) -> Double? {
             guard let text = xml.first(name)?["val"] else { return nil }
-            return text.hasSuffix("%") ? Double(text.dropLast()).map { $0 / 100 } : Double(text).map { $0 / 100_000 }
+            return text.hasSuffix("%") ? FileNumber.decimal(text.dropLast()).map { $0 / 100 }
+                : FileNumber.decimal(text).map { $0 / 100_000 }
         }
         // Lighter: a smaller part of the color, and an offset. Darker: only a smaller part.
         let tint = share("a:lumOff") ?? share("a:lumMod").map { $0 - 1 } ?? 0

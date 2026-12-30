@@ -65,7 +65,7 @@ struct WordNumbering: Sendable {
             let level = change?.first("w:lvl") ?? definition.all("w:lvl").first { $0["w:ilvl"] == String(index) }
             guard let level else { break }
             list.levels.append(self.level(level, fonts: fonts))
-            if let start = change?.first("w:startOverride")?["w:val"].flatMap(Int.init) {
+            if let start = change?.first("w:startOverride")?.whole("w:val") {
                 list.levels[index].start = start
                 list.restarts.append(index)
             }
@@ -82,7 +82,7 @@ struct WordNumbering: Sendable {
         return PageList.Level(
             format: level.first("w:numFmt")?["w:val"] ?? "decimal",
             text: SymbolFonts.readable(level.first("w:lvlText")?["w:val"] ?? ""),
-            start: level.first("w:start")?["w:val"].flatMap(Int.init) ?? 0,
+            start: level.first("w:start")?.whole("w:val") ?? 0,
             indent: layout.indent, first: layout.firstLine, css: css.text
         )
     }
@@ -148,6 +148,6 @@ struct WordNumbering: Sendable {
     }
 
     private static func free(_ used: [String?], from first: Int = 0) -> String {
-        String(used.compactMap { $0.flatMap(Int.init) }.reduce(first - 1, max) + 1)
+        String(FileNumber.next(after: used.compactMap { $0.flatMap(FileNumber.whole) }, from: first))
     }
 }

@@ -66,12 +66,12 @@ struct InlineReader {
                 link: address.map { WordLink($0, source: sources.add(link: element)) }
             )
         case "w:commentRangeStart":
-            guard let id = element["w:id"].flatMap(Int.init), context.comments.contains(id) else { break }
+            guard let id = element.whole("w:id"), context.comments.contains(id) else { break }
             open.append(id)
             if !comments.all.contains(id) { comments.all.append(id) }
             if context.rangedComments.contains(id) { comments.starts.append(id) } else { anchor(element) }
         case "w:commentRangeEnd":
-            guard let id = element["w:id"].flatMap(Int.init), open.contains(id) else { break }
+            guard let id = element.whole("w:id"), open.contains(id) else { break }
             open.removeAll { $0 == id }
             if context.rangedComments.contains(id) { comments.ends.append(id) } else { anchor(element) }
         case "w:ins", "w:moveTo": keep([element], .inserted, element.visibleText, style(of: nil, link: link))
@@ -112,7 +112,7 @@ struct InlineReader {
         case "w:sym": keep([run], .symbol, SymbolFonts.letter(child), style)
         case "w:commentReference":
             // The end of a comment. One without a beginning belongs to a place, not to words.
-            guard let id = child["w:id"].flatMap(Int.init), !context.rangedComments.contains(id) else { break }
+            guard let id = child.whole("w:id"), !context.rangedComments.contains(id) else { break }
             anchor(run)
         case "w:fldChar", "w:instrText", "w:delText", "w:delInstrText": anchor(run)
         default: keep([run], .other, child.visibleText, style)

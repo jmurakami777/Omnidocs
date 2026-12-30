@@ -15,7 +15,7 @@ enum SlideTiming {
     static func without(paragraphsFrom count: Int, of id: Int, _ slide: XMLElement) -> XMLElement {
         cleaned(slide) { target in
             guard target["spid"] == String(id), let range = target.at("p:txEl", "p:pRg") else { return false }
-            return range["end"].flatMap { Int($0) } ?? 0 >= count
+            return range.whole("end") ?? 0 >= count
         }
     }
 

@@ -74,7 +74,7 @@ public struct Deck: Sendable {
         )
         slides = []
         for entry in presentation.first("p:sldIdLst")?.all("p:sldId") ?? [] {
-            guard let id = entry["id"].flatMap({ Int($0) }), let link = entry["r:id"],
+            guard let id = entry.whole("id"), let link = entry["r:id"],
                 let part = relationships[link]?.part, let xml = try package.xml(of: part) else { continue }
             slides.append(Slide(
                 id: id, relationship: link, part: part, xml: ShapeNumbers.unique(xml),
@@ -141,7 +141,7 @@ public struct Deck: Sendable {
     public func scene(of id: Int, today: Date? = nil) -> SlideScene? {
         guard let index = index(of: id) else { return nil }
         let context = context(of: slides[index])
-        let first = presentation["firstSlideNum"].flatMap { Int($0) } ?? 1
+        let first = presentation.whole("firstSlideNum") ?? 1
         return scene(context, SlideFields(number: first + index, today: today))
     }
 

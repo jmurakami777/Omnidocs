@@ -72,7 +72,7 @@ extension WordWriter {
         return XMLElement("w:tblPr", [:], [width, XMLElement("w:tblBorders", [:], borders), look])
     }
 
-    private static func twips(_ points: Double) -> String { String(Int((points * 20).rounded())) }
+    private static func twips(_ points: Double) -> String { FileNumber.text(points * 20) }
 
     // MARK: Places
 
@@ -155,7 +155,7 @@ extension WordWriter {
     private func rowProperties(_ original: XMLElement?, before: Int, after: Int, isNew: Bool) -> XMLElement {
         var properties = original?.first("w:trPr") ?? XMLElement("w:trPr")
         for (name, width, count) in [("w:gridBefore", "w:wBefore", before), ("w:gridAfter", "w:wAfter", after)] {
-            let old = properties.first(name)?["w:val"].flatMap(Int.init) ?? 0
+            let old = properties.first(name)?.whole("w:val") ?? 0
             if count == old { continue }
             properties = properties.removing(width)
             properties = count == 0
@@ -173,7 +173,7 @@ extension WordWriter {
 
     /// The cells of a row in which one from above goes on.
     private static func continuations(in row: XMLElement) -> [Range<Int>: XMLElement] {
-        var column = row.at("w:trPr", "w:gridBefore")?["w:val"].flatMap(Int.init) ?? 0
+        var column = row.at("w:trPr", "w:gridBefore")?.whole("w:val") ?? 0
         return zip(cells(of: row), places(of: cells(of: row))).reduce(into: [:]) { all, next in
             let columns = column..<column + next.1.columns
             column = columns.upperBound
@@ -191,7 +191,7 @@ extension WordWriter {
         cells.map { cell in
             let properties = cell.first("w:tcPr"), merge = properties?.first("w:vMerge")
             return Place(
-                columns: max(1, properties?.first("w:gridSpan")?["w:val"].flatMap(Int.init) ?? 1),
+                columns: max(1, properties?.first("w:gridSpan")?.whole("w:val") ?? 1),
                 goesOn: merge != nil && merge?["w:val"] != "restart", isOpen: merge?["w:val"] == "restart"
             )
         }
@@ -227,7 +227,7 @@ extension WordWriter {
         if grid.isChanged || original == nil {
             set("w:tcW", ["w:w": Self.twips(grid.all[slot.columns].reduce(0, +)), "w:type": "dxa"])
         }
-        let span = slot.columns.count, oldSpan = properties.first("w:gridSpan")?["w:val"].flatMap(Int.init) ?? 1
+        let span = slot.columns.count, oldSpan = properties.first("w:gridSpan")?.whole("w:val") ?? 1
         if span != oldSpan { set("w:gridSpan", span == 1 ? nil : ["w:val": String(span)]) }
         let merge: String? = slot.cell == nil ? "" : slot.rowsBelow > 0 ? "restart" : nil
         if merge != properties.first("w:vMerge").map({ $0["w:val"] == "restart" ? "restart" : "" }) {

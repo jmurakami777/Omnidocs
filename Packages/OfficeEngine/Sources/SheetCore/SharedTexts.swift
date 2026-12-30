@@ -21,10 +21,11 @@ struct SharedTexts: Sendable {
             var scanner = XMLScanner(data)
             while let token = try scanner.next() {
                 guard case .start("si", let attributes, let isEmpty) = token else { continue }
+                guard texts.count < SheetReader.mostCells else { throw XMLError.tooLarge }
                 add(isEmpty ? XMLElement("si") : try XMLElement(rest: &scanner, name: "si", attributes))
             }
         } catch {
-            throw .damaged
+            throw OfficeError(error)
         }
         isChanged = false
     }

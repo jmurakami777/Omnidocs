@@ -84,7 +84,7 @@ struct ItemReader {
         let details = xml.elements.first { $0.name.hasPrefix("p:nv") }?.first("p:cNvPr")
         if ["1", "true"].contains(details?["hidden"]) { return nil }
         return SlideItem(
-            id: details?["id"].flatMap { Int($0) } ?? 0, name: details?["name"] ?? "", explanation: details?["descr"],
+            id: details?.whole("id") ?? 0, name: details?["name"] ?? "", explanation: details?["descr"],
             frame: frame, content: content
         )
     }
@@ -94,7 +94,7 @@ struct ItemReader {
             let width = Length.read(size["cx"]), let height = Length.read(size["cy"]),
             let x = Length.read(start["x"]), let y = Length.read(start["y"]) else { return nil }
         var frame = SlideFrame(x: x, y: y, width: max(width, 0), height: max(height, 0))
-        frame.rotation = (xml["rot"].flatMap { Double($0) } ?? 0) / 60_000
+        frame.rotation = (xml.decimal("rot") ?? 0) / 60_000
         frame.isMirrored = ["1", "true"].contains(xml["flipH"])
         frame.isUpsideDown = ["1", "true"].contains(xml["flipV"])
         return frame
@@ -141,7 +141,7 @@ struct ItemReader {
         }
     }
 
-    private static func index(_ style: XMLElement) -> Int { style["idx"].flatMap { Int($0) } ?? 0 }
+    private static func index(_ style: XMLElement) -> Int { style.whole("idx") ?? 0 }
 
     private func themeReader(_ style: XMLElement) -> LookReader {
         context.themeReader(context.colors.color(in: style))
@@ -245,7 +245,10 @@ struct ItemReader {
             root: XMLElement("p:sld"), relationships: drawing.relationships, theme: theme,
             themeRelationships: context.themeRelationships, colors: context.colors, base: .context(context.master)
         )
-        let reader = ItemReader(context: own, defaults: defaults, tableStyles: tableStyles, fields: fields, load: load)
+        // Such a drawing has no other drawings inside. One that names itself would never end.
+        let reader = ItemReader(
+            context: own, defaults: defaults, tableStyles: tableStyles, fields: fields, load: { _ in nil }
+        )
         let space = Space(frame: frame, start: .zero, size: frame.size)
         let items = reader.items(tree.elements.map(Self.asSlide), in: space, withPlaceholders: false)
         return items.isEmpty ? nil : items

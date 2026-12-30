@@ -42,7 +42,7 @@ public struct StyleSheet: Sendable {
         formats[14] = shortDate
         formats[22] = shortDate + " h:mm"
         for format in root.first("numFmts")?.all("numFmt") ?? [] {
-            if let id = format["numFmtId"].flatMap({ Int($0) }) { formats[id] = format["formatCode"] }
+            if let id = format.whole("numFmtId") { formats[id] = format["formatCode"] }
         }
         looks = []
         looks = combinations.map(look)
@@ -52,7 +52,7 @@ public struct StyleSheet: Sendable {
 
     private func look(_ xml: XMLElement) -> CellLook {
         func part(_ list: [XMLElement], _ name: String) -> XMLElement? {
-            guard let index = xml[name].flatMap({ Int($0) }), list.indices.contains(index) else { return nil }
+            guard let index = xml.whole(name), list.indices.contains(index) else { return nil }
             return list[index]
         }
         var look = CellLook()
@@ -61,7 +61,7 @@ public struct StyleSheet: Sendable {
         if let border = part(borders, "borderId") { look.readBorder(border) }
         if let alignment = xml.first("alignment") { look.readAlignment(alignment) }
         look.isLocked = !["0", "false"].contains(xml.first("protection")?["locked"])
-        if let code = xml["numFmtId"].flatMap({ Int($0) }).flatMap({ formats[$0] }) { look.format = NumberFormat(code) }
+        if let code = xml.whole("numFmtId").flatMap({ formats[$0] }) { look.format = NumberFormat(code) }
         return look
     }
 
@@ -131,7 +131,7 @@ public struct StyleSheet: Sendable {
     }
 
     private static func part(_ list: [XMLElement], _ combination: XMLElement, _ name: String) -> XMLElement? {
-        let index = combination[name].flatMap { Int($0) } ?? 0
+        let index = combination.whole(name) ?? 0
         return list.indices.contains(index) ? list[index] : nil
     }
 
@@ -175,7 +175,7 @@ public struct StyleSheet: Sendable {
         var new = old
         // The lowest number, so that Excel sees its own format again.
         let known = formats.filter { $0.value == code }.keys.min()
-        let id = known ?? max(Self.firstOwnFormat, (formats.keys.max() ?? 0) + 1)
+        let id = known ?? FileNumber.next(after: formats.keys, from: Self.firstOwnFormat)
         formats[id] = code
         new["numFmtId"] = "\(id)"
         new["applyNumberFormat"] = "1"

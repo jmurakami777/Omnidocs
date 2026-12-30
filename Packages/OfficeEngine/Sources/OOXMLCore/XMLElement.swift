@@ -32,12 +32,17 @@ public enum XMLNode: Hashable, Sendable {
 
 extension XMLElement {
     /// Reads a complete file.
-    public init(_ data: Data) throws(XMLError) {
+    public init(_ data: Data) throws(XMLError) { try self.init(data, most: XMLScanner.mostParts) }
+
+    /// - Parameter most: elements and attributes.
+    init(_ data: Data, most: Int) throws(XMLError) {
         var scanner = XMLScanner(data)
-        var open: [XMLElement] = []
+        var open: [XMLElement] = [], room = most
         while let token = try scanner.next() {
             switch token {
             case .start(let name, let attributes, let isEmpty):
+                room -= attributes.count + 1
+                guard room >= 0 else { throw .tooLarge }
                 let element = XMLElement(name, attributes, [])
                 if !isEmpty {
                     open.append(element)
@@ -67,10 +72,12 @@ extension XMLElement {
 
     /// Reads one element out of a large file, of which the first tag has already been read.
     public init(rest scanner: inout XMLScanner, name: String, _ attributes: [XMLAttribute]) throws(XMLError) {
-        var open = [XMLElement(name, attributes, [])]
+        var open = [XMLElement(name, attributes, [])], room = XMLScanner.mostParts
         while let token = try scanner.next() {
             switch token {
             case .start(let name, let attributes, let isEmpty):
+                room -= attributes.count + 1
+                guard room >= 0 else { throw .tooLarge }
                 let element = XMLElement(name, attributes, [])
                 if isEmpty { open[open.count - 1].children.append(.element(element)) } else { open.append(element) }
             case .end:

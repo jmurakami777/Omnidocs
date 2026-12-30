@@ -56,7 +56,7 @@ public struct SlideChart: Hashable, Sendable {
         categories = Self.texts(all[0].first("c:cat"))
         var slices = (0..<max(series[0].values.count, 1)).map { accents[$0 % accents.count] }
         for point in all[0].all("c:dPt") {
-            guard let index = point.first("c:idx")?["val"].flatMap({ Int($0) }), slices.indices.contains(index),
+            guard let index = point.first("c:idx")?.whole("val"), slices.indices.contains(index),
                 let color = Self.color(point, look) else { continue }
             slices[index] = color
         }
@@ -90,7 +90,7 @@ public struct SlideChart: Hashable, Sendable {
         let level = cache.first("c:lvl") ?? cache
         var found: [Int: String] = [:]
         for point in level.all("c:pt").prefix(mostPoints) {
-            guard let index = point["idx"].flatMap({ Int($0) }), (0..<mostPoints).contains(index) else { continue }
+            guard let index = point.whole("idx"), (0..<mostPoints).contains(index) else { continue }
             found[index] = point.first("c:v")?.text
         }
         if holder.name == "c:v" { found[0] = holder.text }
@@ -107,7 +107,7 @@ public struct SlideChart: Hashable, Sendable {
         let points = points(xml)
         guard let last = points.keys.max() else { return [] }
         return (0...last).map { index -> Double? in
-            guard let number = points[index].flatMap({ Double($0) }), number.isFinite else { return nil }
+            guard let number = points[index].flatMap({ FileNumber.decimal($0) }) else { return nil }
             return number
         }
     }

@@ -90,7 +90,7 @@ public enum LookChange: Hashable, Sendable {
 extension CellLook {
     mutating func readFont(_ xml: XMLElement) {
         fontName = xml.first("name")?["val"] ?? fontName
-        fontSize = xml.first("sz")?["val"].flatMap { Double($0) } ?? fontSize
+        fontSize = xml.first("sz")?.decimal("val").map { min(max($0, 1), 409) } ?? fontSize
         isBold = xml.flag("b", attribute: "val") ?? false
         isItalic = xml.flag("i", attribute: "val") ?? false
         isStruck = xml.flag("strike", attribute: "val") ?? false
@@ -128,9 +128,9 @@ extension CellLook {
         vertical = xml["vertical"].flatMap(Vertical.init(rawValue:)) ?? .bottom
         wraps = xml["wrapText"] == "1" || xml["wrapText"] == "true"
         shrinks = xml["shrinkToFit"] == "1" || xml["shrinkToFit"] == "true"
-        indent = min(max(xml["indent"].flatMap { Int($0) } ?? 0, 0), 250)
+        indent = min(max(xml.whole("indent") ?? 0, 0), 250)
         // From 91 to 180 it turns downwards.
-        let turned = xml["textRotation"].flatMap { Int($0) } ?? 0
+        let turned = xml.whole("textRotation") ?? 0
         rotation = (91...180).contains(turned) ? 90 - turned : turned
     }
 }

@@ -83,7 +83,7 @@ struct ColorNames: Sendable {
             let parts = ["r", "g", "b"].map { ColorChange.curved(Percent.read(xml[$0]) ?? 0) }
             return SlideColor(parts, 1)
         case "a:hslClr":
-            let hue = (xml["hue"].flatMap { Double($0) } ?? 0) / 21_600_000
+            let hue = (xml.decimal("hue") ?? 0) / 21_600_000
             return HueColor(
                 hue: hue, saturation: Percent.read(xml["sat"]) ?? 0, light: Percent.read(xml["lum"]) ?? 0
             ).color(opacity: 1)
@@ -107,11 +107,11 @@ struct ColorNames: Sendable {
 enum Percent {
     static func read(_ text: String?) -> Double? {
         guard let text else { return nil }
-        if text.hasSuffix("%") { return Double(text.dropLast()).map { $0 / 100 } }
-        return Double(text).map { $0 / 100_000 }
+        if text.hasSuffix("%") { return FileNumber.decimal(text.dropLast()).map { $0 / 100 } }
+        return FileNumber.decimal(text).map { $0 / 100_000 }
     }
 
-    static func write(_ share: Double) -> String { String(Int((share * 100_000).rounded())) }
+    static func write(_ share: Double) -> String { FileNumber.text(share * 100_000) }
 }
 
 /// Lighter, darker, stronger, thinner.

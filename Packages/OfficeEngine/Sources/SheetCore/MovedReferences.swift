@@ -85,8 +85,8 @@ enum MovedDrawing {
     }
 
     private static func moved(_ corner: XMLElement, by change: ReferenceChange, in sheet: String) -> XMLElement {
-        guard let row = corner.first("xdr:row").flatMap({ Int($0.text) }),
-            let column = corner.first("xdr:col").flatMap({ Int($0.text) }) else { return corner }
+        guard let row = corner.first("xdr:row").flatMap({ FileNumber.whole($0.text) }),
+            let column = corner.first("xdr:col").flatMap({ FileNumber.whole($0.text) }) else { return corner }
         let cell = place(CellPosition(row: row, column: column), by: change, in: sheet)
         return corner.setting(XMLElement("xdr:row", [], [.text("\(cell.row)")]))
             .setting(XMLElement("xdr:col", [], [.text("\(cell.column)")]))
@@ -105,15 +105,15 @@ enum MovedDrawing {
         var new = drawing
         new.children = drawing.children.compactMap { child in
             guard case .element(let shape) = child, let data = shape.first("x:ClientData"),
-                let row = data.first("x:Row").flatMap({ Int($0.text) }),
-                let column = data.first("x:Column").flatMap({ Int($0.text) }) else { return child }
+                let row = data.first("x:Row").flatMap({ FileNumber.whole($0.text) }),
+                let column = data.first("x:Column").flatMap({ FileNumber.whole($0.text) }) else { return child }
             let cell = CellRange(CellPosition(row: row, column: column))
             guard let moved = FormulaText.changed(cell, in: sheet, by: change)?.start else { return nil }
             var box = data.setting(XMLElement("x:Row", [], [.text("\(moved.row)")]))
                 .setting(XMLElement("x:Column", [], [.text("\(moved.column)")]))
             // Left column, its rest, upper row, its rest, and the same for the other corner.
             var numbers = (box.first("x:Anchor")?.text ?? "").split(separator: ",").compactMap {
-                Int($0.filter { !$0.isWhitespace })
+                FileNumber.whole($0.filter { !$0.isWhitespace })
             }
             if numbers.count == 8 {
                 for (index, distance) in [(0, moved.column - column), (2, moved.row - row), (4, moved.column - column),

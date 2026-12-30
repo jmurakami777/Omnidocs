@@ -90,8 +90,8 @@ public struct SlideShadow: Equatable, Sendable {
 
 /// Lengths in a file: 12,700 for each point.
 enum Length {
-    static func read(_ text: String?) -> Double? { text.flatMap { Double($0) }.map { $0 / 12_700 } }
-    static func write(_ points: Double) -> String { String(Int((points * 12_700).rounded())) }
+    static func read(_ text: String?) -> Double? { text.flatMap { FileNumber.decimal($0) }.map { $0 / 12_700 } }
+    static func write(_ points: Double) -> String { FileNumber.text(points * 12_700) }
 }
 
 /// Reads fills and lines of one part, whose pictures have names that only this part knows.
@@ -138,7 +138,7 @@ struct LookReader: Sendable {
             let center = CGPoint(x: (place.left + 1 - place.right) / 2, y: (place.top + 1 - place.bottom) / 2)
             return .gradient(.init(stops: sorted, angle: nil, center: center))
         }
-        let angle = (xml.first("a:lin")?["ang"].flatMap { Double($0) } ?? 5_400_000) / 60_000
+        let angle = (xml.first("a:lin")?.decimal("ang") ?? 5_400_000) / 60_000
         return .gradient(.init(stops: sorted, angle: angle, center: CGPoint(x: 0.5, y: 0.5)))
     }
 
@@ -186,7 +186,7 @@ struct LookReader: Sendable {
     func shadow(_ effects: XMLElement?) -> SlideShadow? {
         guard let shadow = effects?.first("a:outerShdw"), let color = colors.color(in: shadow) else { return nil }
         let distance = Length.read(shadow["dist"]) ?? 0
-        let angle = (shadow["dir"].flatMap { Double($0) } ?? 0) / 60_000 * .pi / 180
+        let angle = (shadow.decimal("dir") ?? 0) / 60_000 * .pi / 180
         return SlideShadow(
             color: color, blur: Length.read(shadow["blurRad"]) ?? 0,
             offset: CGSize(width: cos(angle) * distance, height: sin(angle) * distance)

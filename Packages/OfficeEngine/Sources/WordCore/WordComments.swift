@@ -32,7 +32,7 @@ extension WordComment {
     }
 
     init?(_ element: XMLElement) {
-        guard let id = element["w:id"].flatMap(Int.init) else { return nil }
+        guard let id = element.whole("w:id") else { return nil }
         self.init(
             id: id, author: element["w:author"] ?? "",
             date: element["w:date"].flatMap { Self.read($0) },

@@ -189,7 +189,7 @@ extension Workbook {
         var styles = styles
         if range.isWholeColumns {
             sheets[index].changeColumns(range.columns) { column in
-                let old = column["style"].flatMap { Int($0) } ?? 0, new = styles.look(old, changedBy: whole)
+                let old = column.whole("style") ?? 0, new = styles.look(old, changedBy: whole)
                 column["style"] = new == 0 ? nil : "\(new)"
             }
         }
@@ -200,7 +200,8 @@ extension Workbook {
                 let hasLook = sheets[index].grid[row: number]?[attribute: "customFormat"] == "1"
                 if range.isWholeColumns, !hasLook { continue }
                 sheets[index].grid.changeRow(number) { row in
-                    let old = row[attribute: "s"].flatMap { Int($0) } ?? 0, new = styles.look(old, changedBy: whole)
+                    let old = row[attribute: "s"].flatMap { FileNumber.whole($0) } ?? 0
+                    let new = styles.look(old, changedBy: whole)
                     row[attribute: "s"] = "\(new)"
                     row[attribute: "customFormat"] = "1"
                 }

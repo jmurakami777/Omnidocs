@@ -34,7 +34,7 @@ struct SlideContext: Sendable {
     var ownBackground: SlideFill? {
         guard let background = root.at("p:cSld", "p:bg") else { return nil }
         if let own = background.first("p:bgPr") { return reader.fill(in: own) }
-        guard let style = background.first("p:bgRef"), let index = style["idx"].flatMap({ Int($0) }),
+        guard let style = background.first("p:bgRef"), let index = style.whole("idx"),
             let fill = theme.fill(index) else { return nil }
         return themeReader(colors.color(in: style)).fill(fill)
     }
@@ -50,7 +50,7 @@ struct SlideContext: Sendable {
         let names = ["p:nvSpPr", "p:nvPicPr", "p:nvGraphicFramePr"]
         guard let xml = names.lazy.compactMap({ shape.at($0, "p:nvPr", "p:ph") }).first else { return nil }
         let kind = xml["type"].flatMap(SlidePlaceholder.Kind.init) ?? .obj
-        return SlidePlaceholder(kind: kind, index: xml["idx"].flatMap { Int($0) } ?? 0)
+        return SlidePlaceholder(kind: kind, index: xml.whole("idx") ?? 0)
     }
 
     /// The same placeholder in the parts below, the nearest one first.

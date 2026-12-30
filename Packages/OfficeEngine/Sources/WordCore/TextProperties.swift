@@ -25,7 +25,7 @@ extension WordTextStyle {
         highlight = Self.highlight(in: properties)
         // Without a unit these are half points.
         let size = properties.first("w:sz")?["w:val"]
-        self.size = size.flatMap(Double.init).map { $0 / 2 } ?? WordLength.points(size)
+        self.size = size.flatMap(FileNumber.decimal).map { $0 / 2 } ?? WordLength.points(size)
         font = properties.first("w:rFonts").flatMap(fonts.name)
     }
 
@@ -58,7 +58,7 @@ extension WordTextStyle {
         if isStruck != old.isStruck { set(["w:strike"], flag: isStruck) }
         if color != old.color { set("w:color", color.map { ["w:val": $0] }) }
         if size != old.size {
-            let value = size.map { String(Int(($0 * 2).rounded())) }
+            let value = size.map { FileNumber.text($0 * 2) }
             set("w:sz", value.map { ["w:val": $0] })
             if value == nil || new.first("w:szCs") != nil { set("w:szCs", value.map { ["w:val": $0] }) }
         }

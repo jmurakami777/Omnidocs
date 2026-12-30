@@ -105,7 +105,7 @@ extension SlideModel {
         look.isItalic = xml["i"].map { $0 == "1" } ?? look.isItalic
         look.isUnderlined = xml["u"].map { $0 != "none" } ?? look.isUnderlined
         look.isStruck = xml["strike"].map { $0 != "noStrike" } ?? look.isStruck
-        look.size = xml["sz"].flatMap { Double($0) }.map { $0 / 100 } ?? look.size
+        look.size = xml.decimal("sz").map { min(max($0 / 100, 1), 4_000) } ?? look.size
         look.font = xml.first("a:latin")?["typeface"] ?? look.font
     }
 

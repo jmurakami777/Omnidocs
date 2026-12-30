@@ -9,9 +9,8 @@ enum WordLength {
 
     static func twips(_ text: String?) -> Double? {
         guard let text else { return nil }
-        let number = units[String(text.suffix(2))].map { unit in Double(text.dropLast(2)).map { $0 * unit } }
-        guard let twips = number ?? Double(text), twips.isFinite else { return nil }
-        return twips
+        guard let unit = units[String(text.suffix(2))] else { return FileNumber.decimal(text) }
+        return FileNumber.decimal(text.dropLast(2)).map { $0 * unit }
     }
 
     static func points(_ text: String?) -> Double? { twips(text).map { $0 / 20 } }

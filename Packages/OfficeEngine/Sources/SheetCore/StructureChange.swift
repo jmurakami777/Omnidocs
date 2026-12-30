@@ -283,7 +283,7 @@ extension Sheet {
             : .deleted(.columns, at: place, count: -count, sheet: name)
         // New columns are as wide as the one in front.
         let new = columns.compactMap { column -> XMLElement? in
-            guard let first = column["min"].flatMap({ Int($0) }), var last = column["max"].flatMap({ Int($0) }),
+            guard let first = column.whole("min"), var last = column.whole("max"),
                 first <= last else { return nil }
             let endsHere = count > 0 && last == place
             let area = CellRange(rows: 0...CellPosition.rows - 1, columns: first - 1...last - 1)
@@ -305,7 +305,7 @@ extension XMLElement {
         var new = filter
         new.children = filter.children.compactMap { child in
             guard case .element(var column) = child, column.name == "filterColumn",
-                let number = column["colId"].flatMap({ Int($0) }) else { return child }
+                let number = column.whole("colId") else { return child }
             let cell = CellPosition(row: before.rows.lowerBound, column: before.columns.lowerBound + number)
             guard let moved = FormulaText.changed(CellRange(cell), in: sheet, by: change) else { return nil }
             column["colId"] = "\(moved.columns.lowerBound - after.columns.lowerBound)"

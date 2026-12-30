@@ -69,6 +69,9 @@ struct PathPen {
     /// - Parameters: angles in 60,000ths of a degree, clockwise.
     mutating func arc(width: Double, height: Double, from first: Double, by sweep: Double) {
         guard width != 0 || height != 0, sweep != 0 else { return }
+        guard [width, height, first, sweep].allSatisfy(\.isFinite) else { return }
+        // Once around is enough.
+        let sweep = min(max(sweep, -21_600_000), 21_600_000)
         let begin = Self.parameter(first, width, height)
         var length = Self.parameter(first + sweep, width, height) - begin
         // The same direction and as many turns as wanted.

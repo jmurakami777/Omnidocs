@@ -36,7 +36,7 @@ extension Workbook {
         guard !sheets.isEmpty else { throw .damaged }
         self.sheets = sheets
         lastID = sheets.map(\.id).max() ?? 0
-        let first = root.at("bookViews", "workbookView")?["activeTab"].flatMap { Int($0) } ?? 0
+        let first = root.at("bookViews", "workbookView")?.whole("activeTab") ?? 0
         active = sheets.contains { $0.id == first + 1 } ? first + 1 : sheets[0].id
         written = Dictionary(uniqueKeysWithValues: sheets.map { ($0.id, $0) })
         names = Self.names(root, sheets)
@@ -86,7 +86,7 @@ extension Workbook {
         (root.first("definedNames")?.all("definedName") ?? []).compactMap { element in
             guard let name = element["name"] else { return nil }
             // Files count the sheets from 0 in the order of the list.
-            let owner = element["localSheetId"].flatMap { Int($0) }.map { $0 + 1 }
+            let owner = element.whole("localSheetId").map { $0 + 1 }
             if let owner, !sheets.contains(where: { $0.id == owner }) { return nil }
             let others = element.attributes.filter { $0.name != "name" && $0.name != "localSheetId" }
             return Name(name: name, text: element.text, sheet: owner, attributes: others)
@@ -100,7 +100,7 @@ extension SheetComment {
         var comments: [CellPosition: SheetComment] = [:]
         for comment in xml.first("commentList")?.all("comment") ?? [] {
             guard let cell = comment["ref"].flatMap({ CellPosition($0) }) else { continue }
-            let number = comment["authorId"].flatMap { Int($0) } ?? -1
+            let number = comment.whole("authorId") ?? -1
             var text = comment.first("text").map(SharedTexts.text) ?? ""
             // New versions write a note about themselves in front of the words.
             if text.hasPrefix("[Threaded comment]"), let start = text.range(of: "Comment:") {

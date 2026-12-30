@@ -12,6 +12,13 @@ public enum OfficeError: Error, Equatable, Sendable {
     case cannotWrite
 }
 
+extension OfficeError {
+    /// - Parameter error: of a part of the file.
+    public init(_ error: XMLError) {
+        self = error == .tooLarge ? .tooLarge : .damaged
+    }
+}
+
 extension OfficeError: LocalizedError {
     public var errorDescription: String? {
         switch self {

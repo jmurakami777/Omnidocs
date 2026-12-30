@@ -14,9 +14,10 @@ public enum SheetColor: Hashable, Sendable {
         guard let xml, xml["auto"] == nil || xml["rgb"] != nil else { return nil }
         if let text = xml["rgb"], let number = UInt32(text.suffix(6), radix: 16) {
             self = .rgb(number)
-        } else if let number = xml["theme"].flatMap({ Int($0) }) {
-            self = .theme(number, tint: xml["tint"].flatMap { Double($0) } ?? 0)
-        } else if let number = xml["indexed"].flatMap({ Int($0) }) {
+        } else if let number = xml.whole("theme") {
+            let tint = xml.decimal("tint") ?? 0
+            self = .theme(number, tint: min(max(tint, -1), 1))
+        } else if let number = xml.whole("indexed") {
             self = .indexed(number)
         } else {
             return nil

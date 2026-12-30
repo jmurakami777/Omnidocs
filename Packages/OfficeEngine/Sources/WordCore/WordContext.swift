@@ -41,7 +41,7 @@ struct WordContext: Sendable {
     private func media(_ id: String?) -> String? { id.flatMap { relationships[$0]?.part?.path } }
 
     /// Drawings count in units of which 12,700 are one point.
-    private static func points(emu: String?) -> Double { (emu.flatMap(Double.init) ?? 0) / 12_700 }
+    private static func points(emu: String?) -> Double { (emu.flatMap(FileNumber.decimal) ?? 0) / 12_700 }
 
     /// "width:160pt;height:50pt"
     private static func length(_ name: String, in style: String) -> Double {

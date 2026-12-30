@@ -38,14 +38,21 @@ public enum FormulaProblem: Error, Hashable, Sendable {
 }
 
 package struct FormulaParser {
-    private static let deepest = 200
+    /// More brackets than Excel takes, and few enough for the memory that a background task has.
+    private static let deepest = 100
+    /// Signs in one formula. Each of them makes it deeper.
+    private static let mostSigns = 1_000
+    /// Excel takes 8,192 characters. In the file the names of new functions are longer.
+    private static let mostCharacters = 16_384
 
     private let tokens: [FormulaToken]
     private var place = 0
     private var depth = 0
+    private var signs = 0
 
     /// - Parameter text: without the "=" in front.
     package static func formula(_ text: String) throws(FormulaProblem) -> Formula {
+        guard text.utf16.count <= mostCharacters else { throw .notUnderstood }
         var parser = FormulaParser(tokens: FormulaScanner.tokens(of: text))
         let formula = try parser.comparison()
         parser.skipSpace()
@@ -77,6 +84,12 @@ package struct FormulaParser {
         guard take(sign) != nil else { throw .notUnderstood }
     }
 
+    /// - Parameter weight: more for signs that are calculated inside each other instead of one after the other.
+    private mutating func count(_ weight: Int = 1) throws(FormulaProblem) {
+        signs += weight
+        guard signs <= Self.mostSigns else { throw .notUnderstood }
+    }
+
     // MARK: Levels, from the weakest to the strongest
 
     private mutating func comparison() throws(FormulaProblem) -> Formula {
@@ -84,44 +97,53 @@ package struct FormulaParser {
         defer { depth -= 1 }
         guard depth < Self.deepest else { throw .notUnderstood }
         var left = try joined()
-        while let sign = take("=", "<>", "<", ">", "<=", ">=") { left = pair(sign, left, try joined()) }
+        while let sign = take("=", "<>", "<", ">", "<=", ">=") { left = try pair(sign, left, try joined()) }
         return left
     }
 
     private mutating func joined() throws(FormulaProblem) -> Formula {
         var left = try sum()
-        while let sign = take("&") { left = pair(sign, left, try sum()) }
+        while let sign = take("&") { left = try pair(sign, left, try sum()) }
         return left
     }
 
     private mutating func sum() throws(FormulaProblem) -> Formula {
         var left = try product()
-        while let sign = take("+", "-") { left = pair(sign, left, try product()) }
+        while let sign = take("+", "-") { left = try pair(sign, left, try product()) }
         return left
     }
 
     private mutating func product() throws(FormulaProblem) -> Formula {
         var left = try power()
-        while let sign = take("*", "/") { left = pair(sign, left, try power()) }
+        while let sign = take("*", "/") { left = try pair(sign, left, try power()) }
         return left
     }
 
     private mutating func power() throws(FormulaProblem) -> Formula {
         var left = try signed()
-        while let sign = take("^") { left = pair(sign, left, try signed()) }
+        while let sign = take("^") { left = try pair(sign, left, try signed()) }
         return left
     }
 
-    private func pair(_ sign: String, _ left: Formula, _ right: Formula) -> Formula {
-        Formula.Sign(rawValue: sign).map { .pair($0, left, right) } ?? .nothing
+    private mutating func pair(
+        _ sign: String, _ left: Formula, _ right: Formula
+    ) throws(FormulaProblem) -> Formula {
+        try count()
+        return Formula.Sign(rawValue: sign).map { .pair($0, left, right) } ?? .nothing
     }
 
     /// Stronger than a power: -2^2 is 4 in Excel.
     private mutating func signed() throws(FormulaProblem) -> Formula {
         var signs: [String] = []
-        while let sign = take("-", "+") { signs.append(sign) }
+        while let sign = take("-", "+") {
+            try count(10)
+            signs.append(sign)
+        }
         var formula = try overlap()
-        while take("%") != nil { formula = .percent(formula) }
+        while take("%") != nil {
+            try count(10)
+            formula = .percent(formula)
+        }
         for sign in signs.reversed() { formula = sign == "-" ? .negative(formula) : .positive(formula) }
         return formula
     }
@@ -131,6 +153,7 @@ package struct FormulaParser {
         // A space only means something between two areas.
         while kind == .space, startsArea(place + 1) {
             place += 1
+            try count(10)
             left = .pair(.overlap, left, try area())
         }
         return left
@@ -148,6 +171,7 @@ package struct FormulaParser {
         var left = try single()
         while kind == .sign(":") {
             place += 1
+            try count(10)
             left = .pair(.range, left, try single())
         }
         return left

@@ -74,7 +74,7 @@ struct WordStory: Sendable {
     }
 
     /// The highest number that a picture has.
-    var pictures: Int { root.descendants("wp:docPr").compactMap { $0["id"].flatMap(Int.init) }.max() ?? 0 }
+    var pictures: Int { FileNumber.next(after: root.descendants("wp:docPr").compactMap { $0.whole("id") }) - 1 }
 }
 
 /// Finds the comments that begin and end inside of paragraphs that the editor can change.
@@ -110,7 +110,7 @@ enum CommentRanges {
                 index = field.end + 1
                 continue
             }
-            let element = elements[index], id = element["w:id"].flatMap(Int.init)
+            let element = elements[index], id = element.whole("w:id")
             index += 1
             switch element.name {
             case "w:commentRangeStart": id.map { starts[$0, default: 0] += 1 }

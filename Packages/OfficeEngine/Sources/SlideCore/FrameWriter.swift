@@ -67,7 +67,7 @@ enum FrameWriter {
         var copy = xml
         copy.children = xml.children.map { node in
             guard case .element(var child) = node, child.name == name else { return node }
-            if let old = child[length].flatMap({ Double($0) }) { child[length] = String(Int((old * scale).rounded())) }
+            if let old = child.decimal(length) { child[length] = FileNumber.text(old * scale) }
             return .element(child)
         }
         return copy

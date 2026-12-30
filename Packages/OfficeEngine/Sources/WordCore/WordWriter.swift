@@ -172,7 +172,7 @@ struct WordWriter {
     private func isRemoved(_ element: XMLElement) -> Bool {
         if removed.isEmpty { return false }
         let mark = element.name == "w:r" ? element.first("w:commentReference") : element
-        guard let mark, mark.name.hasPrefix("w:comment"), let id = mark["w:id"].flatMap(Int.init) else { return false }
+        guard let mark, mark.name.hasPrefix("w:comment"), let id = mark.whole("w:id") else { return false }
         return removed.contains(id)
     }
 
@@ -205,12 +205,12 @@ extension XMLElement {
         var copy = self
         copy.children = children.compactMap { node in
             guard case .element(let child) = node else { return node }
-            let id = child["w:id"].flatMap(Int.init)
+            let id = child.whole("w:id")
             switch child.name {
             case "w:commentRangeStart": return id.map(starts.contains) == true ? nil : node
             case "w:commentRangeEnd": return id.map(ends.contains) == true ? nil : node
             case "w:r":
-                let id = child.first("w:commentReference")?["w:id"].flatMap(Int.init)
+                let id = child.first("w:commentReference")?.whole("w:id")
                 return id.map(ends.contains) == true ? nil : node
             default: return .element(child.removing(starts: starts, ends: ends))
             }

@@ -76,7 +76,7 @@ extension Workbook {
         entry["name"] = sheet.name
         entry["state"] = sheet.visibility == .visible ? nil : sheet.visibility.rawValue
         if entry["sheetId"] == nil {
-            let number = "\((numbers.compactMap { Int($0) }.max() ?? 0) + 1)"
+            let number = String(FileNumber.next(after: numbers.compactMap { FileNumber.whole($0) }))
             numbers.insert(number)
             entry["sheetId"] = number
         }

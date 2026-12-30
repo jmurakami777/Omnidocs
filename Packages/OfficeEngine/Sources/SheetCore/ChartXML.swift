@@ -159,7 +159,7 @@ extension SheetColor {
             let names = ["bg1", "tx1", "bg2", "tx2"] + (1...6).map { "accent\($0)" }
             var color = XMLElement("a:schemeClr", ["val": names.indices.contains(number) ? names[number] : "accent1"])
             func share(_ name: String, _ part: Double) -> XMLElement {
-                XMLElement(name, ["val": "\(Int((part * 100_000).rounded()))"])
+                XMLElement(name, ["val": FileNumber.text(part * 100_000)])
             }
             if tint > 0 { color.children = [.element(share("a:lumMod", 1 - tint)), .element(share("a:lumOff", tint))] }
             if tint < 0 { color.children = [.element(share("a:lumMod", 1 + tint))] }

@@ -49,7 +49,7 @@ public struct SheetPrintSetup: Equatable, Sendable {
         let root = sheet.root
         if let margins = root.first("pageMargins") {
             func points(_ name: String, _ usual: Double) -> Double {
-                guard let inches = margins[name].flatMap({ Double($0) }), inches.isFinite else { return usual }
+                guard let inches = margins.decimal(name) else { return usual }
                 return min(max(inches * 72, 0), 250)
             }
             let usual = self.margins
@@ -63,11 +63,11 @@ public struct SheetPrintSetup: Equatable, Sendable {
             isLandscape = page["orientation"] == "landscape"
             paper = isLandscape ? CGSize(width: side.1, height: side.0) : CGSize(width: side.0, height: side.1)
             goesAcrossFirst = page["pageOrder"] == "overThenDown"
-            size = .scale(min(max((page["scale"].flatMap { Double($0) } ?? 100) / 100, 0.1), 4))
+            size = .scale(min(max((page.decimal("scale") ?? 100) / 100, 0.1), 4))
             if ["1", "true"].contains(root.at("sheetPr", "pageSetUpPr")?["fitToPage"]) {
                 func count(_ name: String) -> Int? {
-                    let count = page[name].flatMap { Int($0) } ?? 1
-                    return count > 0 ? count : nil
+                    let count = page.whole(name) ?? 1
+                    return count > 0 ? min(count, SheetPrintPlan.mostPages) : nil
                 }
                 size = .pages(across: count("fitToWidth"), down: count("fitToHeight"))
             }
@@ -90,7 +90,7 @@ public struct SheetPrintSetup: Equatable, Sendable {
     }
 
     private static func breaks(_ list: XMLElement?) -> Set<Int> {
-        Set((list?.all("brk") ?? []).compactMap { $0["id"].flatMap { Int($0) } }.filter { $0 > 0 })
+        Set((list?.all("brk") ?? []).compactMap { $0.whole("id") }.filter { $0 > 0 })
     }
 
     /// Such as "'My sheet'!$A$1:$C$9,'My sheet'!$E$1:$F$9".

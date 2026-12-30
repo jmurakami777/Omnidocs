@@ -96,7 +96,9 @@ extension Workbook {
         var links = try package.relationships(of: part)
         let link = links.add("chart", to: file)
         package.set(links, of: part)
-        let number = (root.descendants("xdr:cNvPr").compactMap { $0["id"].flatMap { Int($0) } }.max() ?? 1) + 1
+        let number = FileNumber.next(
+            after: root.descendants("xdr:cNvPr").compactMap { $0.whole("id") }, from: 2
+        )
         root.children.append(.element(ChartXML.anchor(from: place.start, to: end, link: link, number: number)))
         package.set(root, for: part, type: "application/vnd.openxmlformats-officedocument.drawing+xml")
         return root.elements.count - 1

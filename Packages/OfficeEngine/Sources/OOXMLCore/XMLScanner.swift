@@ -6,6 +6,7 @@ public enum XMLError: Error, Equatable, Sendable {
     /// Document types can load other files and grow without end. No Office file has one.
     case notAllowed
     case tooDeep
+    case tooLarge
 }
 
 public struct XMLAttribute: Hashable, Sendable {
@@ -32,6 +33,8 @@ public struct XMLScanner {
     }
 
     public static let maximumDepth = 512
+    /// Elements and attributes in one tree. A phone has no memory for more.
+    static let mostParts = 4_000_000
 
     private let bytes: [UInt8]
     private var position = 0

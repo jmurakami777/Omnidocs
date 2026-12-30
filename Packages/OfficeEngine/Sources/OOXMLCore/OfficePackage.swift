@@ -29,6 +29,8 @@ public struct OfficePackage: Sendable {
     private var types: ContentTypes
     private var relationships: [PartName: Relationships] = [:]
 
+    /// In bytes. In memory a tree is many times larger. The rows of a sheet and pictures are no trees.
+    private static let largestTree = 128 << 20
     private static let contentTypes = PartName("/[Content_Types].xml")
 
     /// An empty file.
@@ -158,10 +160,11 @@ public struct OfficePackage: Sendable {
 
     public func xml(of part: PartName) throws(OfficeError) -> XMLElement? {
         guard let data = try data(of: part) else { return nil }
+        guard data.count <= Self.largestTree else { throw .tooLarge }
         do {
             return try XMLElement(data)
         } catch {
-            throw .damaged
+            throw OfficeError(error)
         }
     }
 

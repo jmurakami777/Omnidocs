@@ -178,7 +178,7 @@ public struct SlideParagraphChange: Hashable, Sendable {
         var xml = properties ?? XMLElement("a:pPr")
         if let alignment { xml["algn"] = alignment.rawValue }
         if levels != 0 {
-            let level = min(max((xml["lvl"].flatMap { Int($0) } ?? 0) + levels, 0), 8)
+            let level = min(max((xml.whole("lvl") ?? 0) + levels, 0), 8)
             xml["lvl"] = level == 0 ? nil : String(level)
             // The level brings its own place.
             if list == nil { (xml["marL"], xml["indent"]) = (nil, nil) }
@@ -197,7 +197,7 @@ public struct SlideParagraphChange: Hashable, Sendable {
             (xml["marL"], xml["indent"]) = ("0", "0")
             return xml.setting(XMLElement("a:buNone"), order: Self.order)
         }
-        let step = 342_900, level = xml["lvl"].flatMap { Int($0) } ?? 0
+        let step = 342_900, level = xml.whole("lvl") ?? 0
         (xml["marL"], xml["indent"]) = (String(step + level * 457_200), String(-step))
         xml = xml.setting(XMLElement("a:buFont", ["typeface": "Arial"]), order: Self.order)
         let sign = list == .numbers ? XMLElement("a:buAutoNum", ["type": "arabicPeriod"])

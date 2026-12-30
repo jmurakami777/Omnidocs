@@ -41,7 +41,7 @@ extension Deck {
 
     private mutating func insert(_ xml: XMLElement, _ links: Relationships, _ part: PartName, at place: Int) -> Int {
         // From 256, as Office wants it. Layouts and masters use numbers above 2,147,483,648.
-        let id = max(slides.map(\.id).max() ?? 0, 255) + 1
+        let id = FileNumber.next(after: slides.map(\.id), from: 256)
         // The name is taken from now on.
         package.set(xml, for: part, type: OfficeType.slide)
         var slide = Slide(

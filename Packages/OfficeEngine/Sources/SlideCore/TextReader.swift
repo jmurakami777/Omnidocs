@@ -37,7 +37,7 @@ struct TextReader {
         // Numbers go on as long as the lists beside them have the same kind.
         var counts = [(kind: String, count: Int)](repeating: ("", 0), count: 9)
         text.paragraphs = xml.all("a:p").map { paragraph in
-            let level = min(max(paragraph.first("a:pPr")?["lvl"].flatMap { Int($0) } ?? 0, 0), 8)
+            let level = min(max(paragraph.first("a:pPr")?.whole("lvl") ?? 0, 0), 8)
             let look = look(level: level, own: own, paragraph.first("a:pPr"))
             return self.paragraph(paragraph, look, level, &counts)
         }

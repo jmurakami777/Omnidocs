@@ -62,27 +62,27 @@ struct TableReader {
         for side in ["L", "R", "T", "B"] {
             if let line = own?.first("a:ln" + side) { lines[side] = reader.line(line) }
         }
-        let span = (columns: xml["gridSpan"].flatMap { Int($0) } ?? 1, rows: xml["rowSpan"].flatMap { Int($0) } ?? 1)
+        let columns = xml.whole("gridSpan") ?? 1
+        let rows = xml.whole("rowSpan") ?? 1
         return SlideTable.Cell(
             text: text(xml, own, looks), fill: reader.fill(in: own) ?? fill, left: lines["L"] ?? nil,
             top: lines["T"] ?? nil, right: lines["R"] ?? nil, bottom: lines["B"] ?? nil,
-            columns: max(span.columns, 1), rows: max(span.rows, 1),
+            columns: max(columns, 1), rows: max(rows, 1),
             isCovered: ["1", "true"].contains(xml["hMerge"]) || ["1", "true"].contains(xml["vMerge"])
         )
     }
 
     private func fill(_ style: XMLElement?) -> SlideFill? {
         if let fill = style?.first("a:fill") { return items.context.reader.fill(in: fill) }
-        guard let reference = style?.first("a:fillRef"), let index = reference["idx"].flatMap({ Int($0) }) else {
-            return nil
-        }
+        guard let reference = style?.first("a:fillRef"),
+            let index = reference.whole("idx") else { return nil }
         let reader = items.context.themeReader(items.context.colors.color(in: reference))
         return items.context.theme.fill(index).flatMap { reader.fill($0) }
     }
 
     private func line(_ xml: XMLElement) -> SlideLine? {
         if let line = xml.first("a:ln") { return items.context.reader.line(line) }
-        guard let reference = xml.first("a:lnRef"), let index = reference["idx"].flatMap({ Int($0) }) else {
+        guard let reference = xml.first("a:lnRef"), let index = reference.whole("idx") else {
             return nil
         }
         let reader = items.context.themeReader(items.context.colors.color(in: reference))

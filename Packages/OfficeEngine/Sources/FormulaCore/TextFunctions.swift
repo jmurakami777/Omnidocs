@@ -33,7 +33,7 @@ extension FunctionList {
         }
         list.addText("REPT", 2...2) { arguments in
             let text = try arguments.text(0), count = try arguments.whole(1)
-            guard count >= 0, text.utf16.count * count <= 32_767 else { throw CellError.value }
+            guard (0...32_767).contains(count), text.utf16.count * count <= 32_767 else { throw CellError.value }
             return String(repeating: text, count: count)
         }
         list.addBool("EXACT", 2...2) { try $0.text(0) == $0.text(1) }

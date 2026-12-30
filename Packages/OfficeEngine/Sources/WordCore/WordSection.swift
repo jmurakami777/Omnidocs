@@ -41,7 +41,7 @@ public struct WordSection: Equatable, Sendable {
         header = points(edges, "w:header") ?? header
         footer = points(edges, "w:footer") ?? footer
         hasFirstPage = setup.flag("w:titlePg", attribute: "w:val") == true
-        firstNumber = setup.first("w:pgNumType")?["w:start"].flatMap(Int.init)
+        firstNumber = setup.first("w:pgNumType")?.whole("w:start")
         isContinuous = setup.first("w:type")?["w:val"] == "continuous"
     }
 }

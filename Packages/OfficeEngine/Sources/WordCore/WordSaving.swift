@@ -161,7 +161,7 @@ extension WordFile {
     }
 
     private static func comments(in root: XMLElement) -> Set<Int> {
-        Set(root.descendants("w:commentReference").compactMap { $0["w:id"].flatMap(Int.init) })
+        Set(root.descendants("w:commentReference").compactMap { $0.whole("w:id") })
     }
 
     /// The styles that the file did not have until now.

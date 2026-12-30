@@ -86,7 +86,7 @@ extension SheetObject {
     static let anchors = ["xdr:twoCellAnchor", "xdr:oneCellAnchor", "xdr:absoluteAnchor"]
     private static let pointsForUnit = 1.0 / 12_700
 
-    static func points(_ text: String?) -> Double { (text.flatMap { Double($0) } ?? 0) * pointsForUnit }
+    static func points(_ text: String?) -> Double { (text.flatMap { FileNumber.decimal($0) } ?? 0) * pointsForUnit }
     static func units(_ points: Double) -> String { "\(Int((min(max(points, 0), 1e6) / pointsForUnit).rounded()))" }
 
     fileprivate static func place(_ anchor: XMLElement) -> Place? {
@@ -106,8 +106,9 @@ extension SheetObject {
     }
 
     private static func corner(_ xml: XMLElement?) -> Place.Corner? {
-        guard let row = xml?.first("xdr:row").flatMap({ Int($0.text) }), (0..<CellPosition.rows).contains(row),
-            let column = xml?.first("xdr:col").flatMap({ Int($0.text) }),
+        guard let row = xml?.first("xdr:row").flatMap({ FileNumber.whole($0.text) }),
+            (0..<CellPosition.rows).contains(row),
+            let column = xml?.first("xdr:col").flatMap({ FileNumber.whole($0.text) }),
             (0..<CellPosition.columns).contains(column) else { return nil }
         return Place.Corner(
             cell: CellPosition(row: row, column: column), x: points(xml?.first("xdr:colOff")?.text),

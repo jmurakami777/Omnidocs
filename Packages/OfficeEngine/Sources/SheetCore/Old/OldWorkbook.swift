@@ -23,6 +23,8 @@ extension Workbook {
         var new: [Sheet] = [], room = SheetReader.mostCells
         for entry in globals.sheets where entry.isTable {
             try Task.checkCancellation()
+            // Anywhere else in the file there is no sheet, and many of them would hold the app up for long.
+            guard bytes.number16(entry.place) == OldRecord.Kind.start.rawValue else { throw OfficeError.damaged }
             var old = OldSheet(globals.book, room: room), records = OldRecords(bytes, from: entry.place)
             try old.read(&records)
             room -= old.count
@@ -52,6 +54,7 @@ struct OldGlobals {
         let isFirst: Bool
     }
 
+    private static let mostSheets = 5_000
     private(set) var sheets: [Entry] = []
     private(set) var styles = OldStyles()
     private(set) var date1904 = false
@@ -86,7 +89,9 @@ struct OldGlobals {
             case .sheet:
                 let place = Int(data.number32(0))
                 // One sheet under many names could fill the memory.
-                guard data.count > 6, places.insert(place).inserted else { throw OfficeError.damaged }
+                guard data.count > 6, sheets.count < Self.mostSheets, places.insert(place).inserted else {
+                    throw OfficeError.damaged
+                }
                 let states: [UInt8: Sheet.Visibility] = [1: .hidden, 2: .veryHidden]
                 sheets.append(Entry(
                     place: place, name: try text(from: 6, isLong: false),

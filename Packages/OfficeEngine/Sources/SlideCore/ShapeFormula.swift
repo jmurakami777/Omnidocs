@@ -2,9 +2,11 @@
 import CoreGraphics
 #endif
 import Foundation
+import OOXMLCore
 
 /// Calculates the points of a shape. A shape has numbers that the user can move, and formulas with names.
 struct ShapeFormulas {
+    private static let farthest = 1e12
     private var values: [String: Double]
 
     /// - Parameter size: in 12,700ths of a point, as in the file.
@@ -23,7 +25,7 @@ struct ShapeFormulas {
     }
 
     func value(_ text: Substring) -> Double {
-        values[String(text)] ?? Double(text) ?? 0
+        values[String(text)] ?? FileNumber.decimal(text) ?? 0
     }
 
     func value(_ text: String?) -> Double { value(Substring(text ?? "")) }
@@ -36,7 +38,8 @@ struct ShapeFormulas {
         guard let sign = words.first else { return }
         let numbers = words.dropFirst().map(value) + [0, 0, 0]
         let result = Self.calculate(sign, numbers[0], numbers[1], numbers[2])
-        values[name] = result.isFinite ? result : 0
+        // Beyond this there is no slide, and pictures cannot be drawn with endless numbers.
+        values[name] = result.isFinite ? min(max(result, -Self.farthest), Self.farthest) : 0
     }
 
     private static func calculate(_ sign: Substring, _ x: Double, _ y: Double, _ z: Double) -> Double {

@@ -38,7 +38,7 @@ struct TextLook {
 
     private static func spacing(_ xml: XMLElement?) -> SlideParagraph.Spacing? {
         if let share = Percent.read(xml?.first("a:spcPct")?["val"]) { return .share(share) }
-        return xml?.first("a:spcPts")?["val"].flatMap { Double($0) }.map { .points($0 / 100) }
+        return xml?.first("a:spcPts")?.decimal("val").map { .points($0 / 100) }
     }
 
     private mutating func applyBullet(_ xml: XMLElement, _ reader: LookReader) {
@@ -49,13 +49,13 @@ struct TextLook {
         case "a:buBlip": bullet = .text("•")
         case "a:buAutoNum":
             bullet = .number(xml["type"] ?? "arabicPeriod")
-            firstNumber = xml["startAt"].flatMap { Int($0) } ?? 1
+            firstNumber = min(max(xml.whole("startAt") ?? 1, 1), 32_767)
         case "a:buFont": bulletFont = xml["typeface"].map(theme.font)
         case "a:buFontTx": bulletFont = nil
         case "a:buClr": bulletColor = reader.colors.color(in: xml)
         case "a:buClrTx": bulletColor = nil
         case "a:buSzPct": bulletSize = .share(Percent.read(xml["val"]) ?? 1)
-        case "a:buSzPts": bulletSize = xml["val"].flatMap { Double($0) }.map { .points($0 / 100) } ?? bulletSize
+        case "a:buSzPts": bulletSize = xml.decimal("val").map { .points($0 / 100) } ?? bulletSize
         case "a:buSzTx": bulletSize = .share(1)
         default: break
         }
@@ -95,13 +95,13 @@ struct TextLook {
     static func apply(_ xml: XMLElement?, to run: inout SlideRunLook, _ theme: SlideTheme, _ reader: LookReader) {
         guard let xml else { return }
         func flag(_ name: String) -> Bool? { xml[name].map { ["1", "true"].contains($0) } }
-        run.size = xml["sz"].flatMap { Double($0) }.map { $0 / 100 } ?? run.size
+        run.size = xml.decimal("sz").map { min(max($0 / 100, 1), 4_000) } ?? run.size
         run.isBold = flag("b") ?? run.isBold
         run.isItalic = flag("i") ?? run.isItalic
         run.isUnderlined = xml["u"].map { $0 != "none" } ?? run.isUnderlined
         run.isStruck = xml["strike"].map { $0 != "noStrike" } ?? run.isStruck
         run.baseline = Percent.read(xml["baseline"]) ?? run.baseline
-        run.spacing = xml["spc"].flatMap { Double($0) }.map { $0 / 100 } ?? run.spacing
+        run.spacing = xml.decimal("spc").map { $0 / 100 } ?? run.spacing
         run.capitals = xml["cap"].flatMap(SlideRunLook.Capitals.init) ?? run.capitals
         switch reader.fill(in: xml) {
         case .color(let color): run.color = color

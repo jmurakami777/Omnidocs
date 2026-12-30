@@ -63,7 +63,7 @@ public struct WordParagraphStyle: Equatable, Identifiable, Sendable {
 
 extension WordStyles.Style {
     var heading: Int? {
-        let level = element.at("w:pPr", "w:outlineLvl")?["w:val"].flatMap(Int.init)
+        let level = element.at("w:pPr", "w:outlineLvl")?.whole("w:val")
         return WordStyles.heading(name) ?? level.flatMap { $0 < 9 ? $0 + 1 : nil }
     }
 

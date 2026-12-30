@@ -73,6 +73,7 @@ extension FunctionList {
         var sum = 0.0
         // Below the shortest one everything is 0.
         let rows = blocks.map(\.usedRows).min() ?? 0, columns = blocks.map(\.usedColumns).min() ?? 0
+        guard rows * columns <= Calculator.largestTable else { throw CellError.number }
         for row in 0..<rows {
             for column in 0..<columns {
                 var product = 1.0

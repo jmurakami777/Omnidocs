@@ -40,9 +40,14 @@ struct FormulaInputs {
             add(left, sheet, cell, source, depth: depth)
             add(right, sheet, cell, source, depth: depth)
             areas = before + areas + Self.hulls(of: areas)
-        case .pair(_, let left, let right):
-            add(left, sheet, cell, source, depth: depth)
-            add(right, sheet, cell, source, depth: depth)
+        case .pair:
+            // A long sum has one level for each sign.
+            var rest = formula
+            while case .pair(let sign, let left, let right) = rest, sign != .range {
+                add(right, sheet, cell, source, depth: depth)
+                rest = left
+            }
+            add(rest, sheet, cell, source, depth: depth)
         case .call(let name, let arguments):
             if Self.volatile.contains(name) { isVolatile = true }
             if name == "SUBTOTAL" { needsHiddenRows = true }

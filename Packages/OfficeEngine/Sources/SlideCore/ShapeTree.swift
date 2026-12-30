@@ -9,7 +9,7 @@ enum ShapeTree {
         shape.elements.first { $0.name.hasPrefix("p:nv") }?.first("p:cNvPr")
     }
 
-    static func id(_ shape: XMLElement) -> Int? { details(shape)?["id"].flatMap { Int($0) } }
+    static func id(_ shape: XMLElement) -> Int? { details(shape)?.whole("id") }
 
     /// The shape itself, or the pair of a new and an old shape that belong together.
     static func holds(_ xml: XMLElement, _ id: Int) -> Bool {
@@ -64,7 +64,7 @@ enum ShapeTree {
 enum ShapeNumbers {
     static func unique(_ slide: XMLElement) -> XMLElement {
         guard let tree = slide.at("p:cSld", "p:spTree") else { return slide }
-        var used: Set<Int> = [], next = (ShapeTree.numbers(in: tree).max() ?? 0) + 1
+        var used: Set<Int> = [], next = FileNumber.next(after: ShapeTree.numbers(in: tree))
         let new = unique(tree, &used, &next)
         return new == tree ? slide : slide.changing("p:cSld") { $0.setting(new) }
     }

@@ -50,7 +50,8 @@ public struct SheetFilter: Hashable, Sendable {
         self.table = table
         conditions = [:]
         for column in xml.all("filterColumn") {
-            guard let number = column["colId"].flatMap({ Int($0) }) else { continue }
+            guard let number = column.whole("colId"),
+                (0..<range.columns.count).contains(number) else { continue }
             conditions[range.columns.lowerBound + number] = Self.condition(column)
         }
     }

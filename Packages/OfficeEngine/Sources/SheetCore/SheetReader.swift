@@ -13,6 +13,8 @@ struct SheetReader {
     private var grid = CellGrid()
     /// Formulas that many cells share. Only the first one of them has the text.
     private var shared: [String: (text: String, cell: CellPosition)] = [:]
+    /// How many letters the copies of shared formulas may still have, all together.
+    private var roomForFormulas = 100_000_000
     private var looks: [[XMLAttribute]: [XMLAttribute]] = [:]
 
     /// - Parameters:
@@ -30,6 +32,8 @@ struct SheetReader {
             return (root, reader.grid)
         } catch let error as OfficeError {
             throw error
+        } catch let error as XMLError {
+            throw OfficeError(error)
         } catch {
             throw .damaged
         }
@@ -71,7 +75,8 @@ struct SheetReader {
         while let token = try scanner.next() {
             switch token {
             case .start("row", let attributes, let isEmpty):
-                let number = attributes.first { $0.name == "r" }.flatMap { Int($0.value) }.map { $0 - 1 } ?? next
+                let number = attributes.first { $0.name == "r" }
+                    .flatMap { FileNumber.whole($0.value) }.map { $0 - 1 } ?? next
                 guard (0..<CellPosition.rows).contains(number) else { throw OfficeError.damaged }
                 next = number + 1
                 var row = Row()
@@ -96,27 +101,27 @@ struct SheetReader {
     }
 
     private mutating func readCells(row: Int) throws -> [Cell] {
-        var cells: [Cell] = []
+        var cells: [Cell] = [], isInOrder = true
         while let token = try scanner.next() {
             switch token {
             case .start("c", let attributes, let isEmpty):
-                let cell = try readCell(row, (cells.last?.column ?? -1) + 1, attributes, isEmpty)
+                let last = cells.last?.column ?? -1, cell = try readCell(row, last + 1, attributes, isEmpty)
                 room -= 1
                 guard room >= 0 else { throw OfficeError.tooLarge }
-                if let last = cells.last, last.column >= cell.column {
-                    // In no order, or twice.
-                    cells.removeAll { $0.column == cell.column }
-                    cells.insert(cell, at: cells.firstIndex { $0.column > cell.column } ?? cells.count)
-                } else {
-                    cells.append(cell)
-                }
+                if cell.column <= last { isInOrder = false }
+                cells.append(cell)
             case .start(let name, let attributes, isEmpty: false):
                 _ = try XMLElement(rest: &scanner, name: name, attributes)
-            case .end: return cells
+            case .end: return isInOrder ? cells : Self.sorted(cells)
             default: break
             }
         }
         return cells
+    }
+
+    /// Of two cells in the same place the last one counts.
+    private static func sorted(_ cells: [Cell]) -> [Cell] {
+        Dictionary(cells.map { ($0.column, $0) }) { $1 }.values.sorted { $0.column < $1.column }
     }
 
     // MARK: Cells
@@ -130,7 +135,7 @@ struct SheetReader {
             case "r":
                 guard let place = CellPosition(attribute.value) else { throw OfficeError.damaged }
                 cell.column = place.column
-            case "s": cell.look = max(0, Int(attribute.value) ?? 0)
+            case "s": cell.look = max(0, FileNumber.whole(attribute.value) ?? 0)
             case "t": type = attribute.value
             default: others.append(attribute)
             }
@@ -145,7 +150,7 @@ struct SheetReader {
             if name == "v" || name == "f" {
                 let content = isEmpty ? "" : try readText()
                 if name == "v" { text = content } else {
-                    cell.formula = formula(content, attributes, CellPosition(row: row, column: cell.column))
+                    cell.formula = try formula(content, attributes, CellPosition(row: row, column: cell.column))
                 }
                 continue
             }
@@ -196,7 +201,9 @@ struct SheetReader {
         if !isPlain { cell.sharedText = texts.add(XMLElement("si", element.attributes, element.children)) }
     }
 
-    private mutating func formula(_ text: String, _ attributes: [XMLAttribute], _ cell: CellPosition) -> CellFormula {
+    private mutating func formula(
+        _ text: String, _ attributes: [XMLAttribute], _ cell: CellPosition
+    ) throws(OfficeError) -> CellFormula {
         func value(_ name: String) -> String? { attributes.first { $0.name == name }?.value }
         let type = value("t"), hidden = ["t", "ref", "si"]
         let others = attributes.filter { !hidden.contains($0.name) }
@@ -208,6 +215,8 @@ struct SheetReader {
                 return CellFormula(text, attributes: others)
             }
             guard let first = shared[number] else { return CellFormula("", attributes: others) }
+            roomForFormulas -= first.text.utf8.count
+            guard roomForFormulas >= 0 else { throw .tooLarge }
             let rows = cell.row - first.cell.row, columns = cell.column - first.cell.column
             let text = FormulaText.changed(first.text, in: "", by: .copied(rows: rows, columns: columns))
             return CellFormula(text, attributes: others)

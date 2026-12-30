@@ -20,7 +20,8 @@ extension Sheet {
     public static let highestRow = 409.0
 
     private static func points(forWidth width: Double) -> Double {
-        ((256 * width + (128 / digit).rounded(.down)) / 256 * digit).rounded(.down) * pointsForDot
+        let points = ((256 * width + (128 / digit).rounded(.down)) / 256 * digit).rounded(.down) * pointsForDot
+        return min(max(points, 0), widestColumn)
     }
 
     private static func width(forPoints points: Double) -> Double {
@@ -29,33 +30,41 @@ extension Sheet {
 
     public var standardColumnWidth: Double {
         let format = root.first("sheetFormatPr")
-        if let width = format?["defaultColWidth"].flatMap({ Double($0) }) { return Self.points(forWidth: width) }
-        let digits = format?["baseColWidth"].flatMap { Double($0) } ?? 8
+        if let width = format?.decimal("defaultColWidth") {
+            return Self.points(forWidth: width)
+        }
+        let digits = format?.decimal("baseColWidth") ?? 8
         // Excel rounds up to 8 dots.
-        return ((digits * Self.digit + 5) / 8).rounded(.up) * 8 * Self.pointsForDot
+        let points = ((digits * Self.digit + 5) / 8).rounded(.up) * 8 * Self.pointsForDot
+        return min(max(points, 0), Self.widestColumn)
     }
 
     public var standardRowHeight: Double {
         let format = root.first("sheetFormatPr")
         if format?["zeroHeight"] == "1" { return 0 }
-        return format?["defaultRowHeight"].flatMap { Double($0) } ?? 15
+        return Self.height(format?["defaultRowHeight"]) ?? 15
+    }
+
+    private static func height(_ text: String?) -> Double? {
+        text.flatMap { FileNumber.decimal($0) }.map { min(max($0, 0), highestRow) }
     }
 
     /// Only columns that are not as usual, from left to right.
     public var columnRuns: [ColumnRun] {
         (root.first("cols")?.all("col") ?? []).compactMap { column in
-            guard let first = column["min"].flatMap({ Int($0) }), let last = column["max"].flatMap({ Int($0) }),
+            guard let first = column.whole("min"),
+                let last = column.whole("max"),
                 first > 0, first <= last, last <= CellPosition.columns else { return nil }
-            let width = column["width"].flatMap { Double($0) }.map(Self.points) ?? standardColumnWidth
+            let width = column.decimal("width").map(Self.points) ?? standardColumnWidth
             return ColumnRun(
                 columns: first - 1...last - 1, width: width, isHidden: column["hidden"] == "1" || width == 0,
-                look: column["style"].flatMap { Int($0) } ?? 0
+                look: column.whole("style") ?? 0
             )
         }
     }
 
     /// Nil: as usual.
-    public func height(of row: Row) -> Double? { row[attribute: "ht"].flatMap { Double($0) } }
+    public func height(of row: Row) -> Double? { Self.height(row[attribute: "ht"]) }
     public func isHidden(_ row: Row) -> Bool { ["1", "true"].contains(row[attribute: "hidden"]) }
     public func isHidden(row: Int) -> Bool { grid[row: row].map(isHidden) ?? false }
 
@@ -67,7 +76,7 @@ extension Sheet {
 
     /// The look of all cells of a row that are not there. Nil: as their column.
     public func look(of row: Row) -> Int? {
-        row[attribute: "customFormat"] == "1" ? row[attribute: "s"].flatMap { Int($0) } : nil
+        row[attribute: "customFormat"] == "1" ? row[attribute: "s"].flatMap { FileNumber.whole($0) } : nil
     }
 
     /// The look of a cell, also of one that is not there.
@@ -98,7 +107,7 @@ extension Sheet {
         let standard = Self.width(forPoints: standardColumnWidth)
         changeColumns(columns) { column in
             column["hidden"] = nil
-            if column["width"].flatMap({ Double($0) }) == 0 { column["width"] = "\(standard)" }
+            if column.decimal("width") == 0 { column["width"] = "\(standard)" }
         }
     }
 
@@ -116,7 +125,7 @@ extension Sheet {
             new.append((first, element))
         }
         for old in root.first("cols")?.all("col") ?? [] {
-            guard let first = old["min"].flatMap({ Int($0) }), let last = old["max"].flatMap({ Int($0) }) else {
+            guard let first = old.whole("min"), let last = old.whole("max") else {
                 continue
             }
             let start = max(first, wanted.lowerBound), end = min(last, wanted.upperBound)

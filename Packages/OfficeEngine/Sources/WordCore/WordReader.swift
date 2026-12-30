@@ -51,7 +51,7 @@ struct WordReader {
 
     /// Between two paragraphs. The words of the comment are in the paragraphs.
     private mutating func follow(comment element: XMLElement) {
-        guard let id = element["w:id"].flatMap(Int.init), context.comments.contains(id) else { return }
+        guard let id = element.whole("w:id"), context.comments.contains(id) else { return }
         if element.name == "w:commentRangeStart" { open.append(id) }
         if element.name == "w:commentRangeEnd" { open.removeAll { $0 == id } }
     }
@@ -156,7 +156,7 @@ struct WordReader {
         for cell in element.elements.flatMap({ $0.name == "w:sdt" ? $0.first("w:sdtContent")?.elements ?? [] : [$0] })
         where cell.name == "w:tc" {
             let properties = cell.first("w:tcPr")
-            let span = min(max(1, properties?.first("w:gridSpan")?["w:val"].flatMap(Int.init) ?? 1), 63)
+            let span = min(max(1, properties?.first("w:gridSpan")?.whole("w:val") ?? 1), 63)
             let merge = properties?.first("w:vMerge").map { $0["w:val"] ?? "continue" }
             let range = column..<column + span
             column += span
@@ -180,7 +180,7 @@ struct WordReader {
     }
 
     private static func gap(_ name: String, in row: XMLElement) -> Int {
-        min(max(0, row.at("w:trPr", name)?["w:val"].flatMap(Int.init) ?? 0), 62)
+        min(max(0, row.at("w:trPr", name)?.whole("w:val") ?? 0), 62)
     }
 }
 

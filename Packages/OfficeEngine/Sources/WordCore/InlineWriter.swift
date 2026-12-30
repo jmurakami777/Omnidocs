@@ -262,8 +262,8 @@ enum PictureXML {
     static func resized(_ element: XMLElement, width: Int, height: Int) -> XMLElement {
         var copy = element
         // Only the picture itself, not what else a group may contain.
-        if ["wp:extent", "a:ext"].contains(copy.name), let oldWidth = copy["cx"].flatMap(Int.init),
-           let oldHeight = copy["cy"].flatMap(Int.init) {
+        if ["wp:extent", "a:ext"].contains(copy.name), let oldWidth = copy.whole("cx"),
+           let oldHeight = copy.whole("cy") {
             if abs(oldWidth - width) > 6_350 { copy["cx"] = String(width) }
             if abs(oldHeight - height) > 6_350 { copy["cy"] = String(height) }
             return copy

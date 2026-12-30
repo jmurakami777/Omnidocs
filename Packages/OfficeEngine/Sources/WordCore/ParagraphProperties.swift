@@ -33,11 +33,11 @@ extension WordLayout {
         if let numbers = properties.first("w:numPr") {
             // Number 0 takes a paragraph out of the list of its style.
             list = numbers.first("w:numId")?["w:val"].map { $0 == "0" ? "" : $0 }
-            level = numbers.first("w:ilvl")?["w:val"].flatMap(Int.init)
+            level = numbers.first("w:ilvl")?.whole("w:val")
         }
     }
 
-    private static func twips(_ points: Double?) -> String? { points.map { String(Int(($0 * 20).rounded())) } }
+    private static func twips(_ points: Double?) -> String? { points.map { FileNumber.text($0 * 20) } }
 
     private static func alignment(_ value: String) -> Alignment? {
         switch value {
@@ -95,7 +95,7 @@ extension WordLayout {
                 spacing["w:afterLines"] = nil
             }
             if lineHeight != old.lineHeight {
-                spacing["w:line"] = lineHeight.map { String(Int(($0 * 240).rounded())) }
+                spacing["w:line"] = lineHeight.map { FileNumber.text($0 * 240) }
                 spacing["w:lineRule"] = lineHeight == nil ? nil : "auto"
             }
             return spacing.attributes.isEmpty ? nil : spacing
