@@ -15,7 +15,7 @@ public enum FormulaTyping {
     }
 
     /// Every function that the app can calculate, from A to Z.
-    public static let functions = (Array(FunctionList.all.keys) + ChoiceFunctions.all.keys).sorted()
+    public static let functions: [String] = (Array(FunctionList.all.keys) + ChoiceFunctions.all.keys).sorted()
 
     public static func isFormula(_ text: String) -> Bool { text.hasPrefix("=") }
 

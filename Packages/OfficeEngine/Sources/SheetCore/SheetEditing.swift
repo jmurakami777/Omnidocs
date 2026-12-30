@@ -48,6 +48,14 @@ extension Workbook {
         sheets[index].arrays.removeAll { $0 == CellRange(cell) }
     }
 
+    /// Finds out at once whether a text can be typed, without changing anything.
+    public func check(_ text: String, for cell: CellPosition, of id: Int) throws(SheetProblem) {
+        guard let sheet = sheet(id) else { return }
+        let cell = sheet.merges.first { $0.contains(cell) }?.start ?? cell
+        try demandFree([CellRange(cell)], in: sheet)
+        _ = try Self.content(of: text, format: styles[look: sheet.look(at: cell)].format, date1904: date1904)
+    }
+
     /// What a typed text means in a cell with this format.
     static func content(
         of text: String, format: NumberFormat, date1904: Bool

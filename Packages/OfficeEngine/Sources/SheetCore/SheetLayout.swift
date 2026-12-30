@@ -10,7 +10,7 @@ extension Sheet {
         public var width: Double
         public var isHidden: Bool
         /// The look of cells that are not there.
-        var look: Int
+        public internal(set) var look: Int
     }
 
     /// The width of a digit in the usual font, in the dots that Excel counts with.
@@ -65,11 +65,16 @@ extension Sheet {
         return filters.filter { $0.first("filterColumn") != nil }.compactMap { $0["ref"].flatMap { CellRange($0) } }
     }
 
+    /// The look of all cells of a row that are not there. Nil: as their column.
+    public func look(of row: Row) -> Int? {
+        row[attribute: "customFormat"] == "1" ? row[attribute: "s"].flatMap { Int($0) } : nil
+    }
+
     /// The look of a cell, also of one that is not there.
     public func look(at cell: CellPosition) -> Int {
         let row = grid[row: cell.row]
         if let found = row?[cell.column] { return found.look }
-        if row?[attribute: "customFormat"] == "1", let look = row?[attribute: "s"].flatMap({ Int($0) }) { return look }
+        if let look = row.flatMap(look(of:)) { return look }
         return columnRuns.first { $0.columns.contains(cell.column) }?.look ?? 0
     }
 
