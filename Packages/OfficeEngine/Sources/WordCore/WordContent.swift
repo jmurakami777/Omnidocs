@@ -44,6 +44,8 @@ public struct WordLayout: Equatable, Sendable {
     public var list: String?
     public var level: Int?
     public var startsPage: Bool?
+    /// The look of text that somebody writes into it when it is empty.
+    public var text: WordTextStyle?
 
     public init(style: String? = nil) {
         self.style = style

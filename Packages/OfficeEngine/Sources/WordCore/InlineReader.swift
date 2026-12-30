@@ -118,6 +118,14 @@ struct InlineReader {
         }
     }
 
+    /// The look of the end of a paragraph. Text that somebody writes into an empty one gets it.
+    mutating func look(ofEmpty properties: XMLElement?) -> WordTextStyle? {
+        guard let look = properties?.first("w:rPr")?.withoutTrackedMarks, !look.children.isEmpty else { return nil }
+        var style = style(of: XMLElement("w:r", [:], [look]), link: nil)
+        style.comments = []
+        return style
+    }
+
     private mutating func style(of run: XMLElement?, link: WordLink?) -> WordTextStyle {
         let properties = run?.first("w:rPr")
         var style = WordTextStyle(properties, fonts: context.fonts)
@@ -146,6 +154,11 @@ struct InlineReader {
 }
 
 extension XMLElement {
+    /// The end of a paragraph can be marked as inserted or deleted. Text has other elements for that.
+    static let trackedMarks = ["w:ins", "w:del", "w:moveFrom", "w:moveTo"]
+
+    var withoutTrackedMarks: XMLElement { Self.trackedMarks.reduce(self) { $0.removing($1) } }
+
     /// Spaces at both ends only count when the file says so.
     fileprivate var writtenText: String {
         let text = text.replacing(/[\n\r]/, with: " ")

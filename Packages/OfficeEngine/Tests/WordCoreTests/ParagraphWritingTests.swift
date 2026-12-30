@@ -97,8 +97,9 @@ struct ParagraphWritingTests {
     /// One paragraph becomes two: the bookmark stays with its words, the end of the section at the end.
     @Test func splitsAParagraph() throws {
         let file = try TestWord.file("""
-        <w:p w14:paraId="1A" w:rsidR="0B"><w:pPr><w:jc w:val="right"/><w:sectPr/></w:pPr><w:r><w:t>one </w:t></w:r>\
-        <w:bookmarkStart w:id="4" w:name="two"/><w:r><w:t>two</w:t></w:r><w:bookmarkEnd w:id="4"/>\
+        <w:p w14:paraId="1A" w:rsidR="0B"><w:pPr><w:jc w:val="right"/><w:sectPr/></w:pPr>\
+        <w:r><w:t xml:space="preserve">one </w:t></w:r><w:bookmarkStart w:id="4" w:name="two"/>\
+        <w:r><w:t>two</w:t></w:r><w:bookmarkEnd w:id="4"/>\
         <w:r><w:t xml:space="preserve"> three</w:t></w:r></w:p>
         """)
         let body = try TestWord.body(file) { blocks in
@@ -133,11 +134,41 @@ struct ParagraphWritingTests {
         }
         for (name, attribute) in [("w:bookmarkStart", "w:id"), ("wp:docPr", "id"), ("w:footnoteReference", "w:id")] {
             let numbers = new.body.root.descendants(name).map { $0[attribute] }
-            // Word writes a text box twice, the second time for old programs.
             #expect(numbers.count == Set(numbers).count, "\(name)")
         }
         #expect(new.body.root.descendants("w:sectPr").count == file.body.root.descendants("w:sectPr").count)
         #expect(new.body.root.descendants("a:blip").count == 2)
+    }
+
+    /// Text that somebody writes into an empty paragraph looks like the end of that paragraph.
+    @Test func keepsTheLookOfEmptyParagraphs() throws {
+        let file = try TestWord.file("""
+        <w:p><w:pPr><w:jc w:val="center"/><w:rPr><w:ins w:id="1" w:author="A"/><w:b/><w:sz w:val="28"/>\
+        <w:lang w:val="ru-RU"/></w:rPr></w:pPr></w:p><w:p/>
+        """)
+        guard case .paragraph(var paragraph) = file.body.blocks[0],
+              case .paragraph(let plain) = file.body.blocks[1] else { throw OfficeError.damaged }
+        let look = try #require(paragraph.layout.text)
+        #expect(look.isBold == true && look.size == 14 && look.look != nil && plain.layout.text == nil)
+        paragraph.inlines = [.text("a", look)]
+        let properties = #"<w:b/><w:sz w:val="28"/><w:lang w:val="ru-RU"/></w:rPr>"#
+        #expect(try TestWord.body(file) { $0 = [.paragraph(paragraph)] } == """
+        <w:p><w:pPr><w:jc w:val="center"/><w:rPr><w:ins w:id="1" w:author="A"/>\(properties)</w:pPr>\
+        <w:r><w:rPr>\(properties)<w:t xml:space="preserve">a</w:t></w:r></w:p>
+        """)
+        var large = plain
+        large.layout.text = WordTextStyle()
+        large.layout.text?.size = 20
+        #expect(try TestWord.body(file) { $0 = [.paragraph(large)] } == """
+        <w:p><w:pPr><w:rPr><w:sz w:val="40"/><w:szCs w:val="40"/></w:rPr></w:pPr></w:p>
+        """)
+        // Back to the style.
+        paragraph.layout.text = WordTextStyle()
+        paragraph.inlines = []
+        #expect(try TestWord.body(file) { $0 = [.paragraph(paragraph)] } == """
+        <w:p><w:pPr><w:jc w:val="center"/><w:rPr><w:ins w:id="1" w:author="A"/><w:lang w:val="ru-RU"/></w:rPr>\
+        </w:pPr></w:p>
+        """)
     }
 
     /// The beginning of a bookmark, or of the contents, has been deleted. Its end must go as well.

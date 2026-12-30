@@ -117,7 +117,10 @@ struct WordWriter {
         _ paragraph: WordParagraph, original: XMLElement?, anchors: [WordSources.Anchor]
     ) -> XMLElement {
         let step = plan.step()
-        let properties = paragraph.layout.applied(to: original?.first("w:pPr")) { numbering.number(of: $0) }
+        let properties = setting(
+            lookOfEmpty: paragraph.layout.text,
+            in: paragraph.layout.applied(to: original?.first("w:pPr")) { numbering.number(of: $0) }
+        )
         let content = inline.write(paragraph.inlines, anchors: anchors, starts: step.starts, ends: step.ends)
         return XMLElement(
             "w:p", original?.attributes ?? [],
@@ -125,11 +128,25 @@ struct WordWriter {
         )
     }
 
+    private func setting(lookOfEmpty style: WordTextStyle?, in properties: XMLElement) -> XMLElement {
+        guard let style else { return properties }
+        let mark = properties.first("w:rPr"), old = mark?.withoutTrackedMarks
+        let new = style.applied(to: style.look.map { sources.looks[$0] } ?? old, fonts: inline.shared.styles.fonts)
+        if new == old ?? XMLElement("w:rPr") { return properties }
+        let tracked = mark?.elements.filter { XMLElement.trackedMarks.contains($0.name) } ?? []
+        let look = XMLElement("w:rPr", mark?.attributes ?? [], tracked.map(XMLNode.element) + new.children)
+        return look.children.isEmpty
+            ? properties.removing("w:rPr") : properties.setting(look, order: WordLayout.order)
+    }
+
     // MARK: Unchanged elements
 
     /// Only comments can begin and end somewhere else now.
     mutating func unchanged(_ source: Int) -> XMLElement {
         let step = plan.step(), block = sources.blocks[source]
+        // Whatever else has one of these numbers is a copy.
+        used.formUnion(block.inside)
+        inline.shared.used.formUnion(block.things)
         let oldStarts = Set(block.comments.starts), oldEnds = Set(block.comments.ends)
         var element = strip(block.element)
         if step.starts == oldStarts, step.ends == oldEnds { return element }

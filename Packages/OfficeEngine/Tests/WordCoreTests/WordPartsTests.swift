@@ -100,8 +100,9 @@ struct WordPartsTests {
             blocks = [.paragraph(paragraph)]
         }
         #expect(body == """
-        <w:commentRangeStart w:id="0"/><w:p><w:r><w:t xml:space="preserve">ab</w:t></w:r>\
-        <w:commentRangeEnd w:id="0"/><w:r><w:commentReference w:id="0"/></w:r></w:p>
+        <w:commentRangeStart w:id="0"/><w:p><w:r><w:t xml:space="preserve">a</w:t></w:r>\
+        <w:commentRangeEnd w:id="0"/><w:r><w:commentReference w:id="0"/></w:r>\
+        <w:r><w:t xml:space="preserve">b</w:t></w:r></w:p>
         """)
     }
 
@@ -175,8 +176,8 @@ struct WordPartsTests {
             }
             blocks[place] = .paragraph(paragraph)
         }
-        let drawing = try #require(new.body.root.descendants("pic:pic").first)
-        #expect(drawing.descendants("a:ext").first?["cx"] == "2540000")
+        let shape = try #require(new.body.root.descendants("pic:spPr").first)
+        #expect(shape.at("a:xfrm", "a:ext")?["cx"] == "2540000")
         #expect(new.body.root.descendants("wp:extent").first?["cy"] == "1270000")
     }
 

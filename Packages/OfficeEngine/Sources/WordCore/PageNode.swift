@@ -22,6 +22,8 @@ struct PageNode: Codable, Equatable, Sendable {
         var list: String?
         var level: Int?
         var page: Bool?
+        /// The look of text that somebody writes into it when it is empty.
+        var text: [Mark]?
         /// The number of the section that ends here. Only for the screen.
         var section: Int?
         // Cells
@@ -108,7 +110,7 @@ extension PageNode {
         }
     }
 
-    private static func marks(of style: WordTextStyle) -> [Mark]? {
+    fileprivate static func marks(of style: WordTextStyle) -> [Mark]? {
         var marks: [Mark] = []
         func add(_ type: String, _ attributes: MarkAttributes?) {
             if let attributes { marks.append(Mark(type: type, attrs: attributes)) }
@@ -135,7 +137,8 @@ extension PageNode.Attributes {
         self.init(
             source: paragraph.source, style: layout.style, align: layout.alignment, line: layout.lineHeight,
             before: layout.before, after: layout.after, indent: layout.indent, first: layout.firstLine,
-            list: layout.list, level: layout.level, page: layout.startsPage
+            list: layout.list, level: layout.level, page: layout.startsPage,
+            text: layout.text.map { PageNode.marks(of: $0) ?? [] }
         )
     }
 
@@ -208,6 +211,7 @@ extension WordLayout {
         list = attributes.list
         level = attributes.level
         startsPage = attributes.page
+        text = attributes.text.map(WordTextStyle.init)
     }
 }
 

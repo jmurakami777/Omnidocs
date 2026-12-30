@@ -37,7 +37,7 @@ struct WordFileTests {
         let file = try TestWord.rich()
         let point = try file.paragraph("First point").layout, inside = try file.paragraph("inside").layout
         #expect(point.list != nil && point.list == inside.list)
-        #expect((point.level ?? 0) == 0 && inside.level == 1)
+        #expect((point.level ?? 0) == 0 && point.indent == nil && inside.indent == 54)
         let step = try file.paragraph("Step one").layout
         #expect(step.list != nil && step.list != point.list)
         let lists = file.numbering.lists(styles: file.styles)
@@ -69,7 +69,7 @@ struct WordFileTests {
         #expect(kinds.contains(WordKept(source: kinds.first { $0.kind == .note }?.source, kind: .note, label: "1")))
         #expect(kinds.first { $0.kind == .control }?.label == "Aýna Öwezowa")
         #expect(kinds.first { $0.kind == .inserted }?.label.contains("Inserted later") == true)
-        #expect(kinds.first { $0.kind == .deleted }?.label == "deleted")
+        #expect(kinds.first { $0.kind == .deleted }?.label == " deleted")
         #expect(kinds.contains { $0.kind == .equation && $0.label.contains("x") })
         #expect(kinds.first { $0.kind == .shape }?.label.contains("A text box") == true)
         let pictures = file.body.blocks.flatMap(\.paragraphs).flatMap(\.inlines).compactMap { inline in

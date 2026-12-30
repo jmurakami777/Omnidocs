@@ -73,6 +73,9 @@ extension WordStory {
     private func checked(_ paragraph: WordParagraph) -> WordParagraph {
         var paragraph = paragraph
         if !isKnown(paragraph.source, ["w:p"]) { paragraph.source = nil }
+        if paragraph.layout.text?.look.map(sources.looks.indices.contains) == false {
+            paragraph.layout.text?.look = nil
+        }
         paragraph.inlines = paragraph.inlines.compactMap { inline in
             var inline = inline
             if inline.style.look.map(sources.looks.indices.contains) == false { inline.style.look = nil }
@@ -99,6 +102,7 @@ extension WordBlock {
         switch self {
         case .paragraph(var paragraph):
             paragraph.source = nil
+            paragraph.layout.text?.look = nil
             paragraph.inlines = paragraph.inlines.map { inline in
                 var inline = inline
                 inline.style.look = nil

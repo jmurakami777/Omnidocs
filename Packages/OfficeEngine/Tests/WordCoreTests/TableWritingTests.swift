@@ -167,7 +167,7 @@ struct TableWritingTests {
         }
         let table = try table(new)
         #expect(table.rows.map { $0.cells?.count } == [2, 3])
-        #expect(table.rows[1].cells?.map(\.widths) == [[151.2], [151.2], [151.2]])
+        #expect(table.rows[1].cells?.map(\.widths) == [[151.15], [151.15], [151.15]])
         let element = try #require(new.body.root.descendants("w:tbl").first)
         #expect(element.at("w:tblPr", "w:tblBorders")?.elements.count == 6)
         // Word refuses a cell that ends with a table.

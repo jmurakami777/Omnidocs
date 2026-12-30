@@ -67,6 +67,7 @@ struct WordReader {
                 let (blocks, trailing) = blocks(in: content)
                 if !blocks.isEmpty, trailing.isEmpty {
                     sources.blocks[source].comments = comments(from: first)
+                    sources.close(source)
                     return .group(source: source, blocks: blocks)
                 }
             }
@@ -83,10 +84,13 @@ struct WordReader {
         let source = sources.add(element)
         var reader = InlineReader(context: context, sources: sources, open: open, notes: notes)
         reader.read(element)
+        let properties = element.first("w:pPr")
+        var layout = WordLayout(properties)
+        layout.text = reader.look(ofEmpty: properties)
         sources = reader.sources
+        sources.close(source)
         open = reader.open
         notes = reader.notes
-        let properties = element.first("w:pPr")
         if properties?.first("w:sectPr") != nil { sources.sections[source] = sources.sections.count }
         sources.blocks[source].comments = reader.comments
         sources.blocks[source].css = styles.css(ofDirect: properties)
@@ -94,7 +98,7 @@ struct WordReader {
             sources.blocks[source].anchors = reader.anchors
             sources.blocks[source].units = reader.inlines.flatMap(\.units)
         }
-        return WordParagraph(source: source, layout: WordLayout(properties), inlines: reader.inlines)
+        return WordParagraph(source: source, layout: layout, inlines: reader.inlines)
     }
 
     /// Of all blocks with this number or a higher one.
@@ -123,6 +127,7 @@ struct WordReader {
         }
         sources.blocks[source].css = look.css
         sources.blocks[source].comments = comments(from: first)
+        sources.close(source)
         return WordTable(source: source, rows: rows)
     }
 
@@ -147,6 +152,7 @@ struct WordReader {
             sources.blocks[number].css = look.css(ofCell: properties)
             let own = range.compactMap { widths.indices.contains($0) ? widths[$0] : nil }
             let blocks = blocks(in: cell).0
+            sources.close(number)
             cells.append(WordCell(
                 source: number, columns: span, widths: own.count == span ? own : [],
                 blocks: blocks.isEmpty ? [.paragraph(WordParagraph())] : blocks
@@ -155,6 +161,7 @@ struct WordReader {
         let rest = Self.gap("w:gridAfter", in: element)
         if rest > 0 { cells.append(.gap(rest)) }
         sources.blocks[source].comments = comments(from: first)
+        sources.close(source)
         return WordRow(source: source, cells: cells)
     }
 

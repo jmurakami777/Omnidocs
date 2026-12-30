@@ -36,6 +36,10 @@ struct WordSources: Sendable {
         var css: String?
         /// Of a row: its cells without what is in them.
         var cells: [WordCell]?
+        /// The numbers of all blocks inside of this one.
+        var inside: Range<Int>
+        /// The numbers of all pictures and other things inside.
+        var things: Range<Int>
     }
 
     var blocks: [Block] = []
@@ -52,8 +56,17 @@ struct WordSources: Sendable {
     private(set) var links: [XMLElement] = []
 
     mutating func add(_ block: XMLElement) -> Int {
-        blocks.append(Block(element: block))
-        return blocks.count - 1
+        let number = blocks.count
+        blocks.append(Block(
+            element: block, inside: number + 1..<number + 1, things: inlines.count..<inlines.count
+        ))
+        return number
+    }
+
+    /// Everything that was added after a block belongs to it.
+    mutating func close(_ block: Int) {
+        blocks[block].inside = block + 1..<blocks.count
+        blocks[block].things = blocks[block].things.lowerBound..<inlines.count
     }
 
     mutating func add(look: XMLElement) -> Int {
