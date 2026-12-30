@@ -44,7 +44,7 @@ targets:
       - package: FormsEngine
         products: [FormsCore]
       - package: OfficeEngine
-        products: [FormulaCore, OOXMLCore, SheetCore, WordCore]
+        products: [FormulaCore, OOXMLCore, SheetCore, SlideCore, WordCore]
       - package: PDFEngine
         products: [PDFCore, PDFEngine, PDFWriting]
       - package: TextCore
@@ -171,6 +171,7 @@ schemes:
         - package: OfficeEngine/FormulaCoreTests
         - package: OfficeEngine/OOXMLCoreTests
         - package: OfficeEngine/SheetCoreTests
+        - package: OfficeEngine/SlideCoreTests
         - package: OfficeEngine/WordCoreTests
         - package: PDFEngine/PDFCoreTests
         - package: PDFEngine/PDFEngineTests

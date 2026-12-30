@@ -21,6 +21,7 @@ let package = Package(
                 .product(name: "FormulaCore", package: "OfficeEngine"),
                 .product(name: "OOXMLCore", package: "OfficeEngine"),
                 .product(name: "SheetCore", package: "OfficeEngine"),
+                .product(name: "SlideCore", package: "OfficeEngine"),
                 .product(name: "WordCore", package: "OfficeEngine"),
                 .product(name: "PDFCore", package: "PDFEngine"),
                 "TextCore",

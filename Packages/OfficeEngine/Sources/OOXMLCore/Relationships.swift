@@ -84,6 +84,25 @@ public struct Relationships: Equatable, Sendable {
 
     public mutating func remove(_ id: String) { all.removeAll { $0.id == id } }
 
+    /// The same names for a copy of the part.
+    /// - Parameter place: where a reference leads now. Nil leaves it out.
+    public func copied(
+        for owner: PartName, _ place: (Relationship) throws(OfficeError) -> PartName?
+    ) throws(OfficeError) -> Relationships {
+        var copy = Relationships(of: owner)
+        for link in all {
+            var target = link.target
+            if !link.isExternal, link.part != nil {
+                guard let part = try place(link) else { continue }
+                target = owner.reference(to: part)
+            }
+            copy.all.append(Self.relationship(
+                id: link.id, type: link.type, target: target, isExternal: link.isExternal, owner: owner
+            ))
+        }
+        return copy
+    }
+
     var xml: XMLElement {
         XMLElement(
             "Relationships", ["xmlns": "http://schemas.openxmlformats.org/package/2006/relationships"],
