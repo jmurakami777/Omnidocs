@@ -1,6 +1,6 @@
 # OmniDocs roadmap
 
-Status: phase 1 in progress, milestones 1.1 and 1.2 passed. Facts checked on 29 December 2026.
+Status: phase 1 passed in the simulator, phase 2 in progress. Facts checked on 29 December 2026.
 
 ## 1. What to expect
 
@@ -65,10 +65,10 @@ Each phase ends with an app that can be installed and used.
 |---|---|
 | 1.1 GATE, passed | project skeleton, both build jobs, standard Mac images (free for public repositories according to GitHub's documentation); the libraries for RAR and ZIP build for iOS and open one encrypted file each |
 | 1.2, passed | CoreStorage: workspace, folders, tags, favourites, trash with recovery, bookmarks to outside files |
-| 1.3 | hub screens for iPhone and iPad: sort, filter, multi-select, drag and drop, share, "Open in" |
-| 1.4 | ZIP: browse without unpacking, preview or extract one file, create with levels and AES-256; names without the UTF-8 mark (7-Zip on Windows writes "Türkmençe" in the old Windows encoding and the real name in the extra field 0x7075, Korean tools use CP949) |
-| 1.5 | RAR: browse, extract, passwords, multi-part; progress and cancel |
-| 1.6 | search by file name and text; text of `.txt` and `.csv` now, other formats as their engines arrive |
+| 1.3, passed | hub screens for iPhone and iPad: sort, filter, multi-select, drag and drop, share, "Open in" |
+| 1.4, passed | ZIP: browse without unpacking, preview or extract one file, create with levels and AES-256; names without the UTF-8 mark (7-Zip on Windows writes "Türkmençe" in the old Windows encoding and the real name in the extra field 0x7075, Korean tools use CP949) |
+| 1.5, passed | RAR: browse, extract, passwords, multi-part; progress and cancel |
+| 1.6, passed | search by file name and text; text of `.txt` and `.csv` now, other formats as their engines arrive |
 
 - **Delivers:** a file manager with a full ZIP tool and a RAR extractor. Other files open in Quick Look.
 - **Does not deliver:** creating RAR (the licence forbids it).
@@ -76,6 +76,8 @@ Each phase ends with an app that can be installed and used.
 - **Known limit:** when one part of a multi-part RAR is opened from Files, iOS is expected to give access to that part only. The app then asks for the folder or for all parts. Tested in milestone 1.5.
 - **RAR, solved in milestone 1.5:** a missing part is reported by name instead of blocking; an open file can be read without the password although a protected one comes before it (not in a solid archive, where everything before it has to be unpacked, too); names from old tools appear in the right letters, or the user chooses the encoding.
 - **Limits of the ZIP tool:** one archive has one password. When its files have different ones, the app says so and opens only those that fit.
+- **Limits of the search:** it reads the text of txt, csv, tsv, md, log, json, xml, yml and yaml, the first 2 MB of each file and 100 MB in all. The text of files that another app deletes is forgotten at the next search in that folder.
+- **Still to do on a real device:** "Open in" and AirDrop, also while the app is closed; iCloud Drive, also with parts of a RAR that are not downloaded yet; Stage Manager; speed.
 
 ### Phase 2 - PDF
 

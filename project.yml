@@ -102,6 +102,8 @@ schemes:
     build:
       targets: {OmniDocs: all, OmniDocsTests: [test], OmniDocsUITests: [test]}
     test:
+      # A video of every screen test would need more of the Mac than the app itself.
+      captureScreenshotsAutomatically: false
       targets:
         - OmniDocsTests
         - OmniDocsUITests
