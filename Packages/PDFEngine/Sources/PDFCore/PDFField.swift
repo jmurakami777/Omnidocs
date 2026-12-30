@@ -176,9 +176,11 @@ public struct PDFForm: Equatable, Sendable {
 
     /// The field at a place on a page, and for a button what it stands for.
     public func field(at point: PDFPoint, page: Int) -> (field: PDFField, place: PDFField.Place)? {
-        for field in fields {
-            if let place = field.places.first(where: { $0.page == page && $0.area.grown(by: 4).contains(point) }) {
-                return (field, place)
+        // A finger between two fields means the one that it touches, and not its neighbour.
+        for distance in [0.0, 4] {
+            for field in fields {
+                let place = field.places.first { $0.page == page && $0.area.grown(by: distance).contains(point) }
+                if let place { return (field, place) }
             }
         }
         return nil

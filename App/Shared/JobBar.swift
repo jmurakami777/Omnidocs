@@ -62,6 +62,16 @@ final class JobKeeper {
         }
     }
 
+    /// For work that begins when the user leaves the app.
+    static func finish(_ name: String, _ work: @escaping @MainActor () async -> Void) {
+        let keeper = JobKeeper()
+        keeper.token = UIApplication.shared.beginBackgroundTask(withName: name) { keeper.end() }
+        Task {
+            await work()
+            keeper.end()
+        }
+    }
+
     private func end() {
         guard token != .invalid else { return }
         UIApplication.shared.endBackgroundTask(token)

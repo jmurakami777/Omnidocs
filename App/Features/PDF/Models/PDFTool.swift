@@ -71,6 +71,8 @@ enum PDFTool: String, CaseIterable, Identifiable {
     /// Also true for something that marks words, when the finger starts beside them.
     var isDragged: Bool { [.rectangle, .ellipse, .line, .arrow, .blackOut].contains(self) }
     var isPlaced: Bool { [.text, .note, .stamp, .signature].contains(self) }
+    /// Whether it follows the finger. Then the page needs two fingers to move.
+    var followsFinger: Bool { marksWords || isDragged || self == .pen || self == .eraser }
     var hasStyle: Bool { ![.select, .eraser, .blackOut].contains(self) }
     /// Whether the size belongs to letters. Otherwise it is the width of a line.
     var hasTextSize: Bool { self == .text }

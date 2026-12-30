@@ -13,6 +13,12 @@ private struct ArchiveQuestions: ViewModifier {
         let archive: String
         let isWrong: Bool
         var id: String { archive }
+
+        var explanation: String {
+            isWrong
+                ? "If the files in \"\(archive)\" have different passwords, open or extract them one at a time."
+                : "\"\(archive)\" is protected. OmniDocs remembers the password only while the archive is open."
+        }
     }
 
     let questions: Prompt<ArchiveQuestion, String>
@@ -23,7 +29,7 @@ private struct ArchiveQuestions: ViewModifier {
         let showsWarning = Binding { warning != nil } set: { _ in }
         return content
             .sheet(item: shownPassword) { password in
-                PasswordView(archive: password.archive, isWrong: password.isWrong, answer: questions.answer)
+                PasswordSheet(explanation: password.explanation, isWrong: password.isWrong, answer: questions.answer)
             }
             .alert("Extract this archive?", isPresented: showsWarning, presenting: warning) { _ in
                 Button("Cancel", role: .cancel) { questions.answer(nil) }
@@ -41,54 +47,6 @@ private struct ArchiveQuestions: ViewModifier {
     private var warning: ArchiveWarning? {
         guard case .warning(let warning) = questions.question else { return nil }
         return warning
-    }
-}
-
-private struct PasswordView: View {
-    @State private var password = ""
-    let archive: String
-    let isWrong: Bool
-    /// Nil when the user gives up.
-    let answer: (String?) -> Void
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    PasswordField(title: "Password", text: $password)
-                        .submitLabel(.go)
-                        .onSubmit(confirm)
-                } header: {
-                    if isWrong {
-                        Label("The password was wrong.", systemImage: "exclamationmark.triangle.fill")
-                            .foregroundStyle(.red)
-                            .textCase(nil)
-                    }
-                } footer: {
-                    Text(explanation)
-                }
-            }
-            .navigationTitle("Password")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { answer(nil) } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Open", action: confirm).disabled(password.isEmpty)
-                }
-            }
-        }
-        .presentationDetents([.medium])
-        .interactiveDismissDisabled()
-    }
-
-    private var explanation: String {
-        isWrong
-            ? "If the files in \"\(archive)\" have different passwords, open or extract them one at a time."
-            : "\"\(archive)\" is protected. OmniDocs remembers the password only while the archive is open."
-    }
-
-    private func confirm() {
-        if !password.isEmpty { answer(password) }
     }
 }
 

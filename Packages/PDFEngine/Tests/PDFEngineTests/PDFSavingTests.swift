@@ -244,9 +244,10 @@ struct PDFSavingTests {
     @Test func recognizesTextInAPicture() async throws {
         let tools = PDFKitTools(protector: PDFProtector())
         for language in ["ru-RU", "ko-KR", "en-US"] { #expect(tools.recognitionLanguages.contains(language)) }
-        let words = [("Agreement", 700.0), ("between", 660), ("ministries", 620)].map { text, y in
+        // To the right of the form fields nothing stands on this page.
+        let words = [("Agreement", 640.0), ("between", 600), ("ministries", 560)].map { text, y in
             PDFMark(
-                page: PDFPageID(0), content: .text(text, size: 28), area: PDFArea(x: 80, y: y, width: 300, height: 34),
+                page: PDFPageID(0), content: .text(text, size: 28), area: PDFArea(x: 330, y: y, width: 230, height: 34),
                 color: .black
             )
         }
@@ -260,7 +261,7 @@ struct PDFSavingTests {
         #expect(await photo.text(of: 0).isEmpty)
         let found = try await photo.recognizedWords(on: 0, languages: ["en-US"])
         let word = try #require(found.first { $0.text == "Agreement" }, "\(found.map(\.text))")
-        #expect(PDFArea(x: 70, y: 690, width: 200, height: 50).contains(word.corners[0]), "\(word.corners)")
+        #expect(PDFArea(x: 320, y: 630, width: 200, height: 50).contains(word.corners[0]), "\(word.corners)")
     }
 
     // MARK: Passwords

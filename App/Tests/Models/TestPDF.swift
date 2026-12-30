@@ -55,7 +55,8 @@ struct TestPDF {
         /// What stands between these signs.
         func parts(_ start: Character, _ end: Character) -> [String] {
             pages.flatMap { page in
-                page.split(separator: start).dropFirst().compactMap { $0.split(separator: end).first.map(String.init) }
+                page.split(separator: start, omittingEmptySubsequences: false).dropFirst()
+                    .compactMap { $0.split(separator: end, omittingEmptySubsequences: false).first.map(String.init) }
             }
         }
     }

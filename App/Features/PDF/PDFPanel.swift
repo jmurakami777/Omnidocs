@@ -143,6 +143,11 @@ private struct PDFThumbnails: View {
 }
 
 private struct PDFThumbnail: View {
+    private struct Source: Equatable {
+        let stage: PDFStage.ID?
+        let page: Int
+    }
+
     private static let size = CGSize(width: 220, height: 300)
 
     @State private var image: UIImage?
@@ -171,8 +176,8 @@ private struct PDFThumbnail: View {
                 .foregroundStyle(isCurrent ? Color.accentColor : Theme.quiet)
         }
         .contentShape(.rect)
-        .task(id: page) {
-            image = await (model.file as? any PDFDrawing)?.thumbnail(of: page, size: Self.size)
+        .task(id: Source(stage: model.stage?.id, page: page)) {
+            image = await (model.stage?.file as? any PDFDrawing)?.thumbnail(of: page, size: Self.size)
         }
     }
 }

@@ -4,6 +4,11 @@ import ImageIO
 import PDFCore
 import UIKit
 
+extension PDFMark {
+    /// Draws the mark in the units and directions of its page.
+    public func draw(in context: CGContext) { PDFBrush(context: context).draw(.mark(self)) }
+}
+
 /// Draws in the units and directions of a PDF page. The screen and the file use the same code, so that a mark
 /// looks the same after it was saved.
 struct PDFBrush {
