@@ -48,7 +48,7 @@ public struct SlideParagraph: Equatable, Sendable {
         case points(Double)
     }
 
-    public struct Bullet: Hashable, Sendable {
+    public struct Bullet: Equatable, Sendable {
         public let text: String
         public let look: SlideRunLook
     }

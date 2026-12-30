@@ -44,7 +44,7 @@ public struct SlideFrame: Hashable, Sendable {
     }
 }
 
-public struct SlidePlaceholder: Hashable, Sendable {
+public struct SlidePlaceholder: Equatable, Sendable {
     public enum Kind: String, Hashable, Sendable {
         case title, ctrTitle, subTitle, body, obj, pic, chart, tbl, dgm, media, clipArt, dt, ftr, sldNum, hdr, sldImg
 
