@@ -5,14 +5,16 @@ import PDFCore
 import UIKit
 
 extension PDFMark {
-    /// Draws the mark in the units and directions of its page.
-    public func draw(in context: CGContext) { PDFBrush(context: context).draw(.mark(self)) }
+    /// Draws the mark in the units and directions of its page, as something that lies over it.
+    public func draw(in context: CGContext) { PDFBrush(context: context, isOverPage: true).draw(.mark(self)) }
 }
 
 /// Draws in the units and directions of a PDF page. The screen and the file use the same code, so that a mark
 /// looks the same after it was saved.
 struct PDFBrush {
     let context: CGContext
+    /// On the screen, a mark is drawn into a picture of its own, and cannot mix its colour with the page.
+    var isOverPage = false
 
     func draw(_ look: PDFLook) {
         context.saveGState()
@@ -45,8 +47,12 @@ struct PDFBrush {
         context.setLineJoin(.round)
         switch mark.content {
         case .highlight(let areas):
-            // The words stay as dark as they are.
-            context.setBlendMode(.multiply)
+            if isOverPage {
+                context.setAlpha(0.5)
+            } else {
+                // The words stay as dark as they are.
+                context.setBlendMode(.multiply)
+            }
             context.fill(areas.map { $0.rect })
         case .underline(let areas): context.fill(areas.map { strip(along: $0, at: 0.02, turn: mark.turn) })
         case .strikeout(let areas): context.fill(areas.map { strip(along: $0, at: 0.4, turn: mark.turn) })

@@ -40,7 +40,7 @@ public final class PDFMarkAnnotation: PDFAnnotation {
     public required init?(coder: NSCoder) { return nil }
 
     public override func draw(with box: PDFDisplayBox, in context: CGContext) {
-        PDFBrush(context: context).draw(.mark(mark))
+        mark.draw(in: context)
     }
 }
 

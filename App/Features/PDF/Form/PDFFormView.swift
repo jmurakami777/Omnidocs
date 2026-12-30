@@ -6,6 +6,8 @@ struct PDFFormView: View {
     @FocusState private var focus: String?
     /// Whether the author and the user agree to changes.
     @State private var isReady = false
+    /// Whether the panel has reached its place.
+    @State private var isSettled = false
     let model: PDFModel
     /// The name of the field that the user has touched on the page.
     @Binding var field: String?
@@ -56,9 +58,13 @@ struct PDFFormView: View {
             }
             .scrollContentBackground(.hidden)
             // Before that, the fields do not take the keyboard.
-            .onChange(of: isReady ? field : nil, initial: true) { _, name in
-                guard let name else { return }
+            .task(id: isReady ? field : nil) {
+                guard isReady, let name = field else { return }
                 scroll.scrollTo(name, anchor: .center)
+                // While a sheet is still coming, iOS forgets who asked for the keyboard.
+                if !isSettled { try? await Task.sleep(for: .leaving) }
+                if Task.isCancelled { return }
+                isSettled = true
                 focus = name
                 field = nil
             }
