@@ -22,6 +22,17 @@ REQUIRED = [
     "overlaysFitTurnedAndCroppedPages",
     "testReadsAPDF",
     "testBlacksOut",
+    "printsAFileOfWord",
+    "testChangesAText",
+    "testMakesAForm",
+    "testCalculatesWhatIsTyped",
+    "testWritesOnASlide",
+    "testShowsThePresentation",
+    "testConvertsOfficeFiles",
+    "printsASheet",
+    "printsSlides",
+    "scrollsThroughAHundredThousandCells",
+    "testScreensAreAccessible",
 ]
 
 
