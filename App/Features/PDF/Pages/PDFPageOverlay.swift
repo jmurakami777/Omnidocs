@@ -55,7 +55,10 @@ final class PDFPageOverlay: UIView {
     /// Only for storyboards, which the app does not use.
     required init?(coder: NSCoder) { return nil }
 
-    var placement: PDFPlacement? { editor.map { PDFPlacement($0.page(id), width: bounds.width) } }
+    /// PDFKit turns this view together with the page. In here the page always stands upright.
+    var placement: PDFPlacement? {
+        editor.map { PDFPlacement(PDFContents.Page(area: $0.page(id).area), width: bounds.width) }
+    }
 
     /// How far beside a mark a finger can be, in the units of the page.
     var tolerance: Double { 12 / (zoom * (placement?.scale ?? 1)) }

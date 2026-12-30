@@ -13,11 +13,14 @@ final class PDFWorkUITests: PDFUITestCase {
         // The line for the name opens the list of all fields, ready for typing.
         place(300, 132, in: app).tap()
         let name = app.textFields["field name"].firstMatch
-        XCTAssertTrue(waitUntil { self.hasKeyboard(name) }, "The field does not take the keyboard")
+        let isReady = waitUntil { self.hasKeyboard(name) }
+        if !isReady { try savePicture("pdf-form-problem") }
+        XCTAssertTrue(isReady, "The field does not take the keyboard")
         name.typeText("Öwezow Иванова")
         let born = app.textFields["field born"].firstMatch
         born.tap()
         born.typeText("01.02.1990")
+        XCTAssertTrue(waitUntil { born.value as? String == "01.02.1990" }, "Letters are missing: \(born.value ?? "")")
         try savePicture("pdf-form-fields")
         button(with: "Country", in: app).tap()
         tap(app.buttons["Korea"].firstMatch)
@@ -141,8 +144,10 @@ final class PDFWorkUITests: PDFUITestCase {
             tap(field)
             field.typeText("secret")
         }
+        let protect = app.navigationBars["Protect"].buttons["Protect"]
+        XCTAssertTrue(waitUntil { protect.isEnabled }, "The passwords are not accepted")
         try savePicture("pdf-protect")
-        tap(app.navigationBars["Protect"].buttons["Protect"])
+        tap(protect)
         XCTAssertTrue(app.navigationBars["Protect"].waitForNonExistence(timeout: patience))
         sleep(3) // The new version is written after the sheet has left.
 

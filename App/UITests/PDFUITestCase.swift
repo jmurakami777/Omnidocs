@@ -8,6 +8,16 @@ class PDFUITestCase: UITestCase {
     func place(_ x: Double, _ y: Double, in app: XCUIApplication) -> XCUICoordinate {
         let paper = app.descendants(matching: .any)["pages"].firstMatch.textViews.firstMatch.otherElements.firstMatch
         if !paper.waitForExistence(timeout: 10) { print("AUDIT: no paper in \(app.debugDescription)") }
+        // On an iPad only the upper part of a page is on the screen. The lower bar covers 100 points.
+        for _ in 0..<4 {
+            let height = paper.frame.minY + paper.frame.height * y / 842
+            let isTooLow = height > app.frame.height - 100
+            guard isTooLow || height < 90 else { break }
+            let low = app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.7))
+            let high = app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.4))
+            (isTooLow ? low : high).press(forDuration: 0.05, thenDragTo: isTooLow ? high : low)
+            sleep(1)
+        }
         return paper.coordinate(withNormalizedOffset: CGVector(dx: x / 595, dy: y / 842))
     }
 

@@ -123,6 +123,24 @@ struct PDFSavingTests {
         #expect(before.difference(from: picture) < 0.01)
     }
 
+    /// PDFKit puts the pictures of new marks over the page, where a colour cannot be mixed with the letters below.
+    @Test func wordsShineThroughANewHighlight() throws {
+        let area = PDFArea(x: 0, y: 0, width: 20, height: 20)
+        let mark = PDFMark(page: PDFPageID(0), content: .highlight([area]), area: area, color: .yellow, lineWidth: 1)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let layer = UIGraphicsImageRenderer(size: CGSize(width: 20, height: 20), format: format).image {
+            mark.draw(in: $0.cgContext)
+        }
+        let picture = UIGraphicsImageRenderer(size: CGSize(width: 1, height: 1), format: format).pngData {
+            UIColor.black.setFill()
+            $0.fill(CGRect(x: 0, y: 0, width: 1, height: 1))
+            layer.draw(at: .zero)
+        }
+        let pixel = try #require(UIImage(data: picture)?.cgImage?.dataProvider?.data as Data?)
+        #expect(pixel.prefix(3).allSatisfy { $0 < 150 })
+    }
+
     @Test func everythingBecomesAPartOfThePage() async throws {
         let changes = Self.marks.reduce(PDFChanges(pageCount: 3)) { $0.setting($1) }
         let version = PDFVersion(file: rich, changes: changes, flattening: .everything)
