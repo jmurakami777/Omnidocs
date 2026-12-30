@@ -19,6 +19,9 @@ REQUIRED = [
     "readsOldEncodings",
     "protectsPDFWithAES256",
     "limitsNeedAPasswordOfTheirOwn",
+    "overlaysFitTurnedAndCroppedPages",
+    "testReadsAPDF",
+    "testBlacksOut",
 ]
 
 
