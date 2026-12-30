@@ -59,6 +59,10 @@ Object lookup(const Object &dictionary, const char *key);
 /// What an array contains. Nothing when it is no array.
 std::vector<Object> items(const Object &array);
 
+/// The contents of a stream, or as much of them as can be read.
+/// - Returns: whether that is everything.
+bool unpack(Object stream, std::string &text);
+
 /// A name without its slash, in plain letters. Everything else is written as a number, such as "#20" for a space.
 std::string plain(const Object &name);
 

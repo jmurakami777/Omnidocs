@@ -45,13 +45,16 @@ extension PDFModel {
     }
 
     /// Removes everything under the marked areas from the file.
+    /// - Parameter isForCopy: the file itself has to stay as it is, even when saving the copy fails.
     /// - Returns: the removed words that still stand somewhere else in it.
-    func blackOut(removesDetails: Bool) async throws -> [PDFLeftover] {
+    func blackOut(isForCopy: Bool = false, removesDetails: Bool) async throws -> [PDFLeftover] {
         _ = try await prepare(for: .editing)
         guard let stage else { return [] }
         let covers = stage.changes.covers, draft = stage.draft, services = context.services
         if covers.isEmpty { return [] }
-        return try await advance("Blacking out", to: draft.version.changes, password: stage.password) {
+        return try await advance(
+            "Blacking out", to: draft.version.changes, password: stage.password, isForCopy: isForCopy
+        ) {
             try await services.blackOut(covers, in: draft, removesDetails: removesDetails, to: $0, progress: $1)
         }
     }
@@ -59,9 +62,9 @@ extension PDFModel {
     /// Saves the result at once, so that the words do not stay in the file for longer than necessary. A copy never
     /// contains them, not even for a moment.
     func blackOut(inCopy isInCopy: Bool, removesDetails: Bool) async throws -> [PDFLeftover] {
-        let leftovers = try await blackOut(removesDetails: removesDetails)
-        await attempt { try await isInCopy ? saveCopy() : save() }
-        if leftovers.isEmpty { say("The marked areas are black, and what was under them is gone.") }
+        let leftovers = try await blackOut(isForCopy: isInCopy, removesDetails: removesDetails)
+        let isSaved = await attempt { try await isInCopy ? saveCopy() : save() } != nil
+        if isSaved, leftovers.isEmpty { say("The marked areas are black, and what was under them is gone.") }
         return leftovers
     }
 

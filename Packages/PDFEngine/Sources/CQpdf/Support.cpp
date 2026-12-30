@@ -1,15 +1,44 @@
 #include "Support.hpp"
 
+#include <qpdf/Pipeline.hh>
+#include <qpdf/Pl_Flate.hh>
+#include <qpdf/Pl_RunLength.hh>
 #include <qpdf/QPDFAcroFormDocumentHelper.hh>
 #include <qpdf/QUtil.hh>
 
 #include <algorithm>
+#include <stdexcept>
 
 namespace omni {
 
 namespace {
 
+/// No real page or list is as long as this, but a small file can say that it is much longer.
+constexpr size_t longest = 256 << 20;
+
+class Text : public Pipeline {
+public:
+    explicit Text(std::string &text) : Pipeline("text", nullptr), text(text) {}
+
+    void write(const unsigned char *data, size_t length) override {
+        if (length > longest - text.size()) throw std::length_error("text");
+        text.append(reinterpret_cast<const char *>(data), length);
+    }
+
+    void finish() override {}
+
+private:
+    std::string &text;
+};
+
 std::unique_ptr<QPDF> openOnce(const char *path, const std::string &password) {
+    // For everything that qpdf unpacks by itself.
+    static const bool isLimited = [] {
+        Pl_Flate::memory_limit(longest);
+        Pl_RunLength::setMemoryLimit(longest);
+        return true;
+    }();
+    static_cast<void>(isLimited);
     auto pdf = std::make_unique<QPDF>();
     pdf->setSuppressWarnings(true);
     pdf->processFile(path, password.c_str());
@@ -49,6 +78,19 @@ Object lookup(const Object &dictionary, const char *key) {
 
 std::vector<Object> items(const Object &array) {
     return array.isArray() ? array.getArrayAsVector() : std::vector<Object>();
+}
+
+bool unpack(Object stream, std::string &text) {
+    if (!stream.isStream()) return stream.isNull();
+    try {
+        Text pipeline(text);
+        bool isUnpacked = false;
+        return stream.pipeStreamData(&pipeline, &isUnpacked, 0, qpdf_dl_generalized, true) && isUnpacked;
+    } catch (const std::bad_alloc &) {
+        throw;
+    } catch (const std::exception &) {
+        return false;
+    }
 }
 
 std::string plain(const Object &name) {

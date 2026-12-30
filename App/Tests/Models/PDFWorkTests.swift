@@ -91,6 +91,54 @@ struct PDFWorkTests {
         #expect(other.notice == nil, "The list of the other places says more")
     }
 
+    /// Saving the copy can fail or be stopped, and iOS can ask for the changes in between.
+    @Test func neverBlacksOutTheFileInsteadOfTheCopy() async throws {
+        let model = try await storage.document("Aman [Öwezow] came")
+        try await model.cover(0)
+        #expect(try await model.blackOut(isForCopy: true, removesDetails: true).isEmpty)
+        await model.saveQuietly()
+        #expect(model.isOnlyForCopy && model.hasUnsavedChanges && model.notice == nil)
+        // What is made of it is only for the copy, too.
+        try await model.arrange { $0.rotating([PDFPageID(0)], by: 90) }
+        await model.saveQuietly()
+        #expect(try storage.text("a.pdf") == "Aman [Öwezow] came")
+
+        #expect(await model.close())
+        #expect(!model.isOnlyForCopy && model.name == "a 2.pdf")
+        #expect(try storage.text("a.pdf") == "Aman [Öwezow] came")
+        #expect(try !storage.text("a 2.pdf").contains("Öwezow"))
+        // Now it is an ordinary file.
+        try await model.note("x")
+        await model.saveQuietly()
+        #expect(try storage.text("a 2.pdf").contains("*x"))
+        #expect(try await storage.names() == ["a 2.pdf", "a.pdf"])
+    }
+
+    @Test func doesNotSayThatWordsAreGoneWhenTheyAreNot() async throws {
+        let model = try await storage.document("Aman [Öwezow] came")
+        try await model.cover(0)
+        try FileManager.default.removeItem(at: storage.url("a.pdf"))
+        #expect(try await model.blackOut(inCopy: false, removesDetails: true).isEmpty)
+        #expect(model.notice == nil && model.problem != nil && model.hasUnsavedChanges)
+    }
+
+    /// The next version is made of what is there when the work begins.
+    @Test func takesNoChangesWhileItWorks() async throws {
+        let model = try await storage.document("a\u{0C}b", pause: .milliseconds(200))
+        try await model.note("x")
+        let editor = try await model.prepare(for: .editing)
+        let work = Task { try await model.arrange { $0.deleting([PDFPageID(1)]) } }
+        #expect(await eventually { model.isBusy })
+        #expect(editor.isLocked)
+        try await model.note("late")
+        // iOS can end the app at any time, so what is there already is saved meanwhile.
+        await model.saveQuietly()
+        #expect(try storage.text("a.pdf") == "a *x\u{0C}b")
+        try await work.value
+        #expect(!editor.isLocked)
+        #expect(try model.pages == ["a *x"])
+    }
+
     /// The areas stay marked when something else is done first.
     @Test func takesMarkedAreasAlong() async throws {
         let model = try await storage.document("a\u{0C}[b]\u{0C}[c]")

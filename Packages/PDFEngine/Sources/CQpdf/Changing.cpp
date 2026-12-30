@@ -117,6 +117,13 @@ void removeHiddenCopies(Change &change) {
         form.removeKey("/XFA");
         change.losses.insert("xfa");
     }
+    const auto defaults = lookup(form, "/DR");
+    if (defaults.isDictionary()) {
+        // A form needs fonts for its answers. Some files give it the list of a page.
+        auto left = defaults.shallowCopy();
+        for (const auto *key : {"/XObject", "/Pattern", "/Properties", "/Shading"}) left.removeKey(key);
+        form.replaceKey("/DR", left);
+    }
     for (auto &page : QPDFPageDocumentHelper(*change.pdf).getAllPages()) {
         page.getObjectHandle().removeKey("/PieceInfo");
     }
@@ -132,7 +139,7 @@ void changePages(Change &change) {
     for (size_t index = 0; index < pages.size(); ++index) changePage(change, pages[index], entries[index]);
     if (!isCovering) return;
     // Now that every page has a list of its own, only what the page really shows stays in it.
-    for (auto page : pages) page.removeUnreferencedResources();
+    removeUnused(*change.pdf, pages, true);
 }
 
 /// Title, author and the rest of what the file tells about itself.

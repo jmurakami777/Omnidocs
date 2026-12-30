@@ -7,6 +7,6 @@ Ours:
 - `include/CQpdf.h` and the C++ files next to this one, a small C interface for Swift. qpdf has one, too, but it can neither stop nor keep the passwords of a file.
   - `Protection.cpp`: passwords and rights.
   - `Description.cpp`: what the app can change in a file. `Texts.cpp`: every text outside of the pages.
-  - `Changing.cpp`: writes a changed copy, with `Pages.cpp`, `OnePage.cpp`, `Bookmarks.cpp`, `Fields.cpp` and `Merging.cpp` for the parts of it.
+  - `Changing.cpp`: writes a changed copy, with `Pages.cpp`, `OnePage.cpp`, `Bookmarks.cpp`, `Fields.cpp`, `Unused.cpp` and `Merging.cpp` for the parts of it.
 - `config`: the settings that CMake would find out, and the few names of the JPEG library that qpdf mentions.
 - `NoJPEG.cpp` instead of `Pl_DCT.cc`: qpdf copies pictures as they are, so no JPEG library is needed.

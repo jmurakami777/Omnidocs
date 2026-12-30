@@ -61,6 +61,8 @@ final class PDFModel: Identifiable {
     /// What the user knows already.
     @ObservationIgnored private var toldLosses: Set<PDFLoss> = []
     @ObservationIgnored private var mayBreakSignatures = false
+    /// Something is open over the pages that would be lost with them, such as a new order of the pages.
+    @ObservationIgnored var hasOpenDraft = false
     @ObservationIgnored var saving: Task<Void, any Error>?
 
     init(
@@ -202,6 +204,9 @@ final class PDFModel: Identifiable {
 
     // MARK: Versions
 
+    /// Whether the shown version may only be saved as a copy.
+    var isOnlyForCopy: Bool { stage?.protectedPath == path }
+
     var hasUnsavedChanges: Bool {
         guard let stage, let saved else { return false }
         return saved != Saved(stage: stage.id, changes: stage.changes.withoutCovers)
@@ -211,14 +216,20 @@ final class PDFModel: Identifiable {
     /// - Parameters:
     ///   - changes: what the pages of the new version come from.
     ///   - password: what opens the new version.
+    ///   - isForCopy: the file itself has to stay as it is.
     ///   - write: puts the file at this place.
     func advance<Value: Sendable>(
-        _ title: String, to changes: PDFChanges, password: String?,
+        _ title: String, to changes: PDFChanges, password: String?, isForCopy: Bool = false,
         _ write: @escaping @Sendable (URL, @escaping ProgressHandler) async throws -> (Set<PDFLoss>, Value)
     ) async throws -> Value {
         guard let old = stage, !isBusy else { throw CancellationError() }
         isBusy = true
-        defer { isBusy = false }
+        // The next version is made of what is there now. Whatever came later would be lost without a word.
+        old.editor?.isLocked = true
+        defer {
+            isBusy = false
+            old.editor?.isLocked = false
+        }
         let name = name
         let (copy, (losses, value)) = try await context.jobs.run(title) { progress in
             try await TemporaryCopy.make { folder in
@@ -234,6 +245,7 @@ final class PDFModel: Identifiable {
         )
         try Task.checkCancellation()
         next.takeBookmarks(from: old)
+        next.protectedPath = isForCopy ? path : old.protectedPath
         undone = []
         show(stages + [next], page: next.page(from: page))
         tell(losses)

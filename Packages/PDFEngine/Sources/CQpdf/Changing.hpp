@@ -51,6 +51,10 @@ void setFields(Change &change);
 /// pages, and the forms and layers of added files. Returns them.
 std::vector<QPDFPageObjectHelper> arrangePages(Change &change);
 
+/// Takes everything out of the lists of these pages that they do not show.
+/// - Parameter isStrict: for a redaction. Then a damaged page keeps only what can be read of it.
+void removeUnused(QPDF &pdf, const std::vector<QPDFPageObjectHelper> &pages, bool isStrict);
+
 /// The table that describes the pages for screen readers. It repeats their texts.
 void removeTags(Change &change);
 

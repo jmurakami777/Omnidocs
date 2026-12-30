@@ -80,6 +80,9 @@ void removeOthers(Change &change, const std::vector<QPDFPageObjectHelper> &old, 
         if (kept.count(index) != 0) continue;
         change.pdf->replaceObject(old[index].getObjectHandle().getObjGen(), Object::newNull());
     }
+    std::vector<QPDFPageObjectHelper> left;
+    for (const auto number : kept) left.push_back(old[number]);
+    removeUnused(*change.pdf, left, false);
     removeTags(change);
     auto root = change.pdf->getRoot();
     root.removeKey("/Threads");

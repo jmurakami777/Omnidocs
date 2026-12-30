@@ -2,7 +2,6 @@
 
 #include "Support.hpp"
 
-#include <qpdf/Buffer.hh>
 #include <qpdf/JSON.hh>
 
 #include <set>
@@ -37,14 +36,10 @@ private:
         if (!receiver(context, line.data(), line.size())) throw Stopped();
     }
 
-    /// Nothing for data that nobody can read.
-    static std::string unpacked(Object stream) {
-        try {
-            const auto data = stream.getStreamData(qpdf_dl_generalized);
-            return std::string(reinterpret_cast<const char *>(data->getBuffer()), data->getSize());
-        } catch (const QPDFExc &) {
-            return "";
-        }
+    static std::string unpacked(const Object &stream) {
+        std::string text;
+        unpack(stream, text);
+        return text;
     }
 
     void visit(const Object &object, const std::string &key, int depth) {

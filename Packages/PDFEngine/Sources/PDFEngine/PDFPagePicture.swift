@@ -61,6 +61,12 @@ extension PDFPage {
                 left.append(PDFWord(text: word.text, corners: word.area.corners(turn: rotation)))
             }
         }
+        // Answers and notes are not a part of the text of a page.
+        for mark in annotations {
+            let area = PDFArea(mark.bounds)
+            guard covers.contains(where: { area.intersection(with: $0) != nil }) else { continue }
+            covered += [mark.widgetStringValue, mark.contents].compactMap(\.self).filter { !$0.isEmpty }
+        }
         let image = try picture(resolution: Self.resolution, isUpright: false, covers: covers)
         guard let data = UIImage(cgImage: image).jpegData(compressionQuality: Self.quality) else {
             throw PDFError.tooMuchMemory

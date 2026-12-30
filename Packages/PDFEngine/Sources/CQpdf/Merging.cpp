@@ -107,7 +107,10 @@ void pruneOthers(QPDF &pdf, const std::set<size_t> &pages) {
 std::vector<Bookmark> prepareFile(Change &change, QPDF &pdf, const std::set<size_t> &pages) {
     retireSignatures(change, pdf);
     if (QPDFEmbeddedFileDocumentHelper(pdf).hasEmbeddedFiles()) change.losses.insert("attachments");
-    if (!lookup(pdf.getRoot().getKey("/Names"), "/JavaScript").isNull()) change.losses.insert("scripts");
+    const auto root = pdf.getRoot();
+    if (!lookup(root.getKey("/Names"), "/JavaScript").isNull()) change.losses.insert("scripts");
+    if (root.getKey("/StructTreeRoot").isDictionary()) change.losses.insert("tags");
+    if (!lookup(root.getKey("/AcroForm"), "/XFA").isNull()) change.losses.insert("xfa");
     Targets targets(pdf);
     auto table = readBookmarks(pdf, targets);
     const auto all = pdf.getAllPages();
@@ -123,6 +126,11 @@ std::vector<Bookmark> prepareFile(Change &change, QPDF &pdf, const std::set<size
         }
     }
     pruneOthers(pdf, pages);
+    if (pages.size() < all.size()) {
+        std::vector<QPDFPageObjectHelper> left;
+        for (const auto number : pages) left.emplace_back(all[number]);
+        removeUnused(pdf, left, false);
+    }
     return table;
 }
 

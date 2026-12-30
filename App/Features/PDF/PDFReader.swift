@@ -4,6 +4,11 @@ import SwiftUI
 
 /// The pages of an open file, with the bars and the column around them.
 struct PDFReader: View {
+    private struct Search: Equatable {
+        let stage: PDFStage.ID?
+        let text: String
+    }
+
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.followLink) private var followLink
     @Environment(\.horizontalSizeClass) private var width
@@ -36,7 +41,8 @@ struct PDFReader: View {
             .ignoresSafeArea(.keyboard, edges: .bottom)
             // Opens the document of every new version.
             .task(id: model.stage?.id) { await show() }
-            .task(id: model.search.text) { await model.find() }
+            // The places of another version are not those of this one.
+            .task(id: Search(stage: model.stage?.id, text: model.search.text)) { await model.find() }
             .task(id: model.page) {
                 // Someone who only passes by does not stay for a second.
                 guard (try? await Task.sleep(for: .seconds(1))) != nil else { return }

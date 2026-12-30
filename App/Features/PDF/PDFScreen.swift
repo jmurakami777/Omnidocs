@@ -16,6 +16,12 @@ struct PDFScreen: View {
         var field: String?
         /// The one that the user has worked with last.
         var tool = PDFTool.highlight
+
+        /// Whether something would be lost if the screen left now.
+        var hasDraft: Bool {
+            if case .signatures = sheet { return true }
+            return organizer != nil
+        }
     }
 
     /// Every change makes another one.
@@ -54,6 +60,7 @@ struct PDFScreen: View {
             Text(model.problem ?? "")
         }
         .task { await model.open() }
+        .onChange(of: display.hasDraft) { model.hasOpenDraft = display.hasDraft }
         .savesByItself(
             version: Version(stage: model.stage?.id, changes: model.stage?.changes),
             hasChanges: model.hasUnsavedChanges, save: { _ in await model.saveQuietly() }

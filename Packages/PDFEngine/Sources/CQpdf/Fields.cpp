@@ -8,16 +8,16 @@ namespace omni {
 
 namespace {
 
-/// Whether something is left of a field.
-bool isLeft(Object field, std::set<QPDFObjGen> &gone, std::set<QPDFObjGen> &seen) {
-    if (!field.isDictionary() || gone.count(field.getObjGen()) != 0) return false;
+/// Whether something is left of a field. No form is nested as deep as 100 levels, but a damaged file could be.
+bool isLeft(Object field, std::set<QPDFObjGen> &gone, std::set<QPDFObjGen> &seen, int depth = 0) {
+    if (depth > 100 || !field.isDictionary() || gone.count(field.getObjGen()) != 0) return false;
     // A damaged file could lead in a circle.
     if (field.isIndirect() && !seen.insert(field.getObjGen()).second) return false;
     const auto kids = items(field.getKey("/Kids"));
     if (kids.empty()) return true;
     std::vector<Object> rest;
     for (const auto &kid : kids) {
-        if (isLeft(kid, gone, seen)) rest.push_back(kid);
+        if (isLeft(kid, gone, seen, depth + 1)) rest.push_back(kid);
     }
     if (rest.size() < kids.size()) field.replaceKey("/Kids", Object::newArray(rest));
     if (rest.empty()) gone.insert(field.getObjGen());

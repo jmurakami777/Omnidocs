@@ -46,6 +46,8 @@ final class PDFEditor {
     /// The drawing that the signature tool puts on the page.
     var signature: PDFSignature?
     let preferences: PDFPreferences
+    /// While the next version is made out of this one.
+    var isLocked = false
 
     @ObservationIgnored let measure: TextMeasure
     /// The selected mark before a finger began to move it, and whether "undo" knows about the movement.
@@ -78,6 +80,7 @@ final class PDFEditor {
     func change(_ next: PDFChanges) { record(next, isNewStep: true) }
 
     private func record(_ next: PDFChanges, isNewStep: Bool) {
+        if isLocked { return }
         history = isNewStep ? history.changed(to: next) : history.replacingLast(with: next)
         typedField = nil
         keepSelectionValid()

@@ -50,12 +50,24 @@ struct PDFProof {
     private func hasValues(_ new: PDFContents) -> Bool {
         guard version.flattening == .nothing else { return new.form.fields.isEmpty }
         return version.changes.values.allSatisfy { name, value in
+            if isGone(name) { return true }
             guard let field = new.form.fields.first(where: { $0.name == name }) else { return false }
             if case .number = field.kind, let number = PDFNumberFormat.number(from: value.text) {
                 return PDFNumberFormat.number(from: field.value.text).map { abs($0 - number) < 0.001 } ?? false
             }
+            // An answer that is not in the list is typed, but it is still a choice in the file.
+            if case .list = field.kind, case .text(let text) = value { return field.value.text == text }
             return value.isEmpty ? field.value.isEmpty : field.value == value
         }
+    }
+
+    /// Whether a field stood only on pages that the new file does not have.
+    private func isGone(_ name: String) -> Bool {
+        let kept = Set(version.changes.pages.filter { version.images[$0.id] == nil }.compactMap { page in
+            if case .original(let number) = page.source { number } else { nil }
+        })
+        let places = contents.form.fields.filter { $0.name == name }.flatMap(\.places)
+        return !places.isEmpty && !places.contains { kept.contains($0.page) }
     }
 }
 

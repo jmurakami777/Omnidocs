@@ -10,9 +10,14 @@ extension PDFModel {
         // Two at once would take each other for another app.
         while let saving { try? await saving.value }
         guard hasUnsavedChanges else { return }
+        if isOnlyForCopy { return try await saveCopy() }
+        try await runAlone { try await write(expecting: isForced ? nil : state) }
+    }
+
+    private func runAlone(_ work: @escaping @MainActor () async throws -> Void) async throws {
         let task = Task {
             defer { saving = nil }
-            try await write(expecting: isForced ? nil : state)
+            try await work()
         }
         saving = task
         try await withTaskCancellationHandler { try await task.value } onCancel: { task.cancel() }
@@ -35,7 +40,8 @@ extension PDFModel {
     /// Saves without asking anything, for example when the app goes to the background. What does not work now, for
     /// instance because the device is locked, is tried again later.
     func saveQuietly() async {
-        if isBusy || questions.question != nil { return }
+        // Where a copy goes and when, only the user says.
+        if questions.question != nil || isOnlyForCopy { return }
         do {
             try await save()
         } catch StorageError.savedElsewhere {
@@ -50,6 +56,10 @@ extension PDFModel {
     /// Leaves the file as it was saved last, and goes on with a new one next to it.
     func saveCopy() async throws {
         while let saving { try? await saving.value }
+        try await runAlone { try await writeCopy() }
+    }
+
+    private func writeCopy() async throws {
         guard let stage else { return }
         let draft = stage.draft, name = name, folder = folder
         let library = context.library, services = context.services
@@ -71,6 +81,10 @@ extension PDFModel {
     /// False when the user wants to stay.
     func close() async -> Bool {
         if isBusy { return false }
+        if hasOpenDraft || stage?.editor?.question != nil {
+            say("Finish what you are doing here first. The file from the other app is in your documents.")
+            return false
+        }
         guard phase == .ready, let stage else { return true }
         let count = stage.editor?.coverCount ?? 0
         do {

@@ -86,6 +86,23 @@ struct HubPDFTests {
         #expect(hub.document?.pdf === second)
     }
 
+    /// Closing the document would throw away the new order of the pages, or a text that is not on the page yet.
+    @Test func doesNotThrowAwayWhatIsNotFinished() async throws {
+        try storage.file("a.pdf", "a")
+        await hub.open(try await storage.item("a.pdf"))
+        let document = try #require(hub.document?.pdf)
+        await document.open()
+        document.hasOpenDraft = true
+        await hub.receive(try storage.folder.file("Cloud/b.pdf", "b"))
+        #expect(hub.document?.pdf === document && document.notice?.hasPrefix("Finish what you are doing") == true)
+        #expect(try storage.text("b.pdf") == "b")
+
+        document.hasOpenDraft = false
+        let editor = try await document.prepare(for: .marking)
+        editor.question = .text(PDFPageID(0), PDFPoint(x: 10, y: 10))
+        #expect(await !document.close())
+    }
+
     @Test func staysWhenTheUserWantsTo() async throws {
         try storage.file("a.pdf", "a")
         await hub.open(try await storage.item("a.pdf"))

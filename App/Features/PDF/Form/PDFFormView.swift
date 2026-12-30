@@ -38,7 +38,7 @@ struct PDFFormView: View {
                         ForEach(group.fields) { field in
                             PDFFieldRow(editor: editor, field: field, wish: wish, sign: sign).id(field.id)
                         }
-                        .disabled(!isReady)
+                        .disabled(!isReady || editor.isLocked)
                     } header: {
                         Button("Page \(model.info.title(of: group.page))") { go(group.page) }
                             .font(.footnote)

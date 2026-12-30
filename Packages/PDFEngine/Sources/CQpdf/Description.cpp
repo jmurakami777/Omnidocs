@@ -79,8 +79,8 @@ JSON area(const Object::Rectangle &area) { return Entry::list(Object::newArray(a
 std::string content(Object value) {
     if (value.isString()) return value.getUTF8Value();
     if (!value.isStream()) return "";
-    const auto data = value.getStreamData(qpdf_dl_generalized);
-    const std::string bytes(reinterpret_cast<const char *>(data->getBuffer()), data->getSize());
+    std::string bytes;
+    unpack(value, bytes);
     return Object::newString(bytes).getUTF8Value();
 }
 

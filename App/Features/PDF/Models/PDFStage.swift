@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import PDFCore
+import StorageCore
 
 extension PDFPlacedPage {
     /// The number that it has in the file that was opened. Nil for a page from somewhere else.
@@ -42,6 +43,8 @@ final class PDFStage: Identifiable {
     /// Nil until it is clear what can be changed. The user can read in the meantime.
     private(set) var editor: PDFEditor?
     var bookmarks: [PDFMemory.Bookmark] = []
+    /// The user wants this version only in a copy. It must never take the place of this file.
+    var protectedPath: FilePath?
 
     @ObservationIgnored private let copy: TemporaryCopy
     @ObservationIgnored private let services: PDFServices

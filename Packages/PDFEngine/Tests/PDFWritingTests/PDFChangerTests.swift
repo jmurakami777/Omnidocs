@@ -140,6 +140,30 @@ struct PDFChangerTests {
         #expect(last.form.fields.allSatisfy { $0.value.isEmpty })
     }
 
+    /// One field on each page. The user may answer the first one in other words than those of the list.
+    private static let twoFields = SamplePDF.file([
+        "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [5 0 R 6 0 R] /DA (/Helv 12 Tf 0 g) >> >>",
+        "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 /MediaBox [0 0 300 300] >>",
+        "<< /Type /Page /Parent 2 0 R /Annots [5 0 R] >>",
+        "<< /Type /Page /Parent 2 0 R /Annots [6 0 R] >>",
+        "<< /Type /Annot /Subtype /Widget /FT /Ch /Ff 393216 /Opt [(Ashgabat) (Seoul)] /T (city) "
+            + "/Rect [20 20 90 40] /P 3 0 R >>",
+        "<< /Type /Annot /Subtype /Widget /FT /Tx /T (note) /Rect [20 20 90 40] /P 4 0 R >>",
+    ])
+
+    @Test func takesAnAnswerThatIsNotInTheList() async throws {
+        let file = try folder.write(Self.twoFields)
+        let new = try await write(PDFChanges(pageCount: 2).setting(.text("Mary"), for: "city"), file: file)
+        #expect(new.form.fields.first { $0.name == "city" }?.value.text == "Mary")
+    }
+
+    @Test func anAnswerGoesWithItsPage() async throws {
+        let file = try folder.write(Self.twoFields)
+        let filled = PDFChanges(pageCount: 2).setting(.text("a"), for: "note").setting(.choice("Seoul"), for: "city")
+        let new = try await write(filled.deleting([PDFPageID(1)]), file: file)
+        #expect(new.form.fields.map(\.name) == ["city"] && new.form.fields.first?.value.text == "Seoul")
+    }
+
     @Test func makesAFormAPartOfThePage() async throws {
         let new = try await write(Self.filled, flattening: .fields)
         #expect(new.form.fields.isEmpty && new.marks.count == 1)

@@ -83,6 +83,51 @@ struct PDFTextsTests {
         #expect(try await changer.contents(of: target, password: nil).form.fields.isEmpty)
     }
 
+    /// All pages share one list, and the form on the second page has the same one. The second page has mistakes, which
+    /// readers forgive: a name that nobody knows, and a text that does not end.
+    static let shared = SamplePDF.file([
+        "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [] /DR 5 0 R >> >>",
+        "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 /MediaBox [0 0 300 300] /Resources 5 0 R >>",
+        "<< /Type /Page /Parent 2 0 R /Contents 6 0 R >>",
+        "<< /Type /Page /Parent 2 0 R /Contents 7 0 R /Annots [13 0 R] >>",
+        "<< /XObject << /X1 8 0 R /X2 9 0 R /X3 14 0 R >> /Pattern << /P1 10 0 R /P#32 11 0 R >> "
+            + "/Properties << /M1 << /Note (Secret note) >> >> /Font << /F1 12 0 R >> >>",
+        SamplePDF.stream("/X1 Do /Span /M1 BDC EMC /Pattern cs /P1 scn 0 0 300 300 re f"),
+        SamplePDF.stream("/X2 Do /Unknown Do /Pattern cs /P2 scn 0 0 9 9 re f BT /F1 12 Tf (On both pages) Tj ET (a"),
+        SamplePDF.stream("BT /F1 12 Tf 20 100 Td (Secret form) Tj ET", entries: form),
+        // Its list is that of the pages.
+        SamplePDF.stream(
+            "BT /F1 12 Tf 20 50 Td (In a form) Tj ET /X3 Do",
+            entries: "/Type /XObject /Subtype /Form /BBox [0 0 300 300] /Resources 5 0 R"
+        ),
+        SamplePDF.stream("% Secret pattern", entries: pattern),
+        SamplePDF.stream("% Kept pattern", entries: pattern),
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        "<< /Type /Annot /Subtype /Stamp /Rect [20 20 90 40] /AP << /N 9 0 R >> >>",
+        SamplePDF.stream("0 0 5 5 re f", entries: "/Type /XObject /Subtype /Form /BBox [0 0 300 300]"),
+    ])
+
+    private static let pattern = "/Type /Pattern /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 9 9] /XStep 9 "
+        + "/YStep 9 /Resources << >>"
+
+    /// No matter whether the first page is blacked out, deleted, or left behind in another file.
+    @Test func leavesNothingInASharedList() async throws {
+        let file = try folder.write(Self.shared), plain = try folder.write(SamplePDF.data, to: "one.pdf")
+        let source = PDFSourceID(), added = PDFVersion.AddedFile(url: file, title: "Shared")
+        let merged = PDFChanges(pageCount: 1).inserting([.file(source, page: 1)], at: 1)
+        let versions = [
+            Self.covering(file), PDFVersion(file: file, changes: PDFChanges(pageCount: 2).deleting([PDFPageID(0)])),
+            PDFVersion(file: plain, changes: merged, files: [source: added]),
+        ]
+        for (index, version) in versions.enumerated() {
+            let result = folder.url.appendingPathComponent("shared\(index).pdf")
+            _ = try await changer.write(version, to: result) { _ in }
+            let text = try String(decoding: Data(contentsOf: result), as: UTF8.self)
+            for name in ["/X1", "/P1", "/M1", "Secret"] { #expect(!text.contains(name), "\(name) in \(index)") }
+            for name in ["/X2", "/X3", "/P2", "/F1"] { #expect(text.contains(name), "\(name) in \(index)") }
+        }
+    }
+
     @Test func keepsTheDetailsUnlessTheyShallGo() async throws {
         let version = try PDFVersion(file: PDFContentsTests.sample("rich"), changes: PDFChanges(pageCount: 3))
         _ = try await changer.write(version, to: target) { _ in }
