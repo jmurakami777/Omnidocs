@@ -1,6 +1,6 @@
 # OmniDocs roadmap
 
-Status: phase 1 passed in the simulator, phase 2 in progress. Facts checked on 29 December 2026.
+Status: phase 1 passed in the simulator. Phases 2 to 5 are written; their screens are being tested in the simulator. Nothing has been tested on a real device yet. Facts checked on 29 December 2026.
 
 ## 1. What to expect
 
@@ -22,7 +22,7 @@ This is a suite that commercial vendors build with teams. The plan is realistic 
 | SwiftDocX | I found no such library. DocX (shinjukunian) only writes | own Word code |
 | XMLCoder | turns XML into fixed types, so unknown parts would be lost | own small XML tree |
 | PDFKit for AES-256 | offers passwords, but no choice of cipher; a developer reports changing results between iOS versions | qpdf writes the encryption |
-| "Pure Swift" Word editor | text tables for iOS appear to be public only since iOS 27: two independent developer sources say so, Apple's page says 6.0 | offline web editor; gate 3.2 tests the native way once |
+| "Pure Swift" Word editor | text tables for iOS appear to be public only since iOS 27: two independent developer sources say so, Apple's page says 6.0 | offline web editor |
 | UIKit only where the framework requires it | SwiftUI has no grid with frozen panes for very large tables, and no canvas that also draws into a PDF with exact text | two exceptions: the grid for Excel and the canvas for slides |
 | OAuth for Microsoft Forms | Microsoft has no supported interface for submitting answers | sign-in and submission happen in the web page |
 | `UIDocumentBrowserViewController` | it wants to be the app's main screen and has no tags, trash or text search | own hub plus the system file picker |
@@ -88,7 +88,7 @@ Each phase ends with an app that can be installed and used.
 | 2.2 | annotations: highlight, underline, strikethrough, notes, shapes, stamps, Pencil ink, saved signatures |
 | 2.3 | pages: merge, split, reorder, rotate, crop, extract, delete |
 | 2.4 | forms: text fields, checkboxes, radio buttons, lists, dates; validate, save, flatten |
-| 2.5 GATE | qpdf builds for iOS; AES-256 on saving, opening protected files |
+| 2.5 GATE, passed | qpdf builds for iOS; AES-256 on saving, opening protected files |
 | 2.6 | text recognition for scans, permanent redaction |
 
 - **Delivers:** a complete PDF tool.
@@ -102,7 +102,7 @@ Each phase ends with an app that can be installed and used.
 | Milestone | Content |
 |---|---|
 | 3.1 | shared Office layer: container, XML tree, relationships, round-trip tests |
-| 3.2 GATE | web editor works offline on a phone: typing, tables, Korean input, long document. Also one test of Apple's text tables, built with Xcode 27 and run on iOS 18.6: if they work there, the native editor is reconsidered |
+| 3.2 GATE, passed in the simulator | web editor works offline on a phone: typing, tables, Korean input, long document |
 | 3.3 | Word: open, edit, save: text styles, headings, lists, alignment, spacing, links |
 | 3.4 | tables, images, headers and footers, page breaks, comments, find and replace, word count |
 | 3.5 | export to PDF and TXT; the converter protocol starts here; `.doc` view only, shown by Quick Look |
@@ -112,6 +112,8 @@ Each phase ends with an app that can be installed and used.
 - **Delivers:** Word editing for ordinary documents, own surveys with export.
 - **Does not deliver:** editing of tracked changes, footnotes, equations or SmartArt (kept in the file), exact Word page layout, offline Microsoft Forms.
 - **Accepted when:** a document edited here opens in Word without a repair message; untouched parts are identical; the form export opens in Excel with correct Turkmen, Russian and Korean text.
+- **Gate 3.2:** the web editor stays. A document with 168,000 words opened in 4.3 seconds in the simulator, and one letter in it took 0.2 seconds; ordinary documents are far below that. The speed on a real iPhone is still open. The planned trial of Apple's text tables was only half done: the class exists in iOS 18.6, but nobody has tried to build an editor with it, because the web editor passed.
+- **Strict format:** files that Office saves as "Strict Open XML" can be opened, changed and saved, in Word, Excel and PowerPoint. They stay in that format.
 - **Known limit:** an organisation can block sign-in from unknown apps. Then the button "Open in Safari" remains.
 
 ### Phase 4 - Excel

@@ -27,11 +27,11 @@ struct SurroundingsTests {
     }
 
     private func changed(
-        _ file: WordFile, _ change: (inout WordTable) throws -> Void
+        _ file: WordFile, sample: String? = nil, _ change: (inout WordTable) throws -> Void
     ) throws -> (texts: [[String]], xml: XMLElement) {
         var table = try table(file)
         try change(&table)
-        let new = try TestWord.saved(file) { $0[0] = .table(table) }
+        let new = try TestWord.saved(file, sample: sample) { $0[0] = .table(table) }
         return (texts(try self.table(new)), try #require(new.body.root.descendants("w:tbl").first))
     }
 
@@ -56,7 +56,7 @@ struct SurroundingsTests {
     }
 
     @Test func aNewRowBetweenTwoIsInside() throws {
-        let (texts, xml) = try changed(try TestWord.file(rows)) { table in
+        let (texts, xml) = try changed(try TestWord.file(rows), sample: "rows-in-control") { table in
             for index in table.rows.indices { table.rows[index].cells = nil }
             table.rows.insert(WordRow(cells: [WordCell(blocks: [.paragraph(WordParagraph("x"))])]), at: 1)
         }
@@ -88,7 +88,9 @@ struct SurroundingsTests {
         }
         #expect(other == [["Click here", "x"]] && untouched.descendants("w:sdt") == [old])
         // Word would write its own words over the new ones, if it still knew where they come from.
-        let (texts, xml) = try changed(file) { $0.rows[0].cells?[0].blocks = [.paragraph(WordParagraph("Aýna"))] }
+        let (texts, xml) = try changed(file, sample: "cell-in-control") { table in
+            table.rows[0].cells?[0].blocks = [.paragraph(WordParagraph("Aýna"))]
+        }
         #expect(texts == [["Aýna", "b"]])
         #expect(xml.descendants("w:sdtPr").first?.elements.map(\.name) == ["w:tag"])
         #expect(xml.all("w:tr")[0].elements.map(\.name) == ["w:sdt", "w:tc"])
