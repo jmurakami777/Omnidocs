@@ -53,8 +53,7 @@ final class PDFStage: Identifiable {
     init(
         _ copy: TemporaryCopy, password: String?, _ context: PDFContext, origins: [Int?] = [], covers: [PDFMark] = []
     ) async throws {
-        guard let source = copy.items.first else { throw PDFError.cannotOpen }
-        let file = try await context.services.tools.open(source, password: password)
+        let source = try copy.file(), file = try await context.services.tools.open(source, password: password)
         info = await file.info()
         self.copy = copy
         self.source = source
@@ -98,10 +97,7 @@ final class PDFStage: Identifiable {
 
     // MARK: Rights
 
-    func allows(_ purpose: PDFPurpose) -> Bool {
-        guard let protection, !protection.isOwner else { return true }
-        return purpose.permissions.contains { protection.allows($0) }
-    }
+    func allows(_ purpose: PDFPurpose) -> Bool { protection?.allows(purpose) ?? true }
 
     /// With the password for changes everything is allowed.
     func unlock(with password: String) async throws {

@@ -9,7 +9,12 @@ import SwiftUI
 @main
 struct OmniDocsApp: App {
     @State private var launch = LaunchModel(
-        archives: Archiver(), pdf: PDFKitTools(protector: PDFProtector()), open: OmniDocsApp.openLibrary
+        archives: Archiver(),
+        pdf: PDFServices(
+            tools: PDFKitTools(protector: PDFProtector()), changer: PDFChanger(drawing: PDFLookPainter()),
+            protector: PDFProtector(), measure: { PDFTextMeasure.size(of: $0, size: $1, width: $2) }
+        ),
+        signatures: OmniDocsApp.signatures, open: OmniDocsApp.openLibrary
     )
 
     init() {
@@ -26,6 +31,13 @@ struct OmniDocsApp: App {
         } defaultValue: {
             FilePath()
         }
+    }
+
+    private static var signatures: URL {
+        #if DEBUG
+        if DemoFiles.isWanted { return .temporaryDirectory.appending(path: "Signatures \(UUID().uuidString).json") }
+        #endif
+        return .applicationSupportDirectory.appending(path: "Signatures.json")
     }
 
     private nonisolated static func openLibrary() async throws -> any FileLibrary {

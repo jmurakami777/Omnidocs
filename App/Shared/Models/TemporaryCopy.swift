@@ -42,6 +42,12 @@ final class TemporaryCopy: Hashable, Sendable {
         }
     }
 
+    /// For copies of a single file.
+    func file() throws -> URL {
+        guard let file = items.first else { throw CocoaError(.fileNoSuchFile) }
+        return file
+    }
+
     static func == (left: TemporaryCopy, right: TemporaryCopy) -> Bool { left === right }
 
     func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(self)) }
@@ -57,5 +63,14 @@ final class TemporaryCopy: Hashable, Sendable {
 
     private static func remove(_ folder: URL) {
         Task.detached(priority: .utility) { try? FileManager.default.removeItem(at: folder) }
+    }
+}
+
+extension URL {
+    /// A copy with the same name in another folder.
+    func copied(into folder: URL) throws -> URL {
+        let copy = folder.appendingPathComponent(lastPathComponent)
+        try FileManager.default.copyItem(at: self, to: copy)
+        return copy
     }
 }

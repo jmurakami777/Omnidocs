@@ -1,7 +1,7 @@
 import ArchiveCore
+import Foundation
 import Observation
 import OSLog
-import PDFCore
 import StorageCore
 
 /// Opens the file storage in the background, so that the first screen is there at once.
@@ -16,15 +16,17 @@ final class LaunchModel {
 
     private(set) var state = State.opening
     private let archives: any ArchiveTools
-    private let pdf: any PDFTools
+    private let pdf: PDFServices
+    private let signatures: URL
     private let open: @Sendable () async throws -> any FileLibrary
 
     init(
-        archives: any ArchiveTools, pdf: any PDFTools,
+        archives: any ArchiveTools, pdf: PDFServices, signatures: URL,
         open: @escaping @Sendable () async throws -> any FileLibrary
     ) {
         self.archives = archives
         self.pdf = pdf
+        self.signatures = signatures
         self.open = open
         Task { await start() }
     }
@@ -32,7 +34,8 @@ final class LaunchModel {
     func start() async {
         state = .opening
         do {
-            state = .ready(AppServices(library: try await open(), archives: archives, pdf: pdf))
+            let library = try await open()
+            state = .ready(AppServices(library: library, archives: archives, pdf: pdf, signatures: signatures))
         } catch {
             Logger.app.error("The file storage did not open: \(error)")
             state = .failed(error.localizedDescription)

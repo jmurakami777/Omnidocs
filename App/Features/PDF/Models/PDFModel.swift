@@ -35,6 +35,7 @@ final class PDFModel: Identifiable {
     let folder: FilePath
     let search: PDFSearch
     let context: PDFContext
+    let questions: Prompt<PDFQuestion, PDFAnswer>
     private(set) var phase = Phase.opening
     /// The last one is on the screen.
     private(set) var stages: [PDFStage] = []
@@ -52,9 +53,9 @@ final class PDFModel: Identifiable {
     private var saved: Saved?
     /// What the file was like when it was opened or saved last. Another app can change it at any time.
     @ObservationIgnored private(set) var state: ItemState?
-    /// The file as it was when the user opened it, and how to show it again.
+    /// The file as it was when the user opened it.
     @ObservationIgnored private var original: TemporaryCopy?
-    @ObservationIgnored private var first: (password: String?, bookmarks: [PDFMemory.Bookmark])?
+    @ObservationIgnored private var first: PDFStage?
     /// Nil when it could not be read. Then nothing is written, because that would delete the bookmarks.
     @ObservationIgnored private var remembered: PDFMemory?
     /// What the user knows already.
@@ -62,11 +63,15 @@ final class PDFModel: Identifiable {
     @ObservationIgnored private var mayBreakSignatures = false
     @ObservationIgnored var saving: Task<Void, any Error>?
 
-    init(path: FilePath, folder: FilePath = FilePath(), context: PDFContext, search: PDFSearch = PDFSearch()) {
+    init(
+        path: FilePath, folder: FilePath = FilePath(), context: PDFContext, search: PDFSearch = PDFSearch(),
+        questions: Prompt<PDFQuestion, PDFAnswer> = Prompt()
+    ) {
         self.path = path
         self.folder = folder
         self.context = context
         self.search = search
+        self.questions = questions
     }
 
     var name: String { path.name }
@@ -87,14 +92,10 @@ final class PDFModel: Identifiable {
     }
 
     private func makeCopy() async throws -> TemporaryCopy {
-        let file = try await context.library.url(for: path), name = name
+        let file = try await context.library.url(for: path)
         // Before the copy, so that no change goes unnoticed.
         state = try await context.library.state(of: path)
-        return try await TemporaryCopy { folder in
-            let copy = folder.appendingPathComponent(name)
-            try FileManager.default.copyItem(at: file, to: copy)
-            return [copy]
-        }
+        return try await TemporaryCopy { [try file.copied(into: $0)] }
     }
 
     /// Nil for a file without a password.
@@ -105,7 +106,7 @@ final class PDFModel: Identifiable {
             let memory = await savedMemory()?.limited(to: stage.info.pageCount)
             try Task.checkCancellation()
             stage.bookmarks = memory?.bookmarks ?? []
-            first = (password, stage.bookmarks)
+            first = stage
             remembered = memory
             stages = [stage]
             saved = Saved(stage: stage.id, changes: stage.changes)
@@ -163,7 +164,7 @@ final class PDFModel: Identifiable {
     func prepare(for purpose: PDFPurpose) async throws -> PDFEditor {
         let editor = try await settleRights(for: purpose)
         if editor.contents.isSigned, !mayBreakSignatures {
-            if try await context.questions.ask(.signed) == .copy { try await saveCopy() }
+            if try await questions.ask(.signed) == .copy { try await saveCopy() }
             mayBreakSignatures = true
             toldLosses.insert(.signatures)
         }
@@ -183,7 +184,7 @@ final class PDFModel: Identifiable {
         var isWrong = false
         while true {
             let question = PDFQuestion.password(file: name, isForChanges: true, isWrong: isWrong)
-            guard case .password(let password) = try await context.questions.ask(question) else {
+            guard case .password(let password) = try await questions.ask(question) else {
                 throw CancellationError()
             }
             do {

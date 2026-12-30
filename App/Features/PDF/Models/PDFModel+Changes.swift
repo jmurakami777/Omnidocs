@@ -91,11 +91,7 @@ extension PDFModel {
             defer { withExtendedLifetime(arrangement) {} }
             let (copy, losses) = try await services.files(parts, progress: progress)
             let paths = try await library.create(in: folder) { work in
-                try copy.items.map { file in
-                    let new = work.appendingPathComponent(file.lastPathComponent)
-                    try FileManager.default.copyItem(at: file, to: new)
-                    return new
-                }
+                try copy.items.map { try $0.copied(into: work) }
             }
             return (paths, losses)
         }

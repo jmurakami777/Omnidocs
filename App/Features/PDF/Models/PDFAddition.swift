@@ -42,19 +42,21 @@ struct PDFArrangement: Sendable {
 
 extension PDFContext {
     /// Opens a copy of another PDF. Asks for the password if it needs one.
-    func addition(_ file: URL, _ questions: Prompt<PDFQuestion, PDFAnswer>) async throws -> PDFAddition {
+    /// - Parameter purpose: whoever may not copy from a file may not take its pages either.
+    func addition(
+        _ file: URL, for purpose: PDFPurpose = .copying, _ questions: Prompt<PDFQuestion, PDFAnswer>
+    ) async throws -> PDFAddition {
         let library = library, tools = services.tools, name = file.lastPathComponent
         let copy = try await jobs.run("Opening \"\(name)\"") { _ in
             try await TemporaryCopy { [try await library.fetch(file, into: $0)] }
         }
-        guard let source = copy.items.first else { throw PDFError.cannotOpen }
+        let source = try copy.file()
         var password: String?, isForChanges = false
         while true {
             do {
                 let reader = try await tools.open(source, password: password)
                 let protection = try await services.protector.protection(of: source, password: password)
-                // Whoever may not copy from a file may not take its pages either.
-                if protection?.allows(.copying) == false { throw PDFError.ownerPasswordRequired }
+                if protection?.allows(purpose) == false { throw PDFError.ownerPasswordRequired }
                 return PDFAddition(
                     name: name, reader: reader, info: await reader.info(),
                     file: PDFVersion.AddedFile(url: source, password: password, title: FileName.split(name).stem),

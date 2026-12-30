@@ -12,16 +12,14 @@ struct ArchiveModelTests {
 
     init() async throws {
         storage = try await TestLibrary()
-        hub = HubModel(library: storage.library, tools: Archiver(), pdf: TestPDF(), jobs: JobCenter())
+        hub = try storage.hub()
     }
 
     private func path(_ string: String) -> FilePath {
         FilePath(.workspace, string: string)
     }
 
-    private func names(_ folder: String = "") async throws -> [String] {
-        try await storage.library.items(in: path(folder)).map(\.name).sorted()
-    }
+    private func names(_ folder: String = "") async throws -> [String] { try await storage.names(folder) }
 
     /// Creates an archive in the app's folder. The files in it are written for this only.
     private func makeArchive(

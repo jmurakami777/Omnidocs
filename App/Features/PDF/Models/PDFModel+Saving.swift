@@ -23,10 +23,9 @@ extension PDFModel {
         let draft = stage.draft, path = path, name = name, library = context.library, services = context.services
         let (state, losses) = try await context.jobs.run("Saving \"\(name)\"") { progress in
             let (copy, losses) = try await services.file(draft, named: name, progress: progress)
-            let state = try await library.replace(path, expecting: state) { folder in
-                try copy.duplicate(in: folder)
-            }
-            return (state, losses)
+            return (
+                try await library.replace(path, expecting: state) { try copy.file().copied(into: $0) }, losses
+            )
         }
         noteSaved(Saved(stage: stage.id, changes: draft.version.changes), state: state)
         tell(losses)
@@ -36,7 +35,7 @@ extension PDFModel {
     /// Saves without asking anything, for example when the app goes to the background. What does not work now, for
     /// instance because the device is locked, is tried again later.
     func saveQuietly() async {
-        if isBusy || context.questions.question != nil { return }
+        if isBusy || questions.question != nil { return }
         do {
             try await save()
         } catch StorageError.savedElsewhere {
@@ -56,7 +55,7 @@ extension PDFModel {
         let library = context.library, services = context.services
         let (path, state, losses) = try await context.jobs.run("Saving a copy of \"\(name)\"") { progress in
             let (copy, losses) = try await services.file(draft, named: name, progress: progress)
-            let files = try await library.create(in: folder) { work in [try copy.duplicate(in: work)] }
+            let files = try await library.create(in: folder) { [try copy.file().copied(into: $0)] }
             guard let path = files.first else { throw StorageError.notFound(name) }
             return (path, try await library.state(of: path), losses)
         }
@@ -75,7 +74,7 @@ extension PDFModel {
         guard phase == .ready, let stage else { return true }
         let count = stage.changes.covers.values.reduce(0) { $0 + $1.count }
         do {
-            if count > 0, try await context.questions.ask(.covers(count)) != .giveUp { return false }
+            if count > 0, try await questions.ask(.covers(count)) != .giveUp { return false }
             return try await saveOrAsk()
         } catch {
             return false
@@ -97,7 +96,7 @@ extension PDFModel {
                 let question = if case StorageError.savedElsewhere = error { PDFQuestion.savedElsewhere } else {
                     PDFQuestion.cannotSave(error.localizedDescription)
                 }
-                switch try await context.questions.ask(question) {
+                switch try await questions.ask(question) {
                 case .goOn: isForced = true
                 case .copy: isCopy = true
                 case .giveUp: return true
@@ -117,16 +116,6 @@ extension PDFModel {
             try await services.file(draft, named: name, progress: progress)
         }
         tell(losses)
-        return copy
-    }
-}
-
-extension TemporaryCopy {
-    /// The first file once more, in another folder.
-    func duplicate(in folder: URL) throws -> URL {
-        guard let file = items.first else { throw PDFError.cannotOpen }
-        let copy = folder.appendingPathComponent(file.lastPathComponent)
-        try FileManager.default.copyItem(at: file, to: copy)
         return copy
     }
 }

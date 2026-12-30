@@ -73,8 +73,8 @@ extension PDFServices {
     ) async throws -> (Set<PDFLoss>, [PDFLeftover]) {
         // New marks have to be in the pictures, too.
         let (copy, first) = try await file(draft, named: target.lastPathComponent) { progress(0.1 * $0) }
-        guard let base = copy.items.first else { throw PDFError.cannotOpen }
-        let password = draft.version.password, reader = try await tools.open(base, password: password)
+        let base = try copy.file(), password = draft.version.password
+        let reader = try await tools.open(base, password: password)
         var images: [PDFPageID: Data] = [:], words: [PDFPageID: [PDFWord]] = [:], removed: [String] = []
         for (page, areas) in covers.sorted(by: { $0.key.value < $1.key.value }) {
             try Task.checkCancellation()
@@ -107,8 +107,8 @@ extension PDFServices {
         _ draft: PDFDraft, with passwords: PDFPasswords?, to target: URL, progress: @escaping PDFProgress
     ) async throws -> Set<PDFLoss> {
         let (copy, losses) = try await file(draft, named: target.lastPathComponent) { progress(0.5 * $0) }
-        guard let base = copy.items.first else { throw PDFError.cannotOpen }
-        let password = draft.version.password, second: PDFProgress = { progress(0.5 + 0.5 * $0) }
+        let base = try copy.file(), password = draft.version.password
+        let second: PDFProgress = { progress(0.5 + 0.5 * $0) }
         if let passwords {
             try await protector.protect(base, password: password, with: passwords, to: target, progress: second)
         } else {

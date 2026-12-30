@@ -15,12 +15,16 @@ final class PDFOrganizer: Identifiable {
     var problem: String?
     let stage: PDFStage
     let contents: PDFContents
-    let questions = Prompt<PDFQuestion, PDFAnswer>()
+    let questions: Prompt<PDFQuestion, PDFAnswer>
 
     @ObservationIgnored private let start: PDFChanges
     @ObservationIgnored private let context: PDFContext
 
-    init(_ stage: PDFStage, contents: PDFContents, context: PDFContext) {
+    init(
+        _ stage: PDFStage, contents: PDFContents, context: PDFContext,
+        questions: Prompt<PDFQuestion, PDFAnswer> = Prompt()
+    ) {
+        self.questions = questions
         self.stage = stage
         self.contents = contents
         self.context = context
