@@ -8,6 +8,7 @@ import SwiftUI
 /// The only place that knows the concrete types behind the protocols.
 @main
 struct OmniDocsApp: App {
+    @UIApplicationDelegateAdaptor private var delegate: AppDelegate
     @State private var launch = LaunchModel(
         archives: Archiver(),
         pdf: PDFServices(

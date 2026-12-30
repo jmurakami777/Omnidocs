@@ -32,7 +32,7 @@ let package = Package(
                 "Shared/Models", "Features/Archive/Models", "Features/FileHub/Models", "Features/PDF/Models",
                 "Features/Forms/Models", "Features/Sheet/Models", "Features/Slides/Models", "Features/Word/Models",
                 "Launch/DemoSheet.swift",
-                "Launch/DemoSurvey.swift", "Launch/DemoWord.swift",
+                "Launch/DemoSlides.swift", "Launch/DemoSurvey.swift", "Launch/DemoWord.swift",
             ]
         ),
         .testTarget(

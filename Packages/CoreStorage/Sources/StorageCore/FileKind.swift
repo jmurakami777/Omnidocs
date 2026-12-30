@@ -11,7 +11,7 @@ public enum FileKind: String, CaseIterable, Codable, Sendable {
         .pdf: ["pdf"],
         .word: ["docx", "doc", "docm", "dotx", "odt", "pages", "rtf"],
         .sheet: ["xlsx", "xls", "xlsm", "csv", "tsv", "ods", "numbers"],
-        .slides: ["pptx", "ppt", "pptm", "ppsx", "odp", "key"],
+        .slides: ["pptx", "ppt", "pptm", "potx", "potm", "ppsx", "ppsm", "odp", "key"],
         .form: ["omniform"],
         .text: ["txt", "md", "log", "json", "xml", "html", "htm", "yml", "yaml"],
         .image: ["jpg", "jpeg", "png", "heic", "heif", "gif", "webp", "tif", "tiff", "bmp", "svg"],

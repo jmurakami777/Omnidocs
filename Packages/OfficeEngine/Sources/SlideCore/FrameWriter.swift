@@ -88,8 +88,11 @@ enum NewShapes {
         case .shape(let name):
             let frameLook = XMLElement("a:bodyPr", ["rtlCol": "0", "anchor": "ctr"])
             let paragraph = XMLElement("a:p", [:], [XMLElement("a:pPr", ["algn": "ctr"])])
+            // Braces are lines, although they have an area.
+            let isLine = name.hasSuffix("Brace") || name.hasSuffix("Bracket")
             return base("p:sp", "p:cNvSpPr", number, "Shape \(number)", [:], [
-                look(frame, name, []), style(line: "2", fill: "1", text: "lt1"),
+                look(frame, name, []),
+                isLine ? style(line: "1", fill: "0", text: "tx1") : style(line: "2", fill: "1", text: "lt1"),
                 SlideParts.body([paragraph], frame: frameLook),
             ])
         case .line(let isArrow):

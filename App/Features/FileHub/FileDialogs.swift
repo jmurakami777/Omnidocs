@@ -78,6 +78,7 @@ private struct FileDialogs: ViewModifier {
         case .rename: "Rename"
         case .newFile(.form, _): "New form"
         case .newFile(.sheet, _): "New Excel file"
+        case .newFile(.slides, _): "New PowerPoint file"
         case .newFile: "New Word document"
         default: "New folder"
         }
@@ -94,6 +95,7 @@ private struct FileDialogs: ViewModifier {
         case .newFolder(let folder): await hub.createFolder(named: name, in: folder)
         case .newFile(.form, let folder): await hub.createForm(named: name, in: folder)
         case .newFile(.sheet, let folder): await hub.createWorkbook(named: name, in: folder)
+        case .newFile(.slides, let folder): await hub.createPresentation(named: name, in: folder)
         case .newFile(_, let folder): await hub.createWordFile(named: name, in: folder)
         case .rename(let item): await hub.rename(item, to: name)
         default: break

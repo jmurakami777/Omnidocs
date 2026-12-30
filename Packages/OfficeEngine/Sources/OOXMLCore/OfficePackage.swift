@@ -58,6 +58,9 @@ public struct OfficePackage: Sendable {
         types = try ContentTypes(data)
     }
 
+    /// Whether somebody has written this part since the file was opened.
+    public func isChanged(_ part: PartName) -> Bool { changes[part] != nil }
+
     private static func archive(at file: URL) throws(OfficeError) -> Archive {
         do {
             return try Archive(url: file, accessMode: .read)

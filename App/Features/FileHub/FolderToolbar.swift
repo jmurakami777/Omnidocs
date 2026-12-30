@@ -22,6 +22,9 @@ struct FolderToolbar: ToolbarContent {
                             Button("New Word document", systemImage: "doc.text") { dialog = .newFile(.word, folder) }
                                 .keyboardShortcut("n")
                             Button("New Excel file", systemImage: "tablecells") { dialog = .newFile(.sheet, folder) }
+                            Button("New PowerPoint file", systemImage: "rectangle.on.rectangle") {
+                                dialog = .newFile(.slides, folder)
+                            }
                             Button("New form", systemImage: "list.bullet.clipboard") {
                                 dialog = .newFile(.form, folder)
                             }

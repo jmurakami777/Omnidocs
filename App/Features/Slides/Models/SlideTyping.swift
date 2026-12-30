@@ -22,7 +22,7 @@ extension SlideModel {
     }
 
     /// The keyboard has changed the text. Signs of lists and their numbers follow a moment later.
-    func typed(_ text: SlideTextEdit, selection: Range<Int>) async {
+    func typed(_ text: SlideTextEdit, selection: Range<Int>) {
         guard var typing, let deck else { return }
         guard typing.text != text else {
             if typing.selection != selection {
@@ -34,9 +34,12 @@ extension SlideModel {
         // The new letter has got the look that was waiting.
         (typing.text, typing.selection, typing.next) = (text, selection, nil)
         self.typing = typing
-        let shown = await Self.shown(deck, text, typing.place, slide)
-        // The next letter can be there already.
-        if let shown, self.typing?.text == text { self.typing?.shown = shown }
+        let place = typing.place, slide = slide
+        Task {
+            let shown = await Self.shown(deck, text, place, slide)
+            // The next letter can be there already.
+            if let shown, self.typing?.text == text { self.typing?.shown = shown }
+        }
     }
 
     /// - Parameter stays: the text goes into the file, and the keyboard stays open.

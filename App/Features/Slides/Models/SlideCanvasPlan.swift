@@ -71,6 +71,22 @@ extension SlideFrame {
         return new
     }
 
+    /// Where a line begins and ends.
+    var lineEnds: (start: CGPoint, end: CGPoint) {
+        let (x, y) = (isMirrored ? 1.0 : -1.0, isUpsideDown ? 1.0 : -1.0)
+        return (place(x, y), place(-x, -y))
+    }
+
+    static func line(from start: CGPoint, to end: CGPoint) -> SlideFrame {
+        var frame = SlideFrame(
+            x: Double(min(start.x, end.x)), y: Double(min(start.y, end.y)), width: Double(abs(end.x - start.x)),
+            height: Double(abs(end.y - start.y))
+        )
+        frame.isMirrored = end.x < start.x
+        frame.isUpsideDown = end.y < start.y
+        return frame
+    }
+
     func moved(by step: CGSize) -> SlideFrame {
         var new = self
         (new.x, new.y) = (x + step.width, y + step.height)

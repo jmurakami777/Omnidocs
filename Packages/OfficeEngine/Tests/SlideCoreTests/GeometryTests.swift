@@ -46,7 +46,8 @@ import Testing
     }
 
     @Test func allShapesAreInTheirPlace() {
-        let calls: Set = ["wedgeRectCallout", "wedgeRoundRectCallout", "wedgeEllipseCallout"]
+        // The points that pull at the curves of a heart lie outside, the curves do not.
+        let calls: Set = ["wedgeRectCallout", "wedgeRoundRectCallout", "wedgeEllipseCallout", "heart"]
         for text in ShapeTexts.all {
             let name = text.split(separator: "|")[0].trimmingCharacters(in: .whitespaces)
             for size in [CGSize(width: 200, height: 100), CGSize(width: 60, height: 240)] {

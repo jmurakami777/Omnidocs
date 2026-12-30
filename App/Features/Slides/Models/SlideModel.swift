@@ -6,7 +6,7 @@ import StorageCore
 
 /// How much room texts need with the fonts of this device.
 struct SlideMeasure: Sendable {
-    /// The height of a text in a shape with this size, without the space around it.
+    /// The height that a shape with this size needs for its text and the space around it.
     let height: @Sendable (SlideText, CGSize) -> Double
     /// How much smaller the letters have to be. 1 when everything has room.
     let fit: @Sendable (SlideText, CGSize) -> Double

@@ -107,6 +107,14 @@ targets:
               - org.openxmlformats.spreadsheetml.sheet.macroenabled
               - org.openxmlformats.spreadsheetml.template
               - org.openxmlformats.spreadsheetml.template.macroenabled
+          - CFBundleTypeName: PowerPoint presentation
+            CFBundleTypeRole: Editor
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - org.openxmlformats.presentationml.presentation
+              - org.openxmlformats.presentationml.presentation.macroenabled
+              - org.openxmlformats.presentationml.template
+              - org.openxmlformats.presentationml.slideshow
           - CFBundleTypeName: Table as text
             CFBundleTypeRole: Editor
             LSHandlerRank: Alternate
@@ -126,6 +134,9 @@ targets:
             UTTypeConformsTo: [public.data]
           - UTTypeIdentifier: com.omnidocs.pdf-pages
             UTTypeDescription: Pages inside OmniDocs
+            UTTypeConformsTo: [public.data]
+          - UTTypeIdentifier: com.omnidocs.slide
+            UTTypeDescription: Slide inside OmniDocs
             UTTypeConformsTo: [public.data]
         UTImportedTypeDeclarations:
           - UTTypeIdentifier: com.rarlab.rar-archive

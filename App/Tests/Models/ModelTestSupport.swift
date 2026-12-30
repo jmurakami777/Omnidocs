@@ -1,6 +1,7 @@
 import ArchiveEngine
 import CoreStorage
 import Foundation
+import SlideCore
 @testable import OmniDocs
 import PDFCore
 import SheetCore
@@ -54,12 +55,30 @@ extension TestLibrary {
         Double(text.count) * look.fontSize / 2
     }
 
+    /// The same for slides. A PDF file only says which slides it would have.
+    nonisolated static let slides = SlideTools(measure: SlideMeasure { text, size in
+        slideHeight(text, size)
+    } fit: { text, size in
+        min(1, size.height / max(slideHeight(text, size), 1))
+    }) { deck, _, target, progress in
+        let shown = deck.slides.filter { !$0.isHidden }.map { String($0.id) }
+        try Data(shown.joined(separator: " ").utf8).write(to: target)
+        progress(1)
+    }
+
+    private nonisolated static func slideHeight(_ text: SlideText, _ size: CGSize) -> Double {
+        text.paragraphs.reduce(text.insets.top + text.insets.bottom) { height, paragraph in
+            let letters = Double(paragraph.runs.reduce(0) { $0 + $1.text.count }), look = paragraph.endLook
+            return height + max((letters * look.size / 2 / Double(max(size.width, 1))).rounded(.up), 1) * look.size
+        }
+    }
+
     func hub(start: FilePath = FilePath()) throws -> HubModel {
         let jobs = JobCenter()
         let store = try #require(UserDefaults(suiteName: "Tests-\(UUID().uuidString)"))
         return HubModel(
             library: library, tools: Archiver(), pdf: try pdf(jobs: jobs), word: WordPreferences(store: store),
-            jobs: jobs, sheetMeasure: Self.sheetMeasure, start: start
+            jobs: jobs, sheetMeasure: Self.sheetMeasure, slides: Self.slides, start: start
         )
     }
 
@@ -101,6 +120,7 @@ extension OpenDocument {
     var pdf: PDFModel? { if case .pdf(let model) = self { model } else { nil } }
     var word: WordModel? { if case .word(let model) = self { model } else { nil } }
     var sheet: SheetModel? { if case .sheet(let model) = self { model } else { nil } }
+    var slides: SlideModel? { if case .slides(let model) = self { model } else { nil } }
     var form: FormModel? { if case .form(let model) = self { model } else { nil } }
 }
 

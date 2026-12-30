@@ -52,18 +52,20 @@ final class HubModel {
     let word: WordPreferences
     /// Excel files need it to make rows as high as their texts.
     let sheetMeasure: SheetMeasure
+    let slides: SlideTools
     /// An open document has questions of its own.
     let pdfQuestions = Prompt<PDFQuestion, PDFAnswer>()
 
     init(
         library: any FileLibrary, tools: any ArchiveTools, pdf: PDFContext, word: WordPreferences, jobs: JobCenter,
-        sheetMeasure: SheetMeasure, start: FilePath = FilePath()
+        sheetMeasure: SheetMeasure, slides: SlideTools, start: FilePath = FilePath()
     ) {
         self.library = library
         self.jobs = jobs
         self.pdf = pdf
         self.word = word
         self.sheetMeasure = sheetMeasure
+        self.slides = slides
         archives = ArchiveContext(library: library, tools: tools, jobs: jobs)
         show(start)
     }

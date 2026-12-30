@@ -45,12 +45,15 @@ extension SlideTextEdit {
     }
 
     private static func run(_ text: String, _ piece: Piece) -> Run {
-        if text == lineBreak { return Run(text: "\n", properties: piece.properties, kind: .line) }
+        // Somebody who goes on after the end of a paragraph takes over its look, but not its name.
+        var properties = piece.properties
+        properties?.name = "a:rPr"
+        if text == lineBreak { return Run(text: "\n", properties: properties, kind: .line) }
         // Somebody who writes into a number wants to have a text.
         if let field = piece.field, field.first("a:t")?.text == text {
-            return Run(text: text, properties: piece.properties, kind: .field(field))
+            return Run(text: text, properties: properties, kind: .field(field))
         }
-        return Run(text: text, properties: piece.properties)
+        return Run(text: text, properties: properties)
     }
 
     /// Breaks stand alone.

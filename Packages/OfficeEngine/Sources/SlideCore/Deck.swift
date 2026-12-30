@@ -41,6 +41,8 @@ public struct Deck: Sendable {
     /// The presentation itself.
     private(set) var isChanged = false
     public internal(set) var slides: [Slide]
+    /// Another one as soon as the theme or a master is different, because then all slides look different.
+    public private(set) var lookID = UUID()
     /// Layouts and masters, ready for the slides on them.
     private(set) var contexts: [PartName: SlideContext] = [:]
     /// In the order of the file: the layouts of each master.
@@ -85,6 +87,7 @@ public struct Deck: Sendable {
 
     /// Also after the theme has changed.
     mutating func readContexts() throws(OfficeError) {
+        lookID = UUID()
         contexts = [:]
         layoutParts = []
         let masters = presentation.first("p:sldMasterIdLst")?.all("p:sldMasterId") ?? []
@@ -173,7 +176,14 @@ public struct Deck: Sendable {
     public func data(of part: PartName) throws(OfficeError) -> Data? { try package.data(of: part) }
 
     /// The XML of a chart.
-    public func chart(_ part: PartName) -> XMLElement? { try? package.xml(of: part) }
+    func chartXML(_ part: PartName) -> XMLElement? { try? package.xml(of: part) }
+
+    /// The name of a part that came with the file stands for the same picture as long as the file is open. New
+    /// pictures can get a name that another one had before somebody took that back.
+    public func pictureKey(_ part: PartName) -> String {
+        guard package.isChanged(part), let data = try? package.data(of: part) else { return part.path }
+        return "\(part.path) \(data.count) \(data.hashValue)"
+    }
 
     // MARK: Saving
 

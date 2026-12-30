@@ -3,11 +3,6 @@ import UIKit
 
 /// The letters of cells, with the fonts of this device.
 enum SheetText {
-    // SAFETY: several threads may use an NSCache at once, and a font never changes.
-    nonisolated(unsafe) private static let fonts = NSCache<NSString, UIFont>()
-    /// The font of the system is a little wider than those of Office.
-    private static let systemScale = 0.92
-
     static let measure = SheetMeasure { text, look, width in
         SheetText.height(of: text, look, width: width)
     } width: { text, look in
@@ -16,27 +11,9 @@ enum SheetText {
 
     /// - Parameter zoom: how much larger than in the file.
     static func font(_ look: CellLook, zoom: Double = 1) -> UIFont {
-        let size = max(look.fontSize, 1) * zoom
-        let key = "\(look.fontName)|\(size)|\(look.isBold)|\(look.isItalic)" as NSString
-        if let font = fonts.object(forKey: key) { return font }
-        let plain = UIFont(name: look.fontName, size: size) ?? replacement(of: look.fontName, size: size)
-        var traits = plain.fontDescriptor.symbolicTraits
-        if look.isBold { traits.insert(.traitBold) }
-        if look.isItalic { traits.insert(.traitItalic) }
-        let font = plain.fontDescriptor.withSymbolicTraits(traits).map { UIFont(descriptor: $0, size: 0) } ?? plain
-        fonts.setObject(font, forKey: key)
-        return font
-    }
-
-    /// iOS does not have Calibri, Aptos and many others.
-    private static func replacement(of name: String, size: Double) -> UIFont {
-        let font = UIFont.systemFont(ofSize: size * systemScale), name = name.lowercased()
-        func isOne(of words: [String]) -> Bool { words.contains { name.contains($0) } }
-        var design = UIFontDescriptor.SystemDesign.default
-        if isOne(of: ["cambria", "garamond", "serif", "roman"]) { design = .serif }
-        if isOne(of: ["consolas", "mono", "courier"]) { design = .monospaced }
-        guard design != .default, let descriptor = font.fontDescriptor.withDesign(design) else { return font }
-        return UIFont(descriptor: descriptor, size: 0)
+        OfficeFont.font(
+            look.fontName, size: max(look.fontSize, 1) * zoom, isBold: look.isBold, isItalic: look.isItalic
+        )
     }
 
     static func attributes(

@@ -101,7 +101,9 @@ extension Deck {
 
 enum ThemeWriter {
     static func write(_ design: Deck.Design, to theme: XMLElement) -> XMLElement {
-        theme.changing("a:themeElements") { parts in
+        var theme = theme
+        theme["name"] = design.id
+        return theme.changing("a:themeElements") { parts in
             let order = ["a:clrScheme", "a:fontScheme", "a:fmtScheme", "a:extLst"]
             return parts.setting(colors(design), order: order).changing("a:fontScheme", order: order) { fonts in
                 var fonts = fonts

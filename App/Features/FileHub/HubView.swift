@@ -17,7 +17,7 @@ struct HubView: View {
         _received = received
         _hub = State(initialValue: HubModel(
             library: services.library, tools: services.archives, pdf: services.pdf, word: services.word,
-            jobs: services.jobs, sheetMeasure: SheetText.measure, start: start
+            jobs: services.jobs, sheetMeasure: SheetText.measure, slides: .device, start: start
         ))
     }
 
@@ -47,6 +47,7 @@ struct HubView: View {
             case .pdf(let model): PDFScreen(model: model, preferences: services.pdf.preferences)
             case .word(let model): WordScreen(model: model)
             case .sheet(let model): SheetScreen(model: model)
+            case .slides(let model): SlideScreen(model: model)
             case .form(let model): FormScreen(model: model)
             }
         }

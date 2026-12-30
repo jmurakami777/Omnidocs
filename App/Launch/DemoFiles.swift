@@ -45,6 +45,7 @@ enum DemoFiles {
         ]
         try DemoWord.write(to: documents.appending(path: "Şertnamalar/Report.docx"))
         try DemoSheet.write(to: documents.appending(path: "Şertnamalar/Budget.xlsx"))
+        try DemoSlides.write(to: documents.appending(path: "Şertnamalar/Plan.pptx"), picture: picture())
         try DemoSurvey.write(to: documents.appending(path: "회의 자료/Visitors.omniform"))
         for (index, file) in files.enumerated() {
             let url = documents.appending(path: file.0)

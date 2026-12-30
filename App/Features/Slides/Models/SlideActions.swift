@@ -5,6 +5,11 @@ import SlideCore
 extension SlideModel {
     // MARK: Slides
 
+    func goOn(by step: Int) async {
+        guard slides.indices.contains(index + step) else { return }
+        await show(slide: slides[index + step].id)
+    }
+
     func addSlide(_ layout: Deck.Layout.ID? = nil) async {
         await endTyping()
         guard let layout = layout ?? deck?.usualLayout(after: slide) else { return }

@@ -1,6 +1,7 @@
 import FormsCore
 import Foundation
 import SheetCore
+import SlideCore
 import StorageCore
 import WordCore
 
@@ -10,6 +11,7 @@ enum OpenDocument: Identifiable {
     case pdf(PDFModel)
     case word(WordModel)
     case sheet(SheetModel)
+    case slides(SlideModel)
     case form(FormModel)
 
     nonisolated var id: ObjectIdentifier {
@@ -17,6 +19,7 @@ enum OpenDocument: Identifiable {
         case .pdf(let model): ObjectIdentifier(model)
         case .word(let model): ObjectIdentifier(model)
         case .sheet(let model): ObjectIdentifier(model)
+        case .slides(let model): ObjectIdentifier(model)
         case .form(let model): ObjectIdentifier(model)
         }
     }
@@ -27,6 +30,7 @@ enum OpenDocument: Identifiable {
         case .pdf(let model): model.path
         case .word(let model): model.file.path
         case .sheet(let model): model.file.path
+        case .slides(let model): model.file.path
         case .form(let model): model.file.path
         }
     }
@@ -37,6 +41,7 @@ enum OpenDocument: Identifiable {
         case .pdf(let model): await model.close()
         case .word(let model): await model.file.close()
         case .sheet(let model): await model.close()
+        case .slides(let model): await model.file.close()
         case .form(let model): await model.file.close()
         }
     }
@@ -47,6 +52,9 @@ extension HubModel {
     private static let wordExtensions: Set = ["docx", "docm", "dotx", "dotm"]
 
     private static let sheetExtensions: Set = ["xlsx", "xlsm", "xltx", "xltm"]
+
+    /// The old format of PowerPoint is only shown.
+    private static let slideExtensions: Set = ["pptx", "pptm", "potx", "potm", "ppsx", "ppsm"]
 
     /// Nil when OmniDocs has no screen of its own for a file.
     func document(for file: FilePath) -> OpenDocument? {
@@ -62,6 +70,9 @@ extension HubModel {
         if Self.sheetExtensions.contains(fileExtension) || SheetModel.textExtensions.contains(fileExtension) {
             return .sheet(SheetModel(file: document, measure: sheetMeasure))
         }
+        if Self.slideExtensions.contains(fileExtension) {
+            return .slides(SlideModel(file: document, tools: slides))
+        }
         if fileExtension == FormFile.fileExtension { return .form(FormModel(file: document)) }
         return nil
     }
@@ -74,6 +85,11 @@ extension HubModel {
     /// Makes an Excel file with one empty sheet and opens it.
     func createWorkbook(named name: String, in folder: FilePath) async {
         await createFile(named: name, "xlsx", in: folder) { try Workbook().write(to: $0) }
+    }
+
+    /// Makes a presentation with one slide for a title and opens it.
+    func createPresentation(named name: String, in folder: FilePath) async {
+        await createFile(named: name, "pptx", in: folder) { try Deck(Deck.Design.office).write(to: $0) }
     }
 
     /// Makes a form without questions and opens it.

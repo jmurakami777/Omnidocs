@@ -55,6 +55,9 @@ struct ColorNames: Sendable {
         return copy
     }
 
+    /// Such as "accent1".
+    func named(_ name: String) -> SlideColor? { color(XMLElement("a:schemeClr", ["val": name])) }
+
     /// The first color inside of an element, such as `a:solidFill`.
     func color(in parent: XMLElement?) -> SlideColor? {
         parent?.elements.lazy.compactMap(color).first

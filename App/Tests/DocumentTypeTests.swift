@@ -21,6 +21,9 @@ struct DocumentTypeTests {
         ("xls", "com.microsoft.excel.xls"),
         ("csv", "public.comma-separated-values-text"),
         ("pptx", "org.openxmlformats.presentationml.presentation"),
+        ("pptm", "org.openxmlformats.presentationml.presentation.macroenabled"),
+        ("potx", "org.openxmlformats.presentationml.template"),
+        ("ppsx", "org.openxmlformats.presentationml.slideshow"),
         ("ppt", "com.microsoft.powerpoint.ppt"),
     ])
     func systemKnowsTheType(fileExtension: String, identifier: String) {
@@ -32,10 +35,12 @@ struct DocumentTypeTests {
         let declared = try #require(list as? [[String: Any]])
         let types = declared.compactMap { $0["LSItemContentTypes"] as? [String] }.flatMap(\.self)
         let word = "org.openxmlformats.wordprocessingml.", excel = "org.openxmlformats.spreadsheetml."
+        let slides = "org.openxmlformats.presentationml."
         #expect(Set(types) == [
             "public.zip-archive", "com.rarlab.rar-archive", "com.adobe.pdf", word + "document",
             word + "document.macroenabled", word + "template", word + "template.macroenabled", "com.omnidocs.form",
             excel + "sheet", excel + "sheet.macroenabled", excel + "template", excel + "template.macroenabled",
+            slides + "presentation", slides + "presentation.macroenabled", slides + "template", slides + "slideshow",
             "public.comma-separated-values-text", "public.tab-separated-values-text",
         ])
     }
