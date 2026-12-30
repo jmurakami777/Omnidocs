@@ -70,8 +70,10 @@ struct LostParagraphs {
 
     /// What goes to this paragraph when nobody has changed it.
     func halves(around source: Int) -> (front: [XMLElement], back: [XMLElement]) {
-        let front = Self.halves(before(source).flatMap(anchors(in:)))
-        let back = Self.halves(after(source).flatMap(anchors(in:)))
+        let own = anchors(in: source), last = blocks[source].units.count
+        let before = before(source).flatMap(anchors(in:)), after = after(source).flatMap(anchors(in:))
+        let front = Halves.left(of: before, meeting: "end", in: own.filter { $0.offset == 0 })
+        let back = Halves.left(of: after, meeting: "begin", in: own.filter { $0.offset == last })
         return (front.map(\.element), back.map(\.element))
     }
 
@@ -94,33 +96,12 @@ struct LostParagraphs {
             if same > 0 { joined = moved + joined } else { deleted = moved + deleted }
         }
         let front = before.flatMap(anchors(in:)).map { WordSources.Anchor(offset: 0, element: $0.element) }
-        return Self.halves(front) + Self.halves(deleted) + joined
+        let own = self.anchors(in: source), last = blocks[source].units.count
+        return Halves.left(of: front, meeting: "end", in: own.filter { $0.offset == 0 })
+            + Halves.left(of: deleted, meeting: "begin", in: own.filter { $0.offset == last }) + joined
     }
 
     private func anchors(in number: Int) -> [WordSources.Anchor] {
         blocks[number].leading.map { WordSources.Anchor(offset: 0, element: $0) } + blocks[number].anchors
-    }
-
-    /// Without what began and ended in the deleted text.
-    private static func halves(_ anchors: [WordSources.Anchor]) -> [WordSources.Anchor] {
-        struct Name: Hashable {
-            let kind: Substring
-            let id: String?
-        }
-        func name(_ element: XMLElement) -> Name? {
-            let name = element.name
-            guard name.hasSuffix("Start") || name.hasSuffix("End") else { return nil }
-            return Name(kind: name.dropLast(name.hasSuffix("Start") ? 5 : 3), id: element["w:id"])
-        }
-        let counts = Dictionary(anchors.compactMap { name($0.element) }.map { ($0, 1) }, uniquingKeysWith: +)
-        let codes = anchors.compactMap { $0.element.first("w:fldChar")?["w:fldCharType"] }
-        let isOpen = codes.count { $0 == "begin" } != codes.count { $0 == "end" } || codes.first == "end"
-        return anchors.filter { anchor in
-            if let name = name(anchor.element) { return counts[name] == 1 }
-            if let mark = anchor.element.first("w:commentReference") {
-                return counts[Name(kind: "w:commentRange", id: mark["w:id"])] == 1
-            }
-            return isOpen
-        }
     }
 }

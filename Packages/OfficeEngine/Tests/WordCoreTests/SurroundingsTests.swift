@@ -136,6 +136,22 @@ struct SurroundingsTests {
         #expect(order(parts, in: body) == parts, "\(body)")
     }
 
+    /// The next line of the contents begins with a link of its own.
+    @Test func fieldsStayWholeInFrontOfOthers() throws {
+        func code(_ kind: String) -> String { "<w:r><w:fldChar w:fldCharType=\"\(kind)\"/></w:r>" }
+        func text(_ name: String, _ text: String) -> String { "<w:r><w:\(name)>\(text)</w:\(name)></w:r>" }
+        let link = code("begin") + text("instrText", "HYPERLINK") + code("separate")
+        let file = try TestWord.file(
+            "<w:p>" + code("begin") + text("instrText", "TOC") + code("separate") + text("t", "one") + "</w:p>"
+                + "<w:p>" + link + text("t", "two") + code("end") + "</w:p>"
+                + "<w:p>" + code("end") + "</w:p>"
+        )
+        let body = try TestWord.body(file) { $0.removeFirst() }
+        #expect(order(["TOC", "HYPERLINK", "two"], in: body) == ["TOC", "HYPERLINK", "two"], "\(body)")
+        let rest = try TestWord.body(file) { $0.removeFirst(2) }
+        #expect(!rest.contains("fldChar") && !rest.contains("instrText"), "\(rest)")
+    }
+
     // MARK: Pictures
 
     @Test func oldPicturesChangeToo() {

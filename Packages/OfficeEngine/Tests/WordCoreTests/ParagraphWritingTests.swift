@@ -172,14 +172,20 @@ struct ParagraphWritingTests {
         """)
     }
 
-    /// The beginning of a bookmark, or of the contents, has been deleted. Its end must go as well.
+    /// The beginning of a bookmark, or of the contents, has been deleted. Its end must go as well, unless some of
+    /// the text is still there.
     @Test func removesLeftovers() throws {
         let file = try TestWord.rich()
         #expect(file.body.root.descendants("w:fldChar").count > 6)
-        let new = try TestWord.saved(file, sample: "no-contents") { blocks in blocks.removeFirst() }
-        let codes = new.body.root.descendants("w:fldChar").map { $0["w:fldCharType"] }
-        #expect(codes.count { $0 == "begin" } == codes.count { $0 == "end" })
-        #expect(!new.body.root.descendants("w:instrText").contains { $0.text.contains("TOC") })
+        // The first line of the contents, and then all three.
+        for (lines, sample) in [(1, "shorter-contents"), (3, "no-contents")] {
+            let new = try TestWord.saved(file, sample: sample) { blocks in blocks.removeFirst(lines) }
+            let codes = new.body.root.descendants("w:fldChar").map { $0["w:fldCharType"] }
+            #expect(codes.count { $0 == "begin" } == codes.count { $0 == "end" })
+            let texts = new.body.root.descendants("w:instrText").map(\.text)
+            #expect(texts.count { $0.contains("TOC \\o") } == (lines == 1 ? 1 : 0))
+            #expect(texts.count { $0.contains("PAGEREF") } == 3 - lines)
+        }
         let broken = try TestWord.file("""
         <w:p><w:bookmarkStart w:id="1" w:name="a"/><w:r><w:t>a</w:t></w:r></w:p><w:p><w:bookmarkEnd w:id="1"/>\
         <w:bookmarkEnd w:id="2"/><w:r><w:t>b</w:t></w:r></w:p>
