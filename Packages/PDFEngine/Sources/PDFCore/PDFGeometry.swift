@@ -185,6 +185,21 @@ extension PDFPoint {
         default: x - other.x
         }
     }
+
+    /// How far this point lies below another one, as people see it.
+    public func distance(below other: PDFPoint, turn: Int) -> Double {
+        switch turn {
+        case 90: x - other.x
+        case 180: y - other.y
+        case 270: other.x - x
+        default: other.y - y
+        }
+    }
+
+    /// The nearest place inside an area.
+    public func moved(inside area: PDFArea) -> PDFPoint {
+        PDFPoint(x: min(max(x, area.x), area.right), y: min(max(y, area.y), area.top))
+    }
 }
 
 /// Red, green, blue and opacity, from 0 to 1.

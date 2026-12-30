@@ -169,7 +169,9 @@ extension TestPDF: PDFChanging {
         }
         if version.images[page.id] != nil { text = "picture" }
         if let words = version.words[page.id] { text += " " + words.map(\.text).joined(separator: " ") }
-        if version.flattening != .nothing { text = text.replacing(/\{\w+=([^}]*)\}/) { $0.1 } }
+        if version.flattening != .nothing {
+            text = text.replacing(/\{\w+=([^}]*)\}/) { $0.output.1 }
+        }
         return version.removesDetails ? text.replacing(/<title [^>]*>/, with: "") : text
     }
 }
