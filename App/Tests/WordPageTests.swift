@@ -93,7 +93,7 @@ struct WordPageTests {
         let file = try WordFile(Self.rich), stage = try Stage(), page = stage.page
         defer { stage.close() }
         page.pictures = { name in file.media(name).map { WordPictureData(data: $0.data, type: $0.type) } }
-        try await page.open(try file.page(), changed: nil)
+        _ = try await page.open(try file.page(), changed: nil)
         let untouched = try WordFile.blocks(fromPage: try await page.text())
         #expect(untouched.allSatisfy { if case .same = $0 { true } else { false } })
         try await stage.picture("word-flow")
@@ -102,8 +102,9 @@ struct WordPageTests {
         #expect(found == WordFound(count: 1, current: 0))
         #expect(try await page.run(.toggle(.bold)))
         #expect(try await page.run(.color("C00000")))
-        try await stage.wait("the buttons follow the text") { stage.selection?.isBold == true }
-        #expect(stage.selection?.color == "C00000")
+        try await stage.wait("the buttons follow the text") {
+            stage.selection?.isBold == true && stage.selection?.color == "C00000"
+        }
         #expect(stage.selection?.list == .number)
         try await stage.type("Ädim iki – второй шаг – 둘째 단계")
         try await stage.wait("the app gets the text") {
@@ -133,9 +134,14 @@ struct WordPageTests {
         let file = try WordFile(Self.rich), stage = try Stage(width: 744), page = stage.page
         defer { stage.close() }
         page.pictures = { name in file.media(name).map { WordPictureData(data: $0.data, type: $0.type) } }
-        try await page.open(try file.page(), changed: nil)
+        _ = try await page.open(try file.page(), changed: nil)
         try await page.setPaper(true)
-        #expect(abs(page.view.pageZoom - 744 / (595.3 * 4 / 3 + 32)) < 0.01)
+        // The paper is 612 points wide, and 16 of the page are free on both sides.
+        #expect(abs(page.view.pageZoom - 744 / (612 * 4 / 3 + 32)) < 0.01)
+        let left = try await page.view.callAsyncJavaScript(
+            "return document.querySelector('.ProseMirror').getBoundingClientRect().left", contentWorld: .page
+        )
+        #expect(left as? Double == 16)
         try await stage.picture("word-paper")
         page.view.overrideUserInterfaceStyle = .dark
         try await stage.picture("word-paper-dark")
@@ -150,15 +156,15 @@ struct WordPageTests {
         let file = try WordFile(Self.rich), stage = try Stage(), page = stage.page
         defer { stage.close() }
         let original = try file.page()
-        try await page.open(original, changed: nil)
+        _ = try await page.open(original, changed: nil)
         _ = try await page.find("Step two", WordFindOptions())
-        try await page.run(.toggle(.italic))
+        _ = try await page.run(.toggle(.italic))
         let text = try await page.text()
         let end = NSSelectorFromString("_killWebContentProcess")
         try #require(page.view.responds(to: end))
         page.view.perform(end)
         try await stage.wait("the app hears about it") { stage.events.contains(.stopped(nil)) }
-        try await page.open(original, changed: text)
+        _ = try await page.open(original, changed: text)
         #expect(try await page.text() == text)
     }
 
@@ -172,7 +178,7 @@ struct WordPageTests {
         let stage = try Stage(), page = stage.page
         defer { stage.close() }
         let content = try file.page()
-        let opening = try await clock.measure { try await page.open(content, changed: nil) }
+        let opening = try await clock.measure { _ = try await page.open(content, changed: nil) }
         let count = try await page.count()
         #expect(count.all.paragraphs == 3_000)
         _ = try await page.find("1500. ", WordFindOptions())

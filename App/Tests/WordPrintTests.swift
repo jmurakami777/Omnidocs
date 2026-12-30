@@ -42,7 +42,7 @@ struct WordPrintTests {
             let window = isInWindow ? UIWindow(frame: page.view.frame) : nil
             window?.addSubview(page.view)
             window?.isHidden = false
-            try await page.open(try file.page(), changed: nil)
+            _ = try await page.open(try file.page(), changed: nil)
             let parts = try await page.print()
             let height = try await page.printedHeight(width: 451)
             let formatter = page.view.viewPrintFormatter(), renderer = UIPrintPageRenderer()

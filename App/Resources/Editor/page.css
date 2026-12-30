@@ -42,6 +42,11 @@ body {
   background: var(--desk);
 }
 
+/* WebKit goes on laying out for the width of the screen when the app makes the page smaller. */
+.paper body {
+  min-width: calc(var(--paper-width) + 32px);
+}
+
 .paper .ProseMirror {
   width: var(--paper-width);
   max-width: none;
