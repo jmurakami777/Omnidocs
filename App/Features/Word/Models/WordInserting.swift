@@ -1,16 +1,16 @@
 import Foundation
 import WordCore
 
-/// The address of a link as the user types it.
-struct WordLink: Equatable {
-    let address: String
+/// Where a link goes.
+struct WordAddress: Equatable {
+    let text: String
 
-    /// Nil when nobody could open it.
+    /// - Returns: nil when nobody could open it.
     init?(typed: String) {
         let typed = typed.trimmingCharacters(in: .whitespacesAndNewlines)
         // A place in the same file.
         if typed.hasPrefix("#"), typed.count > 1 {
-            address = typed
+            text = typed
             return
         }
         guard !typed.isEmpty, !typed.contains(where: \.isWhitespace) else { return nil }
@@ -26,8 +26,7 @@ struct WordLink: Equatable {
         // Such as "javascript". Nobody needs that in a document.
         default: return nil
         }
-        // With signs that other apps can read, too.
-        address = url.absoluteString
+        text = full
     }
 }
 

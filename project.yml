@@ -85,6 +85,14 @@ targets:
             CFBundleTypeRole: Editor
             LSHandlerRank: Alternate
             LSItemContentTypes: [com.adobe.pdf]
+          - CFBundleTypeName: Word document
+            CFBundleTypeRole: Editor
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - org.openxmlformats.wordprocessingml.document
+              - org.openxmlformats.wordprocessingml.document.macroenabled
+              - org.openxmlformats.wordprocessingml.template
+              - org.openxmlformats.wordprocessingml.template.macroenabled
         UTExportedTypeDeclarations:
           - UTTypeIdentifier: com.omnidocs.file-path
             UTTypeDescription: File inside OmniDocs

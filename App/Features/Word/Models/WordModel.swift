@@ -104,8 +104,8 @@ final class WordModel {
     private func show(_ word: WordFile, in page: any WordEditing) async throws {
         let margin = story.margin
         let text = try await file.jobs.run("Opening \"\(file.name)\"") { _ in try word.page(margin: margin) }
-        try await page.setPaper(preferences.isPaper)
         unchanged = try await page.open(text, changed: texts[story])
+        try await page.setPaper(preferences.isPaper)
         if story == .body, commented.isEmpty, !word.comments.isEmpty {
             commented = Set(try await page.commentedWords().map(\.id))
         }

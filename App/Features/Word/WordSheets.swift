@@ -235,10 +235,10 @@ private struct WordLinkView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        if let link = WordLink(typed: address) { save(link.address, text.isEmpty ? address : text) }
+                        if let link = WordAddress(typed: address) { save(link.text, text.isEmpty ? address : text) }
                         dismiss()
                     }
-                    .disabled(WordLink(typed: address) == nil)
+                    .disabled(WordAddress(typed: address) == nil)
                 }
             }
         }

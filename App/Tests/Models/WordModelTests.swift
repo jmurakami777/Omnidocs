@@ -200,13 +200,13 @@ struct WordModelTests {
         ("example.com", "https://example.com"), (" https://intranet/a ", "https://intranet/a"),
         ("example.com:8080/a", "https://example.com:8080/a"), ("info@example.com", "mailto:info@example.com"),
         ("https://example.com/@user", "https://example.com/@user"), ("tel:+99312", "tel:+99312"),
-        ("#Annex", "#Annex"),
+        ("#Annex", "#Annex"), ("https://пример.рф/договор", "https://пример.рф/договор"),
         ("", nil), ("word", nil), ("two words.com", nil), ("javascript:alert(1)", nil), ("https://", nil),
         ("tel:", nil),
     ]
 
     @Test(arguments: links) func understandsAddresses(typed: String, address: String?) {
-        #expect(WordLink(typed: typed)?.address == address)
+        #expect(WordAddress(typed: typed)?.text == address)
     }
 
     // MARK: Buttons

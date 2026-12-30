@@ -135,7 +135,7 @@ struct WordPageTests {
         page.pictures = { name in file.media(name).map { WordPictureData(data: $0.data, type: $0.type) } }
         try await page.open(try file.page(), changed: nil)
         try await page.setPaper(true)
-        page.view.pageZoom = 744 / (595.3 * 4 / 3 + 32)
+        #expect(abs(page.view.pageZoom - 744 / (595.3 * 4 / 3 + 32)) < 0.01)
         try await stage.picture("word-paper")
         page.view.overrideUserInterfaceStyle = .dark
         try await stage.picture("word-paper-dark")

@@ -9,6 +9,9 @@ struct DocumentTypeTests {
         ("rar", "com.rarlab.rar-archive"),
         ("pdf", "com.adobe.pdf"),
         ("docx", "org.openxmlformats.wordprocessingml.document"),
+        ("docm", "org.openxmlformats.wordprocessingml.document.macroenabled"),
+        ("dotx", "org.openxmlformats.wordprocessingml.template"),
+        ("dotm", "org.openxmlformats.wordprocessingml.template.macroenabled"),
         ("doc", "com.microsoft.word.doc"),
         ("xlsx", "org.openxmlformats.spreadsheetml.sheet"),
         ("xls", "com.microsoft.excel.xls"),
@@ -24,6 +27,10 @@ struct DocumentTypeTests {
         let list = Bundle.main.object(forInfoDictionaryKey: "CFBundleDocumentTypes")
         let declared = try #require(list as? [[String: Any]])
         let types = declared.compactMap { $0["LSItemContentTypes"] as? [String] }.flatMap(\.self)
-        #expect(Set(types) == ["public.zip-archive", "com.rarlab.rar-archive", "com.adobe.pdf"])
+        let word = "org.openxmlformats.wordprocessingml."
+        #expect(Set(types) == [
+            "public.zip-archive", "com.rarlab.rar-archive", "com.adobe.pdf", word + "document",
+            word + "document.macroenabled", word + "template", word + "template.macroenabled",
+        ])
     }
 }

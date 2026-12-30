@@ -4,13 +4,14 @@ import WebKit
 /// The editor page in a web view. It works without a network, and nothing in it can reach one.
 @MainActor
 final class WordPage: NSObject, WordEditing {
-    let view: WKWebView
+    var view: WKWebView { web }
     var onEvent: (@MainActor (WordPageEvent) -> Void)?
     var pictures: WordPictureSource {
         get { files.pictures }
         set { files.pictures = newValue }
     }
 
+    private let web: WordWebView
     private let files = WordPageFiles()
     private var isReady = false
     /// Everybody who needs the page before it is there.
@@ -19,17 +20,19 @@ final class WordPage: NSObject, WordEditing {
     override init() {
         let configuration = WKWebViewConfiguration(), messages = WordPageMessages()
         configuration.websiteDataStore = .nonPersistent()
+        // People can always make the text larger with two fingers. The page itself never does.
+        configuration.ignoresViewportScaleLimits = true
         configuration.setURLSchemeHandler(files, forURLScheme: WordPageFiles.scheme)
         configuration.userContentController.add(messages, name: "editor")
         configuration.userContentController.addUserScript(
             WKUserScript(source: Self.watch, injectionTime: .atDocumentStart, forMainFrameOnly: true)
         )
-        view = WordWebView(frame: .zero, configuration: configuration)
-        view.allowsLinkPreview = false
-        view.scrollView.keyboardDismissMode = .interactive
+        web = WordWebView(frame: .zero, configuration: configuration)
+        web.allowsLinkPreview = false
+        web.scrollView.keyboardDismissMode = .interactive
         super.init()
         messages.page = self
-        view.navigationDelegate = self
+        web.navigationDelegate = self
     }
 
     /// Tells the app about every mistake, also in a file that the page does not even accept. The app then opens the
@@ -134,7 +137,10 @@ final class WordPage: NSObject, WordEditing {
     func commentedWords() async throws -> [WordCommentedWords] { try await ask("comments") }
 
     func setPaper(_ isPaper: Bool) async throws {
-        try await call("window.editor.setPaper(value === 'true')", ["value": String(isPaper)])
+        let width = try await call(
+            "return String(window.editor.setPaper(value === 'true') ?? '')", ["value": String(isPaper)]
+        )
+        web.paperWidth = Double(width)
     }
 
     // MARK: Messages
@@ -178,9 +184,27 @@ extension WordPage: WKNavigationDelegate {
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { stop(nil) }
 }
 
-/// Without Apple's bar above the keyboard. The app has one of its own.
 private final class WordWebView: WKWebView {
+    private static let largestZoom = 1.5
+
+    /// The whole width of the paper fits into the view. Nil: the text is as wide as the view.
+    var paperWidth: Double? {
+        didSet { fitPaper() }
+    }
+
+    /// Without Apple's bar above the keyboard. The app has one of its own.
     override var inputAccessoryView: UIView? { nil }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        fitPaper()
+    }
+
+    private func fitPaper() {
+        guard bounds.width > 0 else { return }
+        let zoom = paperWidth.map { min(Self.largestZoom, bounds.width / $0) } ?? 1
+        if abs(pageZoom - zoom) > 0.001 { pageZoom = zoom }
+    }
 }
 
 /// WebKit holds on to whoever gets its messages, so that must not be the page itself.

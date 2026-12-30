@@ -202,9 +202,14 @@ const page = {
     view?.setProps({ editable: () => isEditable });
   },
 
-  /** @param isPaper with the width and the margins of the page, or as wide as the screen. */
+  /**
+   * @param isPaper with the width and the margins of the page, or as wide as the screen.
+   * @returns the room that the paper needs, in points of the screen. Null: as wide as the screen.
+   */
   setPaper(isPaper) {
     document.documentElement.classList.toggle("paper", isPaper);
+    const paper = file().papers[0];
+    return isPaper && paper ? (paper.width * 4) / 3 + 32 : null;
   },
 };
 
