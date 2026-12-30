@@ -203,9 +203,4 @@ struct WordPageTests {
         #expect(letter < 300)
         #expect(reading < .seconds(10))
     }
-
-    @Test func notesWhetherAppleHasTextTables() throws {
-        let isThere = NSClassFromString("NSTextTable") != nil
-        try Self.note("iOS \(UIDevice.current.systemVersion): NSTextTable exists: \(isThere)")
-    }
 }
