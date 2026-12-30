@@ -89,12 +89,7 @@ jobs:
             ui/*/*) CHOICE=("-only-testing:OmniDocsUITests/${TESTS#ui/}" -test-iterations 4) ;;
             ui/*) CHOICE=("-only-testing:OmniDocsUITests/${TESTS#ui/}") ;;
           esac
-          .github/scripts/watch_app.sh "$OUT/test.log" "$OUT" iphone &
-          TEST_RUNNER_SAMPLE_DIR="$OUT" xcodebuild test -project OmniDocs.xcodeproj -scheme OmniDocs \
-            -destination "id=$DEVICE" -derivedDataPath build-test -enableCodeCoverage YES \
-            -test-timeouts-enabled YES -default-test-execution-time-allowance 600 \
-            -resultBundlePath result.xcresult CODE_SIGNING_ALLOWED=NO "${CHOICE[@]}" 2>&1 \
-            | tee "$OUT/test.log" | grep -E "error:|✘|✔|Test run with|TEST"
+          .github/scripts/test_app.sh test "$DEVICE" "" "${CHOICE[@]}"
       - name: Test the screens on an iPad
         if: ${{ !cancelled() && !startsWith(inputs.tests, 'unit/') && steps.test.outcome != 'skipped' }}
         timeout-minutes: 30
@@ -106,23 +101,18 @@ jobs:
             ui/*/*) CHOICE=("-only-testing:OmniDocsUITests/${TESTS#ui/}" -test-iterations 4) ;;
             ui/*) CHOICE=("-only-testing:OmniDocsUITests/${TESTS#ui/}") ;;
           esac
-          xcrun simctl shutdown "$DEVICE" && xcrun simctl boot "$IPAD"
-          .github/scripts/watch_app.sh "$OUT/test-ipad.log" "$OUT" ipad &
-          TEST_RUNNER_SAMPLE_DIR="$OUT" xcodebuild test-without-building -project OmniDocs.xcodeproj -scheme OmniDocs \
-            -destination "id=$IPAD" -derivedDataPath build-test \
-            -test-timeouts-enabled YES -default-test-execution-time-allowance 600 \
-            -resultBundlePath result-ipad.xcresult "${CHOICE[@]}" 2>&1 \
-            | tee "$OUT/test-ipad.log" | grep -E "error:|passed|failed|TEST"
-          xcrun xcresulttool get test-results tests --path result-ipad.xcresult > "$OUT/tests-ipad.json"
+          xcrun simctl shutdown "$DEVICE" || true
+          .github/scripts/test_app.sh test-without-building "$IPAD" -ipad "${CHOICE[@]}"
           case "$TESTS" in ui/*) exit ;; esac
-          python3 .github/scripts/check_tests.py "$OUT/tests-ipad.json" testShowsTheFiles testChangesFiles
+          python3 .github/scripts/check_tests.py "$OUT"/tests-ipad*.json testShowsTheFiles testChangesFiles
       - name: Prove that every test group ran
         if: >-
           ${{ !cancelled() && steps.test.outcome != 'skipped' && !startsWith(inputs.tests, 'unit/')
           && !startsWith(inputs.tests, 'ui/') }}
         run: |
-          xcrun xcresulttool get test-results tests --path result.xcresult > "$OUT/tests.json"
-          python3 .github/scripts/check_tests.py "$OUT/tests.json" | tee "$OUT/tests.txt"
+          REPORTS=("$OUT/tests.json")
+          if [ -f "$OUT/tests-again.json" ]; then REPORTS+=("$OUT/tests-again.json"); fi
+          python3 .github/scripts/check_tests.py "${REPORTS[@]}" | tee "$OUT/tests.txt"
       - name: Open our ZIP files with other tools
         if: ${{ !cancelled() && steps.test.outcome != 'skipped' }}
         run: .github/scripts/check_zip.sh "$OUT"
