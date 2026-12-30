@@ -3,23 +3,29 @@ import Foundation
 /// What stands in a field of a form.
 public enum PDFFieldValue: Hashable, Sendable {
     case text(String)
-    /// The chosen line of a list, the chosen button of a group, or the name of the "on" state of a checkbox.
+    /// The chosen lines of a list, the chosen button of a group, or the name of the "on" state of a checkbox.
+    case choices([String])
+
     /// Nil when nothing is chosen.
-    case choice(String?)
+    public static func choice(_ choice: String?) -> PDFFieldValue { .choices(choice.map { [$0] } ?? []) }
 
     public var isEmpty: Bool {
         switch self {
         case .text(let text): text.allSatisfy(\.isWhitespace)
-        case .choice(let choice): choice == nil
+        case .choices(let choices): choices.isEmpty
         }
     }
 
-    /// The words that the reader of the form sees.
+    /// What was typed, or the first choice.
     public var text: String {
         switch self {
         case .text(let text): text
-        case .choice(let choice): choice ?? ""
+        case .choices(let choices): choices.first ?? ""
         }
+    }
+
+    public func isChosen(_ choice: String) -> Bool {
+        if case .choices(let choices) = self { choices.contains(choice) } else { false }
     }
 }
 
@@ -44,11 +50,21 @@ public struct PDFField: Identifiable, Hashable, Sendable {
         public let area: PDFArea
         /// Which choice this button stands for. Nil for everything that is no button.
         public let choice: String?
+        public let style: PDFFieldStyle
+        /// Whether the file has pictures of the button in both states.
+        public let hasLook: Bool
+        public let object: PDFObjectID?
 
-        public init(page: Int, area: PDFArea, choice: String? = nil) {
+        public init(
+            page: Int, area: PDFArea, choice: String? = nil, style: PDFFieldStyle = PDFFieldStyle(),
+            hasLook: Bool = false, object: PDFObjectID? = nil
+        ) {
             self.page = page
             self.area = area
             self.choice = choice
+            self.style = style
+            self.hasLook = hasLook
+            self.object = object
         }
     }
 
@@ -56,10 +72,10 @@ public struct PDFField: Identifiable, Hashable, Sendable {
         case text(isMultiline: Bool, limit: Int?)
         /// The format in the letters of the PDF standard, such as "dd.mm.yyyy".
         case date(format: String)
-        case number(decimals: Int)
+        case number(PDFNumberFormat)
         case checkbox(on: String)
         case radio([Option])
-        case list([Option], canType: Bool)
+        case list([Option], canType: Bool, takesSeveral: Bool = false)
         /// For a signature with a certificate. OmniDocs shows it, but cannot sign.
         case signature
         /// Starts something that OmniDocs does not run.
@@ -74,14 +90,18 @@ public struct PDFField: Identifiable, Hashable, Sendable {
     public let places: [Place]
     public let isRequired: Bool
     public let isReadOnly: Bool
+    /// The author has written a program that fills in the field. OmniDocs does not run it.
+    public let isCalculated: Bool
     /// As it stands in the file.
     public let value: PDFFieldValue
+    /// Usually one. Some files repeat a field instead of giving it several places.
+    public let objects: [PDFObjectID]
 
     public var id: String { name }
 
     public init(
         name: String, title: String = "", kind: Kind, places: [Place], isRequired: Bool = false,
-        isReadOnly: Bool = false, value: PDFFieldValue
+        isReadOnly: Bool = false, isCalculated: Bool = false, value: PDFFieldValue, objects: [PDFObjectID] = []
     ) {
         self.name = name
         self.title = title
@@ -89,7 +109,9 @@ public struct PDFField: Identifiable, Hashable, Sendable {
         self.places = places
         self.isRequired = isRequired
         self.isReadOnly = isReadOnly
+        self.isCalculated = isCalculated
         self.value = value
+        self.objects = objects
     }
 
     /// The title, or the last part of the name.
@@ -113,62 +135,15 @@ public struct PDFField: Identifiable, Hashable, Sendable {
             return "Only \(limit) characters fit here."
         case .date(let format) where PDFDateFormat(format).date(from: value.text) == nil:
             return "Enter a date like \(PDFDateFormat(format).example)."
-        case .number where PDFField.number(from: value.text) == nil:
+        case .number where PDFNumberFormat.number(from: value.text) == nil:
             return "Enter a number."
-        case .list(let options, canType: false) where !options.contains { $0.value == value.text }:
+        case .list(let options, canType: false, _) where !options.contains { $0.value == value.text }:
             return "Choose a line of the list."
         case .radio(let options) where !options.contains { $0.value == value.text }:
             return "Choose one of the buttons."
         default:
             return nil
         }
-    }
-
-    /// With a decimal comma or a decimal point, and with spaces between the thousands.
-    public static func number(from text: String) -> Double? {
-        let compact = text.filter { !$0.isWhitespace && $0 != "\u{A0}" && $0 != "\u{202F}" }
-        if let number = Double(compact.replacing(",", with: ".")), number.isFinite { return number }
-        // 1,234.5 and 1.234,5
-        guard let last = compact.lastIndex(where: { $0 == "," || $0 == "." }) else { return nil }
-        let whole = compact[..<last].filter { $0 != "," && $0 != "." }
-        return Double(whole + "." + compact[compact.index(after: last)...]).flatMap { $0.isFinite ? $0 : nil }
-    }
-}
-
-/// How a form writes a date. The letters are those of Acrobat: d, m and y; H, M and s for the time.
-public struct PDFDateFormat: Hashable, Sendable {
-    public let pattern: String
-
-    public init(_ pattern: String) {
-        self.pattern = pattern
-    }
-
-    public func text(for date: Date) -> String { formatter.string(from: date) }
-
-    public func date(from text: String) -> Date? {
-        formatter.date(from: text.trimmingCharacters(in: .whitespaces))
-    }
-
-    public var example: String { text(for: Date(timeIntervalSince1970: 1_798_588_800)) }
-
-    private var formatter: DateFormatter {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(secondsFromGMT: 0)
-        formatter.isLenient = false
-        formatter.dateFormat = foundationPattern
-        return formatter
-    }
-
-    /// In a date, Acrobat writes "m" for the month and "M" for the minute. Foundation wants the opposite.
-    private var foundationPattern: String {
-        String(pattern.map { letter in
-            switch letter {
-            case "m": "M"
-            case "M": "m"
-            default: letter
-            }
-        }).replacing("tt", with: "a")
     }
 }
 

@@ -1,9 +1,10 @@
-// Passwords of PDF files for Swift. The work is done by qpdf in the folder `qpdf`.
+// Reads and changes PDF files for Swift. The work is done by qpdf in the folder `qpdf`.
 
 #ifndef CQPDF_H
 #define CQPDF_H
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #ifdef __cplusplus
@@ -44,6 +45,9 @@ typedef struct {
 /// Takes the progress from 0 to 100. Returns false to stop.
 typedef bool (*QpdfProgress)(void *context, int32_t percent);
 
+/// Takes one JSON object. Returns false to stop.
+typedef bool (*QpdfReceiver)(void *context, const char *bytes, size_t count);
+
 /// All texts are UTF-8. An empty password means none. When writing fails, a part of the target can be left.
 QpdfResult cqpdf_read(const char *path, const char *password, QpdfProtection *protection);
 
@@ -64,6 +68,10 @@ QpdfResult cqpdf_protect_like(
 QpdfResult cqpdf_unprotect(
     const char *source, const char *password, const char *target, QpdfProgress progress, void *context
 );
+
+/// Tells what the file contains: one object {"file": …}, one {"page": …} for every page and one {"field": …} for
+/// every field of a form that has a place on a page. `PDFDescription.swift` knows their entries.
+QpdfResult cqpdf_describe(const char *path, const char *password, QpdfReceiver receiver, void *context);
 
 #ifdef __cplusplus
 }

@@ -34,7 +34,7 @@ targets:
       - package: CoreStorage
         products: [StorageCore, CoreStorage]
       - package: PDFEngine
-        products: [PDFCore, PDFEngine, PDFSecurity]
+        products: [PDFCore, PDFEngine, PDFWriting]
       - package: TextCore
         products: [TextCore]
     settings:
@@ -120,5 +120,5 @@ schemes:
         - package: CoreStorage/StorageCoreTests
         - package: CoreStorage/CoreStorageTests
         - package: PDFEngine/PDFCoreTests
-        - package: PDFEngine/PDFSecurityTests
+        - package: PDFEngine/PDFWritingTests
         - package: TextCore/TextCoreTests

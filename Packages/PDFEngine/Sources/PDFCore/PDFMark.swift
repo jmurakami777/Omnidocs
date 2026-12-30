@@ -62,10 +62,15 @@ public struct PDFMark: Identifiable, Hashable, Sendable {
     /// In the units of the page. Without meaning for text, notes and stamps.
     public let lineWidth: Double
     public let origin: Origin?
+    /// Whether the file has a picture of it, which readers show.
+    public let hasLook: Bool
+
+    /// So that OmniDocs knows its own stamps again. All others are pictures that it cannot change.
+    public static let stampSubject = "OmniDocs stamp"
 
     public init(
         id: UUID = UUID(), page: PDFPageID, content: Content, area: PDFArea, color: PDFColor, lineWidth: Double = 1,
-        origin: Origin? = nil
+        origin: Origin? = nil, hasLook: Bool = false
     ) {
         self.id = id
         self.page = page
@@ -74,6 +79,7 @@ public struct PDFMark: Identifiable, Hashable, Sendable {
         self.color = color
         self.lineWidth = lineWidth
         self.origin = origin
+        self.hasLook = hasLook
     }
 }
 
@@ -162,7 +168,7 @@ extension PDFMark {
     ) -> PDFMark {
         PDFMark(
             id: id, page: page, content: content ?? self.content, area: area ?? self.area,
-            color: color ?? self.color, lineWidth: lineWidth ?? self.lineWidth, origin: origin
+            color: color ?? self.color, lineWidth: lineWidth ?? self.lineWidth, origin: origin, hasLook: hasLook
         )
     }
 }
@@ -228,7 +234,8 @@ extension PDFMark {
         case .highlight(let areas), .underline(let areas), .strikeout(let areas):
             return areas.contains { $0.grown(by: tolerance / 2).contains(point) }
         case .line(let start, let end, _):
-            return point.distance(toLineFrom: area.point(at: start), to: area.point(at: end)) <= tolerance + lineWidth / 2
+            let distance = point.distance(toLineFrom: area.point(at: start), to: area.point(at: end))
+            return distance <= tolerance + lineWidth / 2
         case .drawing(let strokes):
             return strokes.contains { isHit($0, at: point, tolerance: tolerance) }
         case .note, .text, .rectangle, .ellipse, .stamp, .other:

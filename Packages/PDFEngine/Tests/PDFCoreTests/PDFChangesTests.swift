@@ -132,17 +132,26 @@ struct PDFFieldTests {
         #expect(field(.list([], canType: true)).problem(with: .choice("TM")) == nil)
         #expect(field(.radio([]), isRequired: true).problem(with: .choice(nil)) != nil)
         #expect(field(.radio([])).problem(with: .choice("x")) != nil)
-        #expect(field(.number(decimals: 2)).problem(with: .text("12a")) == "Enter a number.")
+        #expect(field(.number(PDFNumberFormat(decimals: 2))).problem(with: .text("12a")) == "Enter a number.")
         #expect(field(.checkbox(on: "Yes")).problem(with: .choice("Yes")) == nil)
     }
 
     @Test(arguments: [("12", 12.0), ("1 234,5", 1234.5), ("1,234.5", 1234.5), ("1.234,5", 1234.5), ("-3.25", -3.25)])
     func readsNumbers(text: String, expected: Double) {
-        #expect(PDFField.number(from: text) == expected)
+        #expect(PDFNumberFormat.number(from: text) == expected)
     }
 
     @Test func refusesWhatIsNoNumber() {
-        for text in ["", "a", "1e999", "nan", "-", "."] { #expect(PDFField.number(from: text) == nil) }
+        for text in ["", "a", "1e999", "nan", "-", "."] { #expect(PDFNumberFormat.number(from: text) == nil) }
+    }
+
+    @Test func writesNumbers() {
+        #expect(PDFNumberFormat(decimals: 2, separator: ",").text(for: 1_234_567.891) == "1,234,567.89")
+        #expect(PDFNumberFormat(decimals: 2, separator: ".", point: ",").text(for: -1234.5) == "-1.234,50")
+        #expect(PDFNumberFormat(decimals: 0, separator: " ").text(for: 999) == "999")
+        #expect(PDFNumberFormat(decimals: 1).text(for: -0.01) == "0.0")
+        let won = PDFNumberFormat(decimals: 0, separator: ",", currency: "\u{20A9}", isCurrencyFirst: true)
+        #expect(won.text(for: 50000) == "\u{20A9}50,000")
     }
 
     /// Acrobat swaps the letters for months and minutes.

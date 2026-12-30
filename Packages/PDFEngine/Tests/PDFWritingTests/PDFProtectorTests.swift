@@ -1,6 +1,6 @@
 import Foundation
 import PDFCore
-import PDFSecurity
+import PDFWriting
 import Testing
 
 struct PDFProtectorTests {
