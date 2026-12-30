@@ -141,8 +141,10 @@ final class PDFWorkUITests: PDFUITestCase {
             tap(field)
             field.typeText("secret")
         }
+        let protect = app.navigationBars["Protect"].buttons["Protect"]
+        XCTAssertTrue(waitUntil { protect.isEnabled }, "The passwords are not accepted")
         try savePicture("pdf-protect")
-        tap(app.navigationBars["Protect"].buttons["Protect"])
+        tap(protect)
         XCTAssertTrue(app.navigationBars["Protect"].waitForNonExistence(timeout: patience))
         sleep(3) // The new version is written after the sheet has left.
 
