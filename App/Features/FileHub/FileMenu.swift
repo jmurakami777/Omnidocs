@@ -1,3 +1,4 @@
+import ArchiveCore
 import StorageCore
 import SwiftUI
 
@@ -29,14 +30,20 @@ struct FileMenu: View {
             Button("Tags", systemImage: "tag") { dialog = .tags(items) }
         }
         Section {
-            if let item = single, hub.isInOpenFolder(item) {
+            if let item = single, hub.isInOpenFolder(item.path) {
                 Button("Rename", systemImage: "pencil") { dialog = .rename(item) }
             }
-            if items.allSatisfy(hub.isInOpenFolder) {
+            if items.allSatisfy({ hub.isInOpenFolder($0.path) }) {
                 Button("Duplicate", systemImage: "plus.square.on.square") { Task { await hub.duplicate(items) } }
             }
             Button("Move", systemImage: "folder") { dialog = .move(items) }
             Button("Copy", systemImage: "doc.on.doc") { dialog = .copy(items) }
+        }
+        Section {
+            if let item = single, !item.isFolder, ArchiveFormat.canOpen(fileExtension: item.typeName) {
+                Button("Extract", systemImage: "arrow.up.bin") { extract(item) }
+            }
+            Button("Compress", systemImage: "archivebox") { dialog = .compress(items) }
         }
         Section {
             Button("Delete", systemImage: "trash", role: .destructive) { Task { await hub.moveToTrash(items) } }
@@ -45,6 +52,16 @@ struct FileMenu: View {
 
     private var single: FileItem? { items.count == 1 ? items[0] : nil }
     private var isFavourite: Bool { items.allSatisfy(\.isFavourite) }
+
+    /// Next to the archive, if OmniDocs can write there.
+    private func extract(_ item: FileItem) {
+        let archive = hub.archive(item.path)
+        if let folder = hub.folder(around: item.path) {
+            Task { await hub.extract(nil, from: archive, to: folder) }
+        } else {
+            dialog = .extract(archive, nil)
+        }
+    }
 
     private func share() {
         Task {

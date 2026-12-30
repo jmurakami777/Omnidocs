@@ -1,4 +1,5 @@
 #if DEBUG
+import ArchiveCore
 import StorageCore
 import UIKit
 
@@ -6,6 +7,7 @@ import UIKit
 enum DemoFiles {
     static let isWanted = ProcessInfo.processInfo.arguments.contains("-demo")
     static let isDark = ProcessInfo.processInfo.arguments.contains("-dark")
+    static let password = "demo"
 
     private static let page = CGRect(x: 0, y: 0, width: 595, height: 842)
 
@@ -36,6 +38,21 @@ enum DemoFiles {
             )
         }
         return root
+    }
+
+    static func pack(in root: URL, with tools: any ArchiveTools) async throws {
+        let source = root.appending(path: "Source")
+        let annexes = source.appending(path: "Приложения")
+        try FileManager.default.createDirectory(at: annexes, withIntermediateDirectories: true)
+        let files: [(URL, Data)] = [
+            (source.appending(path: "Meselename.txt"), Data("1. Açylyş. 2. Çykyşlar. 3. Netijeler.\n".utf8)),
+            (source.appending(path: "회의록.txt"), Data("예시 회의록입니다.\n".utf8)),
+            (annexes.appending(path: "Annex A.pdf"), pdf("Annex A")),
+        ]
+        for file in files { try file.1.write(to: file.0) }
+        let content = try PackingList([annexes, files[0].0, files[1].0])
+        let archive = root.appending(path: "Documents/Attachments.zip")
+        try await tools.pack(content, into: archive, level: .normal, password: password) { _ in }
     }
 
     static func mark(in library: any FileLibrary) async throws {

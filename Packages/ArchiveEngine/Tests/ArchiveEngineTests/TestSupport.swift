@@ -1,10 +1,16 @@
+import ArchiveCore
 import Foundation
 
 enum Sample {
     static let password = "password"
+    static let names = ["Türkmençe/çözgüt.txt", "Документы/справка.txt", "문서/보고서.txt"]
 
     static func url(_ name: String) -> URL {
         Bundle.module.bundleURL.appendingPathComponent("Samples/\(name)")
+    }
+
+    static func content(of name: String) -> Data {
+        Data(String(repeating: "\(name) - OmniDocs\n", count: 5_000).utf8)
     }
 }
 
@@ -19,6 +25,40 @@ final class TemporaryFolder {
 
     deinit {
         try? FileManager.default.removeItem(at: url)
+    }
+
+    /// Everything inside, by its path. A folder has no content.
+    func content() throws -> [String: Data?] {
+        var result: [String: Data?] = [:]
+        for path in try FileManager.default.subpathsOfDirectory(atPath: url.path) {
+            let item = url.appendingPathComponent(path)
+            let attributes = try FileManager.default.attributesOfItem(atPath: item.path)
+            let isFolder = attributes[.type] as? FileAttributeType == .typeDirectory
+            result.updateValue(isFolder ? nil : try Data(contentsOf: item), forKey: path)
+        }
+        return result
+    }
+
+    @discardableResult
+    func write(_ text: String, to path: String) throws -> URL {
+        let file = url.appendingPathComponent(path)
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(text.utf8).write(to: file)
+        return file
+    }
+}
+
+extension ArchiveReading {
+    /// Extracts into a new folder and returns what is in it.
+    func extracted(_ entries: [ArchiveEntry], password: String? = nil) async throws -> [String: Data?] {
+        let folder = try TemporaryFolder()
+        try await extract(entries, to: folder.url, password: password) { _ in }
+        return try folder.content()
+    }
+
+    /// Extracts one file and returns what is in it.
+    func data(_ entry: ArchiveEntry, password: String? = nil) async throws -> Data? {
+        try await extracted([entry], password: password)[EntryPath(entry.path).string] ?? nil
     }
 }
 

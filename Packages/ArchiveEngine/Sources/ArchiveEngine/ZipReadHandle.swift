@@ -6,6 +6,7 @@ import Foundation
 final class ZipReadHandle {
     private static let chunkSize = 64 * 1024
     private static let encryptedFlag: UInt16 = 1
+    private static let utf8Flag: UInt16 = 1 << 11
 
     private var file: UnsafeMutableRawPointer?
     private var buffer: UnsafeMutableRawPointer?
@@ -37,11 +38,13 @@ final class ZipReadHandle {
         if file != nil { mz_stream_delete(&file) }
     }
 
-    func entries() throws -> [ArchiveEntry] {
-        var entries: [ArchiveEntry] = []
+    /// The entries, and next to each the name as it is stored. The path of an entry is still empty.
+    func entries() throws -> [(name: StoredName, entry: ArchiveEntry)] {
+        var entries: [(name: StoredName, entry: ArchiveEntry)] = []
         var status = mz_zip_goto_first_entry(zip)
         while status == MZ_OK {
             try Task.checkCancellation()
+            guard entries.count < ArchiveLimits.maximumEntries else { throw ArchiveError.tooManyFiles }
             entries.append(try currentEntry())
             status = mz_zip_goto_next_entry(zip)
         }
@@ -52,11 +55,11 @@ final class ZipReadHandle {
     func read(_ entry: ArchiveEntry, password: String?, consume: (UnsafeRawBufferPointer) throws -> Void) throws {
         try ZipStatus.check(mz_zip_goto_entry(zip, entry.id))
         let isProtected = entry.protection != .none
-        let password = try isProtected ? ZipPassword.normalized(password) : nil
+        let password = try isProtected ? ArchivePassword.normalized(password) : nil
         if isProtected, password == nil { throw ArchiveError.passwordRequired }
 
         // minizip derives its keys while opening, so the C string is not needed afterwards.
-        let opened = ZipPassword.withCString(password) { mz_zip_entry_read_open(zip, 0, $0) }
+        let opened = ArchivePassword.withCString(password) { mz_zip_entry_read_open(zip, 0, $0) }
         try ZipStatus.check(opened, isProtected: isProtected)
 
         var isOpen = true
@@ -85,20 +88,29 @@ final class ZipReadHandle {
         guard received == entry.size else { throw ArchiveError.damaged }
     }
 
-    private func currentEntry() throws -> ArchiveEntry {
+    private func currentEntry() throws -> (name: StoredName, entry: ArchiveEntry) {
         var pointer: UnsafeMutablePointer<mz_zip_file>?
         try ZipStatus.check(mz_zip_entry_get_info(zip, &pointer))
-        guard let info = pointer?.pointee, let name = info.filename else { throw ArchiveError.damaged }
+        guard let info = pointer?.pointee else { throw ArchiveError.damaged }
 
-        return ArchiveEntry(
+        let name = StoredName(
+            bytes: Self.bytes(info.filename, info.filename_size),
+            isMarkedUTF8: info.flag & Self.utf8Flag != 0,
+            extraField: Self.bytes(info.extrafield, info.extrafield_size)
+        )
+        return (name, ArchiveEntry(
             id: mz_zip_get_entry(zip),
-            path: String(cString: name),
+            path: "",
             kind: currentKind(),
             size: info.uncompressed_size,
             packedSize: info.compressed_size,
             modified: info.modified_date == 0 ? nil : Date(timeIntervalSince1970: TimeInterval(info.modified_date)),
             protection: Self.protection(of: info)
-        )
+        ))
+    }
+
+    private static func bytes(_ start: UnsafeRawPointer?, _ count: UInt16) -> [UInt8] {
+        Array(UnsafeRawBufferPointer(start: start, count: start == nil ? 0 : Int(count)))
     }
 
     private func currentKind() -> ArchiveEntry.Kind {

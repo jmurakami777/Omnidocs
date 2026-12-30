@@ -11,7 +11,9 @@ struct HubView: View {
     @State private var column = NavigationSplitViewColumn.detail
 
     init(services: AppServices, start: FilePath) {
-        _hub = State(initialValue: HubModel(library: services.library, jobs: services.jobs, start: start))
+        _hub = State(initialValue: HubModel(
+            library: services.library, tools: services.archives, jobs: services.jobs, start: start
+        ))
     }
 
     var body: some View {
@@ -23,9 +25,16 @@ struct HubView: View {
             }
         }
         .environment(hub)
-        .safeAreaInset(edge: .bottom) { JobBar(center: services.jobs) }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: 2) {
+                NoticeBar(hub: hub)
+                JobBar(center: services.jobs)
+            }
+            .animation(.snappy, value: hub.notice)
+        }
+        .archiveQuestions(hub.archives.questions)
         .quickLookPreview($hub.preview)
-        .alert("This did not work", isPresented: showsProblem, presenting: hub.problem) { _ in
+        .alert(hub.problem?.title ?? "", isPresented: showsProblem, presenting: hub.problem) { _ in
             Button("OK", role: .cancel) {}
         } message: { problem in
             Text(problem.message)
@@ -54,6 +63,7 @@ struct HubView: View {
         case .folder(let path): FolderScreen(source: .folder(path), services: services)
         case .collection(let collection): FolderScreen(source: .collection(collection), services: services)
         case .trash: TrashScreen(services: services, hub: hub)
+        case .archive(let archive, let folder): ArchiveScreen(archive: archive, folder: folder)
         }
     }
 

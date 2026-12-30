@@ -97,6 +97,46 @@ final class HubUITests: XCTestCase {
         try savePicture("preview")
     }
 
+    @MainActor
+    func testOpensAProtectedArchive() throws {
+        let app = launch()
+        file("Attachments.zip", in: app).tap()
+        XCTAssertTrue(file("회의록.txt", in: app).waitForExistence(timeout: Self.patience))
+        try savePicture("archive")
+
+        file("회의록.txt", in: app).tap()
+        enterPassword("wrong", in: app)
+        XCTAssertTrue(app.staticTexts["The password was wrong."].waitForExistence(timeout: Self.patience))
+        try savePicture("password")
+        enterPassword("demo", in: app)
+        sleep(4)
+        try savePicture("archive-preview")
+    }
+
+    @MainActor
+    func testExtractsAndCompresses() throws {
+        let app = launch()
+        chooseFromMenu("Extract", of: "Attachments.zip", in: app)
+        enterPassword("demo", in: app)
+        XCTAssertTrue(file("Attachments", in: app).waitForExistence(timeout: Self.patience))
+        try savePicture("extracted")
+
+        chooseFromMenu("Compress", of: "Attachments", in: app)
+        let protection = app.switches["Protect with a password"].firstMatch
+        XCTAssertTrue(protection.waitForExistence(timeout: Self.patience))
+        // The switch is a part of its line, and only the switch itself reacts.
+        (protection.switches.firstMatch.exists ? protection.switches.firstMatch : protection).tap()
+        for name in ["Password", "Repeat the password"] {
+            let field = app.secureTextFields[name].firstMatch
+            XCTAssertTrue(field.waitForExistence(timeout: Self.patience))
+            field.tap()
+            field.typeText("secret")
+        }
+        try savePicture("compress")
+        app.navigationBars["Compress"].buttons["Compress"].tap()
+        XCTAssertTrue(file("Attachments 2.zip", in: app).waitForExistence(timeout: Self.patience))
+    }
+
     /// iOS checks labels and touch areas of everything that is visible.
     @MainActor
     func testIsAccessible() throws {
@@ -139,6 +179,15 @@ final class HubUITests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: Self.patience))
         field.typeText(text)
         app.alerts.buttons["Save"].tap()
+    }
+
+    @MainActor
+    private func enterPassword(_ password: String, in app: XCUIApplication) {
+        let field = app.secureTextFields["Password"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: Self.patience))
+        field.tap()
+        field.typeText(password)
+        app.navigationBars["Password"].buttons["Open"].tap()
     }
 
     /// Beside the files on an iPad, one step back on an iPhone.

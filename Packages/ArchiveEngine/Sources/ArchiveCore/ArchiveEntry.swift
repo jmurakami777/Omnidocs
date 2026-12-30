@@ -40,4 +40,11 @@ public struct ArchiveEntry: Identifiable, Equatable, Sendable {
         self.modified = modified
         self.protection = protection
     }
+
+    public func named(_ path: String) -> ArchiveEntry {
+        ArchiveEntry(
+            id: id, path: path, kind: kind, size: size, packedSize: packedSize, modified: modified,
+            protection: protection
+        )
+    }
 }

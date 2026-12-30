@@ -1,19 +1,14 @@
 import StorageCore
 import SwiftUI
 
-/// Lets the user choose the folder that files are moved or copied to.
+/// Lets the user choose the folder that files go to.
 struct DestinationPicker: View {
-    enum Purpose {
-        case move, copy
-
-        var verb: String { self == .move ? "Move" : "Copy" }
-    }
-
     @Environment(HubModel.self) private var hub
     @Environment(\.dismiss) private var dismiss
     @State private var path = [FilePath()]
-    let items: [FileItem]
-    let purpose: Purpose
+    let verb: String
+    /// Called before the sheet closes.
+    let choose: (FilePath) -> Void
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -23,23 +18,15 @@ struct DestinationPicker: View {
                     NavigationLink(value: place.path) { Label(place.name, systemImage: "folder.badge.person.crop") }
                 }
             }
-            .navigationTitle("\(purpose.verb) to")
+            .navigationTitle("\(verb) to")
             .navigationDestination(for: FilePath.self) { folder in
-                DestinationFolder(folder: folder, library: hub.library, verb: purpose.verb) { choose(folder) }
+                DestinationFolder(folder: folder, library: hub.library, verb: verb) {
+                    choose(folder)
+                    dismiss()
+                }
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-            }
-        }
-    }
-
-    private func choose(_ folder: FilePath) {
-        let paths = items.map(\.path)
-        dismiss()
-        Task {
-            switch purpose {
-            case .move: await hub.move(paths, to: folder)
-            case .copy: await hub.copy(paths, to: folder)
             }
         }
     }
