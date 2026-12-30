@@ -117,7 +117,7 @@ void removeHiddenCopies(Change &change) {
         form.removeKey("/XFA");
         change.losses.insert("xfa");
     }
-    const auto defaults = lookup(form, "/DR");
+    auto defaults = lookup(form, "/DR");
     if (defaults.isDictionary()) {
         // A form needs fonts for its answers. Some files give it the list of a page.
         auto left = defaults.shallowCopy();

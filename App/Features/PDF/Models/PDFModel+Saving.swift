@@ -11,7 +11,7 @@ extension PDFModel {
         while let saving { try? await saving.value }
         guard hasUnsavedChanges else { return }
         if isOnlyForCopy { return try await saveCopy() }
-        try await runAlone { try await write(expecting: isForced ? nil : state) }
+        try await runAlone { try await self.write(expecting: isForced ? nil : self.state) }
     }
 
     private func runAlone(_ work: @escaping @MainActor () async throws -> Void) async throws {
@@ -56,7 +56,7 @@ extension PDFModel {
     /// Leaves the file as it was saved last, and goes on with a new one next to it.
     func saveCopy() async throws {
         while let saving { try? await saving.value }
-        try await runAlone { try await writeCopy() }
+        try await runAlone { try await self.writeCopy() }
     }
 
     private func writeCopy() async throws {

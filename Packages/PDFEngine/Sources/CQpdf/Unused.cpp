@@ -135,7 +135,7 @@ private:
     std::set<QPDFObjGen> seen;
 
     void clean(const Part &part) {
-        const auto old = part.holder.getKey("/Resources");
+        auto old = part.holder.getKey("/Resources");
         Names names, asked;
         bool isComplete = part.read(names);
         // Old files have forms without a list. Their names mean the entries in the list of the page.
