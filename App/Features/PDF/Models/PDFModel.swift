@@ -171,6 +171,11 @@ final class PDFModel: Identifiable {
         return editor
     }
 
+    /// Throws `CancellationError` when the user does not want to.
+    func confirm(_ question: PDFQuestion) async throws {
+        guard try await questions.ask(question) == .goOn else { throw CancellationError() }
+    }
+
     /// Asks for the password for changes if the author has not allowed this to everybody.
     @discardableResult
     func settleRights(for purpose: PDFPurpose) async throws -> PDFEditor {
@@ -233,6 +238,12 @@ final class PDFModel: Identifiable {
         show(stages + [next], page: next.page(from: page))
         tell(losses)
         return value
+    }
+
+    /// Whether the file is another one than when the user opened it.
+    var canRevert: Bool {
+        guard let stage, let first, !isBusy else { return false }
+        return stage.source != first.source || stage.changes != PDFChanges(pageCount: info.pageCount)
     }
 
     /// Shows the file as it was when the user opened it. "Undo" brings all changes back.

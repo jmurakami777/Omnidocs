@@ -55,11 +55,13 @@ struct PDFVersionsTests {
 
     @Test func bringsBackTheFirstVersion() async throws {
         let model = try await storage.document("a\u{0C}b")
+        #expect(!model.canRevert)
         await model.toggleBookmark()
         try await model.arrange { $0.deleting([PDFPageID(0)]) }
         try await model.save()
-        #expect(model.bookmarks.isEmpty)
+        #expect(model.bookmarks.isEmpty && model.canRevert)
         try await model.revert()
+        #expect(!model.canRevert)
         #expect(try model.pages == ["a", "b"])
         #expect(model.bookmarks.map(\.title) == ["Page 1"])
         #expect(model.hasUnsavedChanges)
@@ -109,6 +111,16 @@ struct PDFVersionsTests {
         })
         try await model.save()
         #expect(try storage.text("a.pdf") == "read>change|b", "The passwords stay")
+    }
+
+    @Test func asksBeforeSomethingBecomesPermanent() async throws {
+        let model = try await storage.document("a")
+        let refused = model.questions.answer(with: [nil])
+        await #expect(throws: CancellationError.self) { try await model.confirm(.revert) }
+        #expect(await refused.value == [.revert])
+        let agreed = model.questions.answer(with: [.goOn])
+        try await model.confirm(.flatten(.fields))
+        #expect(await agreed.value == [.flatten(.fields)])
     }
 
     @Test func warnsAboutSignatures() async throws {

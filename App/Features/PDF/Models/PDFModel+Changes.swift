@@ -56,6 +56,15 @@ extension PDFModel {
         }
     }
 
+    /// Saves the result at once, so that the words do not stay in the file for longer than necessary. A copy never
+    /// contains them, not even for a moment.
+    func blackOut(inCopy isInCopy: Bool, removesDetails: Bool) async throws -> [PDFLeftover] {
+        let leftovers = try await blackOut(removesDetails: removesDetails)
+        await attempt { try await isInCopy ? saveCopy() : save() }
+        if leftovers.isEmpty { say("The marked areas are black, and what was under them is gone.") }
+        return leftovers
+    }
+
     // MARK: Passwords
 
     /// - Parameter passwords: nil takes the protection off.

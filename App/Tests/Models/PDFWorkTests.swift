@@ -75,6 +75,22 @@ struct PDFWorkTests {
         #expect(try model.pages == ["picture Aman came *x", "picture again"])
     }
 
+    @Test func savesWhatIsBlackedOut() async throws {
+        let model = try await storage.document("Aman [Öwezow] came")
+        try await model.cover(0)
+        #expect(try await model.blackOut(inCopy: true, removesDetails: true).isEmpty)
+        #expect(model.name == "a 2.pdf" && !model.hasUnsavedChanges)
+        #expect(try storage.text("a.pdf") == "Aman [Öwezow] came", "Only the copy is without the word")
+        #expect(try storage.text("a 2.pdf") == "picture Aman came")
+        #expect(model.notice?.hasSuffix("The marked areas are black, and what was under them is gone.") == true)
+
+        let other = try await storage.document("[Öwezow] came\u{0C}Öwezow again", name: "b.pdf")
+        try await other.cover(0)
+        #expect(try await other.blackOut(inCopy: false, removesDetails: true).map(\.pages) == [[1]])
+        #expect(try storage.text("b.pdf") == "picture came\u{0C}Öwezow again")
+        #expect(other.notice == nil, "The list of the other places says more")
+    }
+
     /// The areas stay marked when something else is done first.
     @Test func takesMarkedAreasAlong() async throws {
         let model = try await storage.document("a\u{0C}[b]\u{0C}[c]")

@@ -11,6 +11,8 @@ enum FileDialog: Hashable, Identifiable {
     case tags([FileItem])
     case info(FileItem)
     case compress([FileItem])
+    /// Several PDF files.
+    case merge([FileItem])
     /// Items from one folder of an archive. Nil means everything.
     case extract(ArchiveModel, [ArchiveTree.Node]?)
     /// Files from an archive exist only as long as the copy is held here.
@@ -100,6 +102,10 @@ private struct FileDialogs: ViewModifier {
             }
         case .compress(let items):
             CompressionView(items: items) { draft in work = { await hub.compress(items, draft) } }
+        case .merge(let items):
+            if let draft = PDFMergeDraft(items) {
+                PDFMergeView(draft: draft) { draft in work = { await hub.merge(draft) } }
+            }
         case .tags(let items): TagPicker(items: items)
         case .info(let item): InformationView(item: item)
         case .share(let files, _): ShareSheet(files: files).presentationDetents([.medium, .large])

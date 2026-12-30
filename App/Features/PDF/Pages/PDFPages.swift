@@ -57,7 +57,7 @@ extension PDFPages {
         private var pages: PDFPages
         private weak var view: PDFView?
         private var state: State?
-        private var marks: PDFMarkDisplay?
+        private var display: PDFPageDisplay?
         private var overlays: [PDFPageID: PDFPageOverlay] = [:]
         /// While the view is arranged anew, it is on pages that the user did not choose.
         private var arrangements = 0
@@ -124,7 +124,7 @@ extension PDFPages {
         private func open(_ document: PDFDocument, in view: PDFView) {
             let scale = view.scaleFactor, isFitted = view.autoScales || view.document == nil
             overlays = [:]
-            marks = PDFMarkDisplay(document)
+            display = PDFPageDisplay(document)
             view.document = document
             if !isFitted { view.scaleFactor = scale }
         }
@@ -180,8 +180,8 @@ extension PDFPages {
             let fingers = tool?.followsFinger == true && !needsPencil ? 2 : 1
             view.scrollView?.panGestureRecognizer.minimumNumberOfTouches = fingers
             guard let editor else { return }
-            let selection = editor.selection
-            let changed = marks?.show(editor.changes, except: selection?.canMove == true ? selection : nil) ?? []
+            let selection = editor.selection, withheld = selection?.canMove == true ? selection : nil
+            let changed = display?.show(editor.changes, form: editor.contents.form, except: withheld) ?? []
             changed.forEach { view.annotationsChanged(on: $0) }
             overlays.values.forEach { $0.show(editor, needsPencil: needsPencil) }
         }

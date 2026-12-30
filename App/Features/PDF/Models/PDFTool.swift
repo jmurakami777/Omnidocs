@@ -63,7 +63,7 @@ enum PDFTool: String, CaseIterable, Identifiable {
         case .eraser: "Touch what should go away."
         case .text, .note, .stamp, .signature: "Touch the page where it should stand."
         case .rectangle, .ellipse, .line, .arrow: "Drag from one corner to the other."
-        case .blackOut: "Drag over words, or around anything else. Nothing is removed before you confirm it."
+        case .blackOut: "Drag over words, or around anything else. Touch an area to give it up."
         }
     }
 

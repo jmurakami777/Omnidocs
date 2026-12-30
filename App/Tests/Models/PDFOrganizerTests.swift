@@ -70,13 +70,48 @@ struct PDFOrganizerTests {
         #expect(organizer.problem == "A PDF needs at least one page.")
         organizer.rotate([page(0), page(1)], by: 90)
         organizer.rotate([page(1)], by: -180)
-        organizer.crop(page(2), to: PDFArea(x: 0, y: 0, width: 50, height: 50))
+        organizer.crop([page(2)], to: PDFArea(x: 0, y: 0, width: 50, height: 50))
         organizer.delete([page(3)])
         #expect(organizer.selection == [page(0), page(1), page(2)])
         try await model.arrange(organizer.arrangement)
         #expect(try model.pages == ["a @90", "b @270", "c #"])
-        organizer.crop(page(2), to: nil)
+        organizer.crop([page(2)], to: nil)
         #expect(organizer.pages[2].crop == nil)
+    }
+
+    @Test func cropsSeveralPages() throws {
+        organizer.addBlankPage()
+        organizer.rotate([page(1)], by: 90)
+        let blank = try #require(organizer.pages.last)
+        #expect(organizer.cropDraft(for: blank) == nil)
+        var draft = try #require(organizer.cropDraft(for: organizer.pages[1]))
+        #expect(draft.page.turn == 90 && draft.result == nil)
+        // The page lies on its side, so its left edge is the upper one now.
+        draft.move(.init(column: .middle, row: .start), outwardsBy: -100)
+        #expect(draft.result == PDFArea(x: 100, y: 0, width: 500, height: 800))
+        organizer.crop([page(0), page(1), blank.id], to: draft.result)
+        #expect(organizer.pages.map { $0.crop != nil } == [true, true, false, false, false])
+        #expect(organizer.cropDraft(for: organizer.pages[0])?.area == draft.area)
+        // A place that the pages do not have, and one that is all of them.
+        organizer.crop([page(2)], to: PDFArea(x: 700, y: 0, width: 50, height: 50))
+        #expect(organizer.pages[2].crop == nil)
+        organizer.crop([page(0)], to: PDFArea(x: -5, y: -5, width: 900, height: 900))
+        #expect(organizer.pages[0].crop == nil)
+    }
+
+    @Test func movesPagesToANumber() {
+        organizer.move([page(0)], toNumber: " 3 ")
+        #expect(order == [1, 2, 0, 3])
+        organizer.move([page(1), page(3)], toNumber: "4")
+        #expect(order == [2, 0, 1, 3])
+        organizer.move([page(1), page(3)], toNumber: "1")
+        #expect(order == [1, 3, 2, 0])
+        #expect(organizer.problem == nil)
+        for typed in ["0", "5", "x", ""] {
+            organizer.move([page(0)], toNumber: typed)
+            #expect(organizer.problem == "Enter a number from 1 to 4.")
+        }
+        #expect(order == [1, 3, 2, 0])
     }
 
     // MARK: Adding

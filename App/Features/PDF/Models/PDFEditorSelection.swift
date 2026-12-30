@@ -17,6 +17,9 @@ extension PDFEditor {
         marks(on: page).last { $0.isHit(at: point, tolerance: tolerance) }
     }
 
+    /// How many areas are marked, but not blacked out yet.
+    var coverCount: Int { changes.covers.values.reduce(0) { $0 + $1.count } }
+
     func erase(at point: PDFPoint, on page: PDFPageID, tolerance: Double) {
         if let mark = mark(at: point, on: page, tolerance: tolerance) { delete(mark) }
     }

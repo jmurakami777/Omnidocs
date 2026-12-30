@@ -29,7 +29,9 @@ struct PDFToolbar: ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
             Button("Search", systemImage: "magnifyingglass") { display.isSearching.toggle() }
                 .keyboardShortcut("f")
-            Menu("More", systemImage: "ellipsis.circle") { menu }
+            Menu("More", systemImage: "ellipsis.circle") {
+                PDFMenu(model: model, preferences: preferences, display: $display)
+            }
         }
         ToolbarItemGroup(placement: .bottomBar) {
             Button("Pages and contents", systemImage: "sidebar.squares.right") {
@@ -50,15 +52,32 @@ struct PDFToolbar: ToolbarContent {
                 Task { await model.toggleBookmark() }
             }
             Spacer()
-            Button("Mark up", systemImage: "pencil.tip.crop.circle") { work(.marking) { $0.tool = display.tool } }
-                .disabled(model.isBusy)
+            Button("Mark up", systemImage: "pencil.tip.crop.circle", action: markUp).disabled(model.isBusy)
         }
     }
 
-    // MARK: Menu
+    private func markUp() {
+        Task { await model.attempt { try await model.prepare(for: .marking).tool = display.tool } }
+    }
+}
 
-    @ViewBuilder private var menu: some View {
+/// Everything that is not needed all the time.
+private struct PDFMenu: View {
+    let model: PDFModel
+    @Bindable var preferences: PDFPreferences
+    @Binding var display: PDFScreen.Display
+
+    var body: some View {
         if model.canUndo || model.canRedo { ControlGroup { PDFUndoButtons(model: model) } }
+        Group {
+            pages
+            result
+        }
+        .disabled(model.isBusy)
+        view
+    }
+
+    private var view: some View {
         Menu("View", systemImage: "eye") {
             Picker("Pages", selection: $preferences.layout) {
                 ForEach(PDFPreferences.Layout.allCases) { Text($0.title).tag($0) }
@@ -67,6 +86,39 @@ struct PDFToolbar: ToolbarContent {
                 ForEach(PDFPreferences.Paper.allCases) { Text($0.title).tag($0) }
             }
         }
+    }
+
+    // MARK: Pages
+
+    private var pages: some View {
+        Section {
+            if model.stage?.editor?.contents.form.canFill == true {
+                Button("Fill in the form", systemImage: "list.bullet.rectangle") {
+                    work(.filling) { _ in
+                        display.panel = .form
+                        display.showsPanel = true
+                    }
+                }
+            }
+            Button("Arrange the pages", systemImage: "square.grid.3x3") {
+                work(.arranging) { editor in
+                    guard let stage = model.stage else { return }
+                    display.organizer = PDFOrganizer(
+                        stage, contents: editor.contents, context: model.context, questions: model.questions
+                    )
+                }
+            }
+            Button("Recognize text", systemImage: "text.viewfinder") { display.sheet = .recognition }
+            Button("Black out", systemImage: "eye.slash") { work(.editing) { $0.tool = .blackOut } }
+            Button(model.stage?.protection == nil ? "Protect" : "Change the protection", systemImage: "lock") {
+                display.sheet = .protection
+            }
+        }
+    }
+
+    // MARK: Result
+
+    private var result: some View {
         Section {
             Button("Save", systemImage: "square.and.arrow.down") { attempt { try await model.save() } }
                 .keyboardShortcut("s")
@@ -75,8 +127,21 @@ struct PDFToolbar: ToolbarContent {
             Button("Share or print", systemImage: "square.and.arrow.up") {
                 attempt { display.sheet = .share(try await model.share()) }
             }
+            Button("Make everything permanent", systemImage: "checkmark.seal") {
+                attempt {
+                    try await model.confirm(.flatten(.everything))
+                    try await model.flatten(.everything)
+                }
+            }
+            if model.canRevert {
+                Button("Go back to the opened file", systemImage: "clock.arrow.circlepath", role: .destructive) {
+                    attempt {
+                        try await model.confirm(.revert)
+                        try await model.revert()
+                    }
+                }
+            }
         }
-        .disabled(model.isBusy)
     }
 
     private func attempt(_ work: @escaping @MainActor () async throws -> Void) {

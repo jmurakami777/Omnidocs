@@ -2,8 +2,9 @@ import SwiftUI
 
 extension View {
     /// Shows what a PDF has to ask. Every screen has questions of its own.
-    func pdfQuestions(_ questions: Prompt<PDFQuestion, PDFAnswer>) -> some View {
-        modifier(PDFQuestions(questions: questions))
+    /// - Parameter isActive: false while another screen lies over this one and asks the same questions.
+    func pdfQuestions(_ questions: Prompt<PDFQuestion, PDFAnswer>, isActive: Bool = true) -> some View {
+        modifier(PDFQuestions(questions: questions, isActive: isActive))
     }
 }
 
@@ -15,6 +16,7 @@ private struct PDFQuestions: ViewModifier {
     }
 
     let questions: Prompt<PDFQuestion, PDFAnswer>
+    let isActive: Bool
 
     func body(content: Content) -> some View {
         // All of them close only through their buttons, and each button gives an answer.
@@ -37,14 +39,14 @@ private struct PDFQuestions: ViewModifier {
     }
 
     private var password: Password? {
-        guard case .password(let file, let isForChanges, let isWrong) = questions.question else { return nil }
+        guard isActive, case .password(let file, let isForChanges, let isWrong) = questions.question else { return nil }
         let explanation = isForChanges
             ? "The author of \"\(file)\" does not allow this to everybody. Enter the password for changes."
             : "\"\(file)\" is protected. OmniDocs remembers the password only while the file is open."
         return Password(explanation: explanation, isWrong: isWrong)
     }
 
-    private var choice: Choice? { questions.question.flatMap(Choice.init) }
+    private var choice: Choice? { isActive ? questions.question.flatMap(Choice.init) : nil }
 }
 
 /// A question with some buttons as answers.
@@ -93,6 +95,16 @@ private struct Choice {
                 in the file, and the marks are not saved.
                 """
             buttons = [Answer(title: "Close anyway", answer: .giveUp, role: .destructive)]
+        case .flatten(let flattening):
+            title = flattening == .fields ? "Make the answers permanent?" : "Make everything permanent?"
+            message = flattening == .fields
+                ? "The answers become a part of the pages. Nobody can fill in this form any more."
+                : "Marks, notes and answers become a part of the pages. Nobody can move or change them any more."
+            buttons = [Answer(title: "Make permanent", answer: .goOn)]
+        case .revert:
+            title = "Go back to the file as you opened it?"
+            message = "All your changes since then disappear from the pages. \"Undo\" brings them back."
+            buttons = [Answer(title: "Go back", answer: .goOn, role: .destructive)]
         }
     }
 }

@@ -81,6 +81,9 @@ targets:
           - UTTypeIdentifier: com.omnidocs.file-path
             UTTypeDescription: File inside OmniDocs
             UTTypeConformsTo: [public.data]
+          - UTTypeIdentifier: com.omnidocs.pdf-pages
+            UTTypeDescription: Pages inside OmniDocs
+            UTTypeConformsTo: [public.data]
         UTImportedTypeDeclarations:
           - UTTypeIdentifier: com.rarlab.rar-archive
             UTTypeDescription: RAR archive

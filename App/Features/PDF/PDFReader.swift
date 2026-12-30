@@ -6,6 +6,7 @@ import SwiftUI
 struct PDFReader: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.followLink) private var followLink
+    @Environment(\.horizontalSizeClass) private var width
     @State private var shown: PDFPages.Shown?
     @State private var pageName = ""
     let model: PDFModel
@@ -22,8 +23,12 @@ struct PDFReader: View {
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 VStack(spacing: 0) {
                     PDFMessages(model: model)
-                    if let editor = model.stage?.editor, editor.tool != nil {
-                        PDFMarkupBar(editor: editor) { display.sheet = .signatures }
+                    if let editor = model.stage?.editor, let tool = editor.tool {
+                        if tool == .blackOut {
+                            PDFBlackOutBar(editor: editor) { display.sheet = .blackOut }
+                        } else {
+                            PDFMarkupBar(editor: editor) { display.sheet = .signatures(nil) }
+                        }
                     }
                 }
             }
@@ -36,11 +41,9 @@ struct PDFReader: View {
                 try? await model.remember()
             }
             .inspector(isPresented: $display.showsPanel) {
-                PDFPanel(model: model, tab: $display.panel, isSearching: display.isSearching) {
-                    display.showsPanel = false
-                }
-                .inspectorColumnWidth(min: 240, ideal: 300, max: 400)
-                .presentationDetents([.medium, .large])
+                PDFPanel(model: model, display: $display, isSheet: width == .compact)
+                    .inspectorColumnWidth(min: 240, ideal: 300, max: 400)
+                    .presentationDetents([.medium, .large])
             }
             .alert("Go to page", isPresented: $display.isAskingForPage) { pageQuestion }
             .onChange(of: display.isAskingForPage) { _, isAsking in
@@ -92,6 +95,21 @@ struct PDFReader: View {
         guard let editor = model.stage?.editor else { return }
         if let mark = editor.mark(at: point, on: page, tolerance: 8), case .note = mark.content {
             display.sheet = .note(mark)
+        } else if let (field, place) = editor.contents.form.field(at: point, page: page.value) {
+            Task { await fill(field, at: place) }
+        }
+    }
+
+    /// Buttons change at once. Everything else is filled in beside the page.
+    private func fill(_ field: PDFField, at place: PDFField.Place) async {
+        guard field.canFill || field.kind == .signature,
+              let editor = await model.attempt({ try await model.prepare(for: .filling) }) else { return }
+        if field.kind == .signature {
+            display.sheet = .signatures(place)
+        } else if !editor.press(field, at: place) {
+            display.field = field.name
+            display.panel = .form
+            display.showsPanel = true
         }
     }
 }
@@ -99,7 +117,7 @@ struct PDFReader: View {
 // MARK: Messages
 
 /// What is being done, and what the user should know, above the lower edge.
-private struct PDFMessages: View {
+struct PDFMessages: View {
     let model: PDFModel
 
     var body: some View {

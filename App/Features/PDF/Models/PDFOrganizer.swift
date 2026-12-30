@@ -73,6 +73,17 @@ final class PDFOrganizer: Identifiable {
     /// Moves pages in front of the one that is now at `index`, or to the end.
     func move(_ moved: Set<PDFPageID>, to index: Int) { change(history.present.moving(moved, to: index)) }
 
+    /// Moves pages so that the first of them has this number, counted from 1.
+    func move(_ moved: Set<PDFPageID>, toNumber typed: String) {
+        guard let number = Int(typed.trimmingCharacters(in: .whitespaces)), (1...pages.count).contains(number) else {
+            return problem = "Enter a number from 1 to \(pages.count)."
+        }
+        // The pages that move leave a gap behind them.
+        let others = pages.filter { !moved.contains($0.id) }.map(\.id)
+        let next = others.dropFirst(number - 1).first.flatMap(history.present.index)
+        move(moved, to: next ?? pages.count)
+    }
+
     /// Moves pages in front of another one, or behind it when they come from further up.
     func drop(_ moved: Set<PDFPageID>, on target: PDFPageID) {
         guard !moved.contains(target), let place = history.present.index(of: target),
@@ -80,8 +91,22 @@ final class PDFOrganizer: Identifiable {
         move(moved, to: first < place ? place + 1 : place)
     }
 
-    /// Nil shows the whole page again. What is hidden stays in the file.
-    func crop(_ page: PDFPageID, to area: PDFArea?) { change(history.present.cropping(page, to: area)) }
+    /// The page as people see it now, but with everything that a new crop hides. Nil for one from another file.
+    func cropDraft(for page: PDFPlacedPage) -> PDFCropDraft? {
+        guard let original = original(page) else { return nil }
+        let turned = PDFContents.Page(area: original.area, turn: (original.turn + page.rotation) % 360)
+        return PDFCropDraft(turned, area: page.crop)
+    }
+
+    /// Nil shows the whole page again. What is hidden stays in the file. Pages that do not have this place, or
+    /// come from another file, stay as they are.
+    func crop(_ pages: Set<PDFPageID>, to area: PDFArea?) {
+        change(self.pages.filter { pages.contains($0.id) }.reduce(history.present) { changes, page in
+            guard let whole = original(page)?.area else { return changes }
+            let part = area.flatMap(whole.intersection)
+            return area != nil && part == nil ? changes : changes.cropping(page.id, to: part == whole ? nil : part)
+        })
+    }
 
     // MARK: Adding
 
@@ -121,8 +146,8 @@ final class PDFOrganizer: Identifiable {
         page.oldNumber.flatMap { contents.pages.indices.contains($0) ? contents.pages[$0] : nil }
     }
 
-    /// As people see it.
-    private func size(of page: PDFPlacedPage) -> PDFSize? {
+    /// As people see it. Nil for a page from another file.
+    func size(of page: PDFPlacedPage) -> PDFSize? {
         if case .blank(let width, let height) = page.source { return PDFSize(width: width, height: height) }
         guard let original = original(page) else { return nil }
         return (page.crop ?? original.area).size(turn: (original.turn + page.rotation) % 360)

@@ -2,49 +2,88 @@ import PDFCore
 import PDFEngine
 import SwiftUI
 
-/// Small pictures of all pages, the table of contents, the user's bookmarks and what the search has found.
-/// A column on the iPad, a sheet on the iPhone.
+/// Small pictures of all pages, the table of contents, the user's bookmarks, what the search has found, and the
+/// fields of a form. A column on the iPad, a sheet on the iPhone.
 struct PDFPanel: View {
     enum Tab: String, Identifiable {
-        case pages, contents, bookmarks, results
+        case pages, contents, bookmarks, results, form
 
         var id: Self { self }
         var title: String { rawValue.capitalized }
     }
 
-    @Environment(\.horizontalSizeClass) private var width
     let model: PDFModel
-    @Binding var tab: Tab
-    let isSearching: Bool
-    let close: () -> Void
+    @Binding var display: PDFScreen.Display
+    /// On the iPhone, where it covers the page that the user wants to see.
+    let isSheet: Bool
 
     var body: some View {
         VStack(spacing: 0) {
-            Picker("Show", selection: $tab) {
-                ForEach(tabs) { Text($0.title).tag($0) }
+            // Filling in a form is work of its own.
+            if display.panel == .form {
+                formTitle
+            } else {
+                Picker("Show", selection: $display.panel) {
+                    ForEach(tabs) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .padding()
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .padding()
-            switch tab {
+            switch display.panel {
             case .pages: PDFThumbnails(model: model, go: go)
             case .contents: contents
             case .bookmarks: PDFBookmarks(model: model, go: go)
             case .results: results
+            case .form: form
             }
         }
         .background(Theme.desk)
-        .onChange(of: isSearching) { _, isSearching in
-            if !isSearching, tab == .results { tab = .pages }
+        .onChange(of: display.isSearching) { _, isSearching in
+            if !isSearching, display.panel == .results { display.panel = .pages }
         }
     }
 
-    private var tabs: [Tab] { [.pages, .contents, .bookmarks] + (isSearching ? [.results] : []) }
+    private var tabs: [Tab] { [.pages, .contents, .bookmarks] + (display.isSearching ? [.results] : []) }
 
-    /// On the iPhone the panel covers the page that the user wants to see.
     private func go(_ page: Int) {
         model.go(to: page)
-        if width == .compact { close() }
+        if isSheet { display.showsPanel = false }
+    }
+
+    // MARK: Form
+
+    private var formTitle: some View {
+        HStack {
+            Text("Form").font(.headline)
+            Spacer()
+            Button("Done") { display.showsPanel = false }.fontWeight(.semibold)
+        }
+        .padding()
+    }
+
+    private var form: some View {
+        PDFFormView(model: model, field: $display.field) {
+            go($0)
+        } sign: { place in
+            leave { display.sheet = .signatures(place) }
+        } makePermanent: {
+            leave {
+                await model.attempt {
+                    try await model.confirm(.flatten(.fields))
+                    try await model.flatten(.fields)
+                }
+            }
+        }
+    }
+
+    /// Two sheets cannot be on the screen, so this one has to go first.
+    private func leave(_ next: @escaping @MainActor () async -> Void) {
+        if isSheet { display.showsPanel = false }
+        Task {
+            if isSheet { try? await Task.sleep(for: .leaving) }
+            await next()
+        }
     }
 
     // MARK: Contents
@@ -103,7 +142,7 @@ struct PDFPanel: View {
     private func line(_ hit: PDFHit, isCurrent: Bool) -> some View {
         Button {
             model.search.show(hit)
-            if width == .compact { close() }
+            if isSheet { display.showsPanel = false }
         } label: {
             VStack(alignment: .leading, spacing: 4) {
                 Text(hit.excerpt.styled).font(.footnote).lineLimit(3)

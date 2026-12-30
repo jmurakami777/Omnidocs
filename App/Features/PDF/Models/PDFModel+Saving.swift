@@ -72,7 +72,7 @@ extension PDFModel {
     func close() async -> Bool {
         if isBusy { return false }
         guard phase == .ready, let stage else { return true }
-        let count = stage.changes.covers.values.reduce(0) { $0 + $1.count }
+        let count = stage.editor?.coverCount ?? 0
         do {
             if count > 0, try await questions.ask(.covers(count)) != .giveUp { return false }
             return try await saveOrAsk()

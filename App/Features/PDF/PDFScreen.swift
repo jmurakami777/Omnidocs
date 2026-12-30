@@ -10,12 +10,18 @@ struct PDFScreen: View {
         var isSearching = false
         var isAskingForPage = false
         var sheet: PDFSheet?
+        /// Lies over everything else while the user arranges the pages.
+        var organizer: PDFOrganizer?
+        /// The name of the field that the user has touched on a page.
+        var field: String?
         /// The one that the user has worked with last.
         var tool = PDFTool.highlight
     }
 
     @Environment(\.dismiss) private var dismiss
     @State private var display = Display()
+    /// The new order of the pages. It is written when the screen for it has left.
+    @State private var arrangement: PDFArrangement?
     let model: PDFModel
     let preferences: PDFPreferences
 
@@ -32,7 +38,10 @@ struct PDFScreen: View {
         }
         .webLinks()
         .pdfSheets(model, $display)
-        .pdfQuestions(model.questions)
+        .fullScreenCover(item: $display.organizer, onDismiss: arrange) { organizer in
+            PDFOrganizerView(organizer: organizer, model: model) { arrangement = $0 }
+        }
+        .pdfQuestions(model.questions, isActive: display.organizer == nil)
         .alert("This did not work", isPresented: showsProblem) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -66,8 +75,14 @@ struct PDFScreen: View {
         Task { if await model.close() { dismiss() } }
     }
 
+    private func arrange() {
+        guard let arrangement else { return }
+        self.arrangement = nil
+        Task { await model.attempt { try await model.arrange(arrangement) } }
+    }
+
     private var showsProblem: Binding<Bool> {
-        Binding { model.problem != nil } set: { if !$0 { model.problem = nil } }
+        Binding { model.problem != nil && display.organizer == nil } set: { if !$0 { model.problem = nil } }
     }
 }
 

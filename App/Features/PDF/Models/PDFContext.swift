@@ -20,6 +20,8 @@ enum PDFQuestion: Equatable, Sendable {
     case cannotSave(String)
     /// So many areas are marked, but not blacked out.
     case covers(Int)
+    case flatten(PDFVersion.Flattening)
+    case revert
 }
 
 enum PDFAnswer: Equatable, Sendable {

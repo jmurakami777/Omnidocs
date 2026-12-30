@@ -31,10 +31,19 @@ extension PDFPageOverlay: UIGestureRecognizerDelegate {
         case .select: select(editor.mark(at: point, on: id, tolerance: tolerance), in: editor)
         case .eraser: editor.erase(at: point, on: id, tolerance: tolerance)
         case .text, .note, .stamp, .signature: editor.place(at: point, on: id)
-        case .highlight, .underline, .strikeout, .blackOut:
-            if let word = paper.word(at: point) { editor.mark([word], on: id) }
+        case .highlight, .underline, .strikeout: markWord(at: point, in: editor)
+        case .blackOut:
+            if let cover = editor.mark(at: point, on: id, tolerance: 0), cover.isCover {
+                editor.delete(cover)
+            } else {
+                markWord(at: point, in: editor)
+            }
         case .pen, .rectangle, .ellipse, .line, .arrow: break
         }
+    }
+
+    private func markWord(at point: PDFPoint, in editor: PDFEditor) {
+        if let word = paper.word(at: point) { editor.mark([word], on: id) }
     }
 
     /// Touching the selected mark again opens its words.

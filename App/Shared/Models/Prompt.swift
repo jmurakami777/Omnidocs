@@ -1,5 +1,10 @@
 import Observation
 
+extension Duration {
+    /// While a sheet or a question leaves the screen, iOS shows nothing new.
+    static let leaving = Duration.milliseconds(600)
+}
+
 /// Questions to the user in the middle of some work, one at a time. The work waits for the answer.
 @MainActor
 @Observable
@@ -13,8 +18,7 @@ final class Prompt<Question: Sendable, Answer: Sendable> {
     @ObservationIgnored private var waiting: [Waiting] = []
     private let pause: Duration
 
-    /// - Parameter pause: while a question leaves the screen, iOS shows nothing new.
-    init(pause: Duration = .milliseconds(600)) {
+    init(pause: Duration = .leaving) {
         self.pause = pause
     }
 
