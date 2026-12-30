@@ -150,6 +150,11 @@ final class HubUITests: UITestCase {
         try savePicture("compress")
         app.navigationBars["Compress"].buttons["Compress"].tap()
         XCTAssertTrue(file("Attachments 2.zip", in: app).waitForExistence(timeout: patience))
+
+        // iOS likes to put a password of its own into two such fields. Nobody would know it.
+        chooseFromMenu("Extract", of: "Attachments 2.zip", in: app)
+        enterPassword("secret", in: app)
+        XCTAssertTrue(file("Attachments 2", in: app).waitForExistence(timeout: patience))
     }
 
     @MainActor

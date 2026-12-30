@@ -20,8 +20,8 @@ struct PDFProtectionSheet: View {
                     }
                 }
                 Section {
-                    PasswordField(title: "Password", text: $draft.opening)
-                    PasswordField(title: "Repeat the password", text: $draft.openingAgain)
+                    PasswordField(title: "Password", text: $draft.opening, isNew: true)
+                    PasswordField(title: "Repeat the password", text: $draft.openingAgain, isNew: true)
                 } header: {
                     Text("For opening the file")
                 } footer: {
@@ -52,8 +52,8 @@ struct PDFProtectionSheet: View {
         Section {
             Toggle("Limit what others may do", isOn: $draft.isLimited)
             if draft.isLimited {
-                PasswordField(title: "Password for changes", text: $draft.changing)
-                PasswordField(title: "Repeat the password for changes", text: $draft.changingAgain)
+                PasswordField(title: "Password for changes", text: $draft.changing, isNew: true)
+                PasswordField(title: "Repeat the password for changes", text: $draft.changingAgain, isNew: true)
                 ForEach(PDFPasswordDraft.rights) { right in
                     Toggle(right.title, isOn: Binding {
                         draft.isAllowed(right)

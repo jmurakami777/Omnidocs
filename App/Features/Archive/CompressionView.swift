@@ -29,8 +29,8 @@ struct CompressionView: View {
                 Section {
                     Toggle("Protect with a password", isOn: $draft.isProtected)
                     if draft.isProtected {
-                        PasswordField(title: "Password", text: $draft.password)
-                        PasswordField(title: "Repeat the password", text: $draft.repetition)
+                        PasswordField(title: "Password", text: $draft.password, isNew: true)
+                        PasswordField(title: "Repeat the password", text: $draft.repetition, isNew: true)
                     }
                 } footer: {
                     if draft.isProtected {
