@@ -1,3 +1,4 @@
+import Combine
 import PDFCore
 import SwiftUI
 
@@ -6,8 +7,8 @@ struct PDFFormView: View {
     @FocusState private var focus: String?
     /// Whether the author and the user agree to changes.
     @State private var isReady = false
-    /// Whether the panel has reached its place.
-    @State private var isSettled = false
+    /// Whether a field has the keyboard.
+    @State private var isTyping = false
     let model: PDFModel
     /// The name of the field that the user has touched on the page.
     @Binding var field: String?
@@ -61,13 +62,10 @@ struct PDFFormView: View {
             .task(id: isReady ? field : nil) {
                 guard isReady, let name = field else { return }
                 scroll.scrollTo(name, anchor: .center)
-                // While a sheet is still coming, iOS forgets who asked for the keyboard.
-                if !isSettled { try? await Task.sleep(for: .leaving) }
-                if Task.isCancelled { return }
-                isSettled = true
-                focus = name
-                field = nil
+                await type(in: name)
+                if !Task.isCancelled { field = nil }
             }
+            .onReceive(Self.keyboardIsTaken) { _ in isTyping = true }
         }
         .task(id: model.stage?.id) { await prepare() }
     }
@@ -79,6 +77,24 @@ struct PDFFormView: View {
             Text(summary).font(.footnote).foregroundStyle(Theme.quiet).listRowBackground(Color.clear)
         }
     }
+
+    /// While a sheet is still coming, iOS forgets who asked for the keyboard. Nobody knows when it is there, so this
+    /// asks until a field answers.
+    private func type(in name: String) async {
+        if focus == name { return }
+        isTyping = false
+        for _ in 0..<6 {
+            focus = name
+            try? await Task.sleep(for: .leaving)
+            if isTyping || Task.isCancelled { return }
+            focus = nil
+            await Task.yield()
+        }
+    }
+
+    private static let keyboardIsTaken = NotificationCenter.default
+        .publisher(for: UITextField.textDidBeginEditingNotification)
+        .merge(with: NotificationCenter.default.publisher(for: UITextView.textDidBeginEditingNotification))
 
     private func prepare() async {
         isReady = await model.attempt { try await model.prepare(for: .filling) } != nil
