@@ -52,13 +52,18 @@ enum DemoFiles {
         return root
     }
 
+    /// Fills a screen, so that a test sees whether the file opens.
+    private static var minutes: String {
+        String(repeating: String(repeating: "예시 회의록입니다. ", count: 12) + "\n", count: 40)
+    }
+
     static func pack(in root: URL, with tools: any ArchiveTools) async throws {
         let source = root.appending(path: "Source")
         let annexes = source.appending(path: "Приложения")
         try FileManager.default.createDirectory(at: annexes, withIntermediateDirectories: true)
         let files: [(URL, Data)] = [
             (source.appending(path: "Meselename.txt"), Data("1. Açylyş. 2. Çykyşlar. 3. Netijeler.\n".utf8)),
-            (source.appending(path: "회의록.txt"), Data("예시 회의록입니다.\n".utf8)),
+            (source.appending(path: "회의록.txt"), Data(minutes.utf8)),
             (annexes.appending(path: "Annex A.pdf"), pdf("Annex A")),
         ]
         for file in files { try file.1.write(to: file.0) }

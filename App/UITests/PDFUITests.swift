@@ -76,8 +76,8 @@ final class PDFUITests: UITestCase {
     @MainActor
     private func open(_ name: String) -> XCUIApplication {
         let app = launch()
-        file("Şertnamalar", in: app).tap()
-        file(name, in: app).tap()
+        open("Şertnamalar", in: app)
+        open(name, in: app)
         return app
     }
 

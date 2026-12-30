@@ -23,6 +23,24 @@ class UITestCase: XCTestCase {
         app.buttons.matching(identifier: name).firstMatch
     }
 
+    /// Waits for the file, because the screen before it can still be moving.
+    @MainActor
+    func open(_ name: String, in app: XCUIApplication) {
+        let button = file(name, in: app)
+        XCTAssertTrue(button.waitForExistence(timeout: patience), "\(name) is missing")
+        button.tap()
+    }
+
+    /// A list knows only the files that it shows.
+    @MainActor
+    func isListed(_ name: String, in app: XCUIApplication) -> Bool {
+        for _ in 0..<6 {
+            if file(name, in: app).waitForExistence(timeout: 2) { return true }
+            app.swipeUp()
+        }
+        return false
+    }
+
     @MainActor
     func chooseFromMenu(_ entry: String, of name: String, in app: XCUIApplication) {
         file(name, in: app).press(forDuration: 1.2)
@@ -69,22 +87,30 @@ class UITestCase: XCTestCase {
     /// Whether more than a third of the middle of an element has a strong colour.
     @MainActor
     func isColourful(_ element: XCUIElement) -> Bool {
-        let points = middle(of: element.screenshot(), space: CGColorSpaceCreateDeviceRGB(), bytes: 4)
+        let picture = element.screenshot()
+        let points = colours(of: picture, in: Self.middle, space: CGColorSpaceCreateDeviceRGB(), bytes: 4)
         return points.filter { ($0.max() ?? 0) - ($0.min() ?? 0) > 40 }.count * 3 > points.count
     }
 
-    /// The different shades of grey in the middle of a picture.
+    static let middle = CGRect(x: 0.25, y: 0.25, width: 0.5, height: 0.5)
+
+    /// The different shades of grey in a part of the screen. Its sides are 1 long.
     @MainActor
-    func shades(of picture: XCUIScreenshot) -> Set<[UInt8]> {
-        Set(middle(of: picture, space: CGColorSpaceCreateDeviceGray(), bytes: 1))
+    func shades(in part: CGRect = UITestCase.middle) -> Set<[UInt8]> {
+        Set(colours(of: XCUIScreen.main.screenshot(), in: part, space: CGColorSpaceCreateDeviceGray(), bytes: 1))
     }
 
-    /// The colours in the middle of a picture, reduced to 32 by 32 points.
+    /// The colours in a part of a picture, reduced to 32 by 32 points.
     @MainActor
-    func middle(of picture: XCUIScreenshot, space: CGColorSpace, bytes: Int) -> [[UInt8]] {
+    private func colours(
+        of picture: XCUIScreenshot, in part: CGRect, space: CGColorSpace, bytes: Int
+    ) -> [[UInt8]] {
         guard let image = picture.image.cgImage else { return [] }
-        let area = CGRect(x: 0, y: 0, width: image.width, height: image.height)
-        guard let part = image.cropping(to: area.insetBy(dx: area.width / 4, dy: area.height / 4)) else { return [] }
+        let width = CGFloat(image.width), height = CGFloat(image.height)
+        let area = CGRect(
+            x: part.minX * width, y: part.minY * height, width: part.width * width, height: part.height * height
+        )
+        guard let part = image.cropping(to: area) else { return [] }
         let side = 32
         var pixels = [UInt8](repeating: 0, count: side * side * bytes)
         pixels.withUnsafeMutableBytes { buffer in
