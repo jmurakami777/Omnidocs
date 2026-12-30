@@ -1,10 +1,44 @@
+import CoreStorage
+import StorageCore
 import SwiftUI
 
+/// The only place that knows the concrete types behind the protocols.
 @main
 struct OmniDocsApp: App {
+    @State private var launch = LaunchModel(open: OmniDocsApp.openLibrary)
+
+    init() {
+        Theme.useSerifTitles()
+    }
+
     var body: some Scene {
-        WindowGroup {
-            StartView()
+        // Every window belongs to a folder, so a folder can also be opened in a window of its own.
+        WindowGroup(for: FilePath.self) { $folder in
+            RootView(launch: launch, start: folder)
+                #if DEBUG
+                .preferredColorScheme(DemoFiles.isDark ? .dark : nil)
+                #endif
+        } defaultValue: {
+            FilePath()
         }
     }
+
+    private nonisolated static func openLibrary() async throws -> any FileLibrary {
+        TemporaryFiles.removeLeftovers()
+        #if DEBUG
+        if DemoFiles.isWanted { return try await openDemo() }
+        #endif
+        return try await Library.open(workspace: .documentsDirectory, support: .applicationSupportDirectory)
+    }
+
+    #if DEBUG
+    private nonisolated static func openDemo() async throws -> any FileLibrary {
+        let folder = try DemoFiles.create()
+        let library = try await Library.open(
+            workspace: folder.appending(path: "Documents"), support: folder.appending(path: "Support")
+        )
+        try await DemoFiles.mark(in: library)
+        return library
+    }
+    #endif
 }
