@@ -15,23 +15,23 @@ struct PDFReader: View {
 
     var body: some View {
         pages
+            .overlay(alignment: .bottom) { PDFMessages(model: model) }
             .safeAreaInset(edge: .top, spacing: 0) {
                 if display.isSearching {
                     PDFSearchBar(search: model.search, showsList: showsResults) { display.isSearching = false }
                 }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                VStack(spacing: 0) {
-                    PDFMessages(model: model)
-                    if let editor = model.stage?.editor, let tool = editor.tool {
-                        if tool == .blackOut {
-                            PDFBlackOutBar(editor: editor) { display.sheet = .blackOut }
-                        } else {
-                            PDFMarkupBar(editor: editor) { display.sheet = .signatures(nil) }
-                        }
+                if let editor = model.stage?.editor, let tool = editor.tool {
+                    if tool == .blackOut {
+                        PDFBlackOutBar(editor: editor) { display.sheet = .blackOut }
+                    } else {
+                        PDFMarkupBar(editor: editor) { display.sheet = .signatures(nil) }
                     }
                 }
             }
+            // The size of the page stays while somebody types.
+            .ignoresSafeArea(.keyboard, edges: .bottom)
             // Opens the document of every new version.
             .task(id: model.stage?.id) { await show() }
             .task(id: model.search.text) { await model.find() }
@@ -57,7 +57,6 @@ struct PDFReader: View {
                 .environment(\.followLink, followLink)
                 // White minus a colour is the opposite colour.
                 .overlay { Color.white.blendMode(.difference).opacity(isInverted ? 1 : 0).allowsHitTesting(false) }
-                .ignoresSafeArea(edges: .bottom)
         } else {
             ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
         }

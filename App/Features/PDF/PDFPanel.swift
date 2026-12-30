@@ -106,7 +106,11 @@ struct PDFPanel: View {
         return Button {
             if let page = entry.page { go(page) }
         } label: {
-            LabeledContent(entry.title, value: page).contentShape(.rect)
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Text(entry.title).frame(maxWidth: .infinity, alignment: .leading)
+                Text(page).foregroundStyle(Theme.quiet).monospacedDigit()
+            }
+            .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .disabled(entry.page == nil)
