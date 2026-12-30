@@ -24,18 +24,9 @@ final class SlideUITests: UITestCase {
     @MainActor
     private func openPlan(_ arguments: [String] = []) -> XCUIApplication {
         let app = launch(arguments)
-        open("Şertnamalar", in: app)
-        open("Plan.pptx", in: app)
+        open("Şertnamalar", thenOpen: "Plan.pptx", in: app)
         waitFor("Meselename", in: app)
         return app
-    }
-
-    @MainActor
-    private func reopen(in app: XCUIApplication) {
-        tap(app.buttons["Close"].firstMatch)
-        let button = file("Plan.pptx", in: app)
-        XCTAssertTrue(waitUntil { button.isHittable }, "The file stayed open")
-        button.tap()
     }
 
     @MainActor
@@ -54,7 +45,7 @@ final class SlideUITests: UITestCase {
         XCTAssertTrue(waitUntil { !self.item("2027", in: app).exists }, "The change was not taken back")
         tap(app.buttons["slides.redo"].firstMatch)
         waitFor("2027", in: app)
-        reopen(in: app)
+        reopen("Plan.pptx", in: app)
         waitFor("Meselename 2027 회의", in: app)
     }
 

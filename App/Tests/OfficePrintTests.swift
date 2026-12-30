@@ -58,6 +58,8 @@ struct OfficePrintTests {
         let all = (document.string ?? "").precomposedStringWithCanonicalMapping
         #expect(all.contains("4,330.50"), "\(all.prefix(500))")
         #expect(document.pageCount >= 2, "Each sheet begins on a new page")
+        // This text is much longer than its column.
+        #expect(all.contains("예시 문서입니다."), "\(all.suffix(500))")
     }
 
     /// The pages show the same as the slides on the screen.

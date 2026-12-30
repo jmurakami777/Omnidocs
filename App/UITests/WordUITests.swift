@@ -11,12 +11,6 @@ final class WordUITests: UITestCase {
     @MainActor
     private func words(in app: XCUIApplication) -> String { text(in: app).value as? String ?? "" }
 
-    @MainActor
-    private func open(_ name: String, showing words: String, in app: XCUIApplication) {
-        open(name, in: app)
-        waitForText(words, in: app)
-    }
-
     /// Shows how iOS describes the page when the text is not where the tests look for it.
     @MainActor
     private func waitForText(_ words: String, in app: XCUIApplication) {
@@ -28,24 +22,15 @@ final class WordUITests: UITestCase {
     @MainActor
     private func openReport(_ arguments: [String] = []) -> XCUIApplication {
         let app = launch(arguments)
-        open("Şertnamalar", in: app)
-        open("Report.docx", showing: "The first point", in: app)
+        open("Şertnamalar", thenOpen: "Report.docx", in: app)
+        waitForText("The first point", in: app)
         return app
     }
 
     @MainActor
     private func reopen(_ name: String, showing words: String, in app: XCUIApplication) {
-        tap(app.buttons["Close"].firstMatch)
-        let button = file(name, in: app)
-        XCTAssertTrue(waitUntil { button.isHittable }, "The file stayed open")
-        button.tap()
+        reopen(name, in: app)
         waitForText(words, in: app)
-    }
-
-    @MainActor
-    private func chooseMore(_ entry: String, in app: XCUIApplication) {
-        tap(app.buttons["More"].firstMatch)
-        tap(app.buttons[entry].firstMatch)
     }
 
     /// Puts the cursor into the text. Each letter there is a static text for the test.
@@ -113,8 +98,8 @@ final class WordUITests: UITestCase {
         field.typeText("meeting")
         let status = app.staticTexts["search-status"].firstMatch
         XCTAssertTrue(waitUntil { status.label == "1 of 30" }, status.label)
-        tap(app.buttons["Options"].firstMatch)
-        tap(app.buttons["Replace"].firstMatch)
+        tap("Options", in: app)
+        tap("Replace", in: app)
         let replacement = app.textFields["replacement"].firstMatch
         tap(replacement)
         replacement.typeText("visit")
@@ -173,6 +158,7 @@ final class WordUITests: UITestCase {
         text(in: app).tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: patience), "No keyboard")
         app.typeText("Preamble")
+        waitForText("Preamble", in: app)
         try savePicture("word-new-file")
         reopen("Şertnama.docx", showing: "Preamble", in: app)
     }

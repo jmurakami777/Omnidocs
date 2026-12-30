@@ -8,6 +8,16 @@ class UITestCase: XCTestCase {
         continueAfterFailure = false
     }
 
+    /// Shows what stood on the screen when a test failed.
+    override func tearDown() {
+        guard let run = testRun, run.failureCount + run.unexpectedExceptionCount > 0 else { return }
+        let test = name.split(separator: " ").last.map { $0.filter(\.isLetter) } ?? "test"
+        MainActor.assumeIsolated {
+            try? Self.savePicture("failed-\(test)")
+            print("AUDIT: \(test) has failed with \(XCUIApplication().debugDescription)")
+        }
+    }
+
     @MainActor
     func launch(_ arguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
@@ -30,6 +40,20 @@ class UITestCase: XCTestCase {
         element.tap()
     }
 
+    /// For what can be there several times, such as in a menu and under it.
+    @MainActor
+    func tap(_ name: String, in app: XCUIApplication) {
+        let all = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == %@ OR identifier == %@", name, name))
+        var place: XCUIElement?
+        let isThere = waitUntil {
+            place = all.allElementsBoundByIndex.first { $0.exists && $0.isHittable && $0.isEnabled }
+            return place != nil
+        }
+        XCTAssertTrue(isThere, "\(name) cannot be touched")
+        place?.tap()
+    }
+
     @MainActor
     func hasKeyboard(_ element: XCUIElement) -> Bool {
         element.exists && element.value(forKey: "hasKeyboardFocus") as? Bool == true
@@ -40,7 +64,24 @@ class UITestCase: XCTestCase {
     func open(_ name: String, in app: XCUIApplication) {
         let button = file(name, in: app)
         XCTAssertTrue(button.waitForExistence(timeout: patience), "\(name) is missing")
+        reveal(button, in: app)
         button.tap()
+    }
+
+    /// The first touch can come while the list is still moving.
+    @MainActor
+    func open(_ folder: String, thenOpen name: String, in app: XCUIApplication) {
+        open(folder, in: app)
+        if !file(name, in: app).waitForExistence(timeout: patience / 3), file(folder, in: app).isHittable {
+            open(folder, in: app)
+        }
+        open(name, in: app)
+    }
+
+    /// The last line on the screen lies under the edge where iOS wants the touches for itself.
+    @MainActor
+    func reveal(_ element: XCUIElement, in app: XCUIApplication) {
+        for _ in 0..<4 where element.frame.maxY > app.frame.maxY - 60 { app.swipeUp() }
     }
 
     /// A list knows only the files that it shows.
@@ -51,6 +92,20 @@ class UITestCase: XCTestCase {
             app.swipeUp()
         }
         return false
+    }
+
+    @MainActor
+    func chooseMore(_ entry: String, in app: XCUIApplication) {
+        tap(app.buttons["More"].firstMatch)
+        tap(entry, in: app)
+    }
+
+    /// Back to the files, and into the same file again.
+    @MainActor
+    func reopen(_ name: String, in app: XCUIApplication) {
+        tap(app.buttons["Close"].firstMatch)
+        XCTAssertTrue(waitUntil { self.file(name, in: app).isHittable }, "The file stayed open")
+        open(name, in: app)
     }
 
     @MainActor
@@ -138,7 +193,10 @@ class UITestCase: XCTestCase {
     }
 
     @MainActor
-    func savePicture(_ name: String) throws {
+    func savePicture(_ name: String) throws { try Self.savePicture(name) }
+
+    @MainActor
+    private static func savePicture(_ name: String) throws {
         let folder = try XCTUnwrap(ProcessInfo.processInfo.environment["SAMPLE_DIR"])
         let device = UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
         try XCUIScreen.main.screenshot().pngRepresentation

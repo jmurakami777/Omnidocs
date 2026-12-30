@@ -31,30 +31,14 @@ class PDFUITestCase: UITestCase {
     @MainActor
     func open(_ name: String, pages: Int) -> XCUIApplication {
         let app = launch()
-        open("Şertnamalar", in: app)
-        open(name, in: app)
+        open("Şertnamalar", thenOpen: name, in: app)
         waitForPage(1, of: pages, in: app)
         return app
-    }
-
-    /// Goes back to the files, and into the same file again.
-    @MainActor
-    func reopen(_ name: String, in app: XCUIApplication) {
-        tap(app.buttons["Close"].firstMatch)
-        let button = file(name, in: app)
-        XCTAssertTrue(waitUntil { button.isHittable }, "The file stayed open")
-        button.tap()
     }
 
     @MainActor
     func waitForPage(_ page: Int, of count: Int, in app: XCUIApplication) {
         XCTAssertTrue(waitUntil { self.page(in: app) == "Page \(page) of \(count)" }, self.page(in: app))
-    }
-
-    @MainActor
-    func chooseMore(_ entry: String, in app: XCUIApplication) {
-        tap(app.buttons["More"].firstMatch)
-        tap(app.buttons[entry].firstMatch)
     }
 
     @MainActor

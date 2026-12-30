@@ -5,9 +5,8 @@ final class FormUITests: UITestCase {
     @MainActor
     private func openVisitors() -> XCUIApplication {
         let app = launch()
-        open("회의 자료", in: app)
-        open("Visitors.omniform", in: app)
-        XCTAssertTrue(app.staticTexts["Visitors"].firstMatch.waitForExistence(timeout: patience))
+        open("회의 자료", thenOpen: "Visitors.omniform", in: app)
+        XCTAssertTrue(app.staticTexts["Your name, required"].firstMatch.waitForExistence(timeout: patience))
         return app
     }
 
@@ -34,7 +33,9 @@ final class FormUITests: UITestCase {
         tap(app.buttons["New form"].firstMatch)
         type("Sorag", in: app)
         tap(app.buttons["add question"].firstMatch)
-        tap(app.buttons["Choice"].firstMatch)
+        sleep(1)
+        try savePicture("form-kinds")
+        tap("Choice", in: app)
         write("Lunch", into: "question title", in: app)
         write("Fish", into: "option 1", in: app)
         write("Rice", into: "option 2", in: app)

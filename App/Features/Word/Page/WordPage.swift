@@ -189,9 +189,8 @@ extension WordPage: WKNavigationDelegate {
 }
 
 private final class WordWebView: WKWebView {
-    private static let largestZoom = 1.5
-
-    /// The whole width of the paper fits into the view. Nil: the text is as wide as the view.
+    /// The whole width of the paper fits into a narrow view. In a wide one it has its real size, in the middle. Nil:
+    /// the text is as wide as the view.
     var paperWidth: Double? {
         didSet { fitPaper() }
     }
@@ -206,7 +205,7 @@ private final class WordWebView: WKWebView {
 
     private func fitPaper() {
         guard bounds.width > 0 else { return }
-        let zoom = paperWidth.map { min(Self.largestZoom, bounds.width / $0) } ?? 1
+        let zoom = paperWidth.map { min(1, bounds.width / $0) } ?? 1
         if abs(pageZoom - zoom) > 0.001 { pageZoom = zoom }
     }
 }

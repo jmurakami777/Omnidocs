@@ -93,9 +93,11 @@ struct SheetGeometryTests {
         var book = Workbook()
         try change(&book)
         let shown = ShownSheet(await WorkbookEngine(book).state, id: 1)
-        // Each letter is 6 points wide.
-        return SheetCellPlan(area(range), of: shown) { text, _ in Double(text.count) * 6 }
+        return SheetCellPlan(area(range), of: shown, width: Self.width)
     }
+
+    /// Each letter is 6 points wide.
+    private static func width(_ text: String, _: CellLook) -> Double { Double(text.count) * 6 }
 
     @Test func longTextsUseEmptyCells() async throws {
         let plan = try await plan("A1:F3") { book in
@@ -117,6 +119,20 @@ struct SheetGeometryTests {
         }
         let near = try await plan("C1:F3", change), far = try await plan("D1:F3", change)
         #expect(near.pieces.map(\.cell) == [cell("A1")] && far.pieces.isEmpty)
+    }
+
+    @Test func paperHasRoomForLongTexts() async throws {
+        var book = Workbook()
+        // Three columns of 48 points.
+        try book.type("Türkmenistanyň paýtagty", into: cell("B2"), of: 1)
+        let short = ShownSheet(await WorkbookEngine(book).state, id: 1)
+        #expect(try SheetCellPlan.withLongTexts(area("A1:B2"), of: short, width: Self.width) == area("A1:D2"))
+        // Far below, and the cell beside it is full.
+        try book.type("Türkmenistanyň paýtagty Aşgabat", into: cell("C1200"), of: 1)
+        try book.type("1", into: cell("E1200"), of: 1)
+        let long = ShownSheet(await WorkbookEngine(book).state, id: 1)
+        #expect(try SheetCellPlan.withLongTexts(area("A1:C1200"), of: long, width: Self.width) == area("A1:D1200"))
+        #expect(try SheetCellPlan.withLongTexts(area("A1:E1200"), of: long, width: Self.width) == area("A1:E1200"))
     }
 
     @Test func numbersAreNeverCut() async throws {

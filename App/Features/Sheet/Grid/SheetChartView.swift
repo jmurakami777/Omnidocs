@@ -81,8 +81,8 @@ struct SheetChartView: View {
             }
         }
         .chartXScale(domain: names)
-        .chartXAxis { nameAxis }
-        .chartYAxis { valueAxis }
+        .chartXAxis { nameAxis(.bottom) }
+        .chartYAxis { valueAxis(.leading) }
     }
 
     private var bars: some View {
@@ -98,8 +98,8 @@ struct SheetChartView: View {
         }
         // Excel begins at the bottom.
         .chartYScale(domain: Array(names.reversed()))
-        .chartYAxis { nameAxis }
-        .chartXAxis { valueAxis }
+        .chartYAxis { nameAxis(.leading) }
+        .chartXAxis { valueAxis(.bottom) }
     }
 
     private var line: some View {
@@ -112,8 +112,8 @@ struct SheetChartView: View {
             .lineStyle(StrokeStyle(lineWidth: 2 * zoom, lineCap: .round, lineJoin: .round))
         }
         .chartXScale(domain: names)
-        .chartXAxis { nameAxis }
-        .chartYAxis { valueAxis }
+        .chartXAxis { nameAxis(.bottom) }
+        .chartYAxis { valueAxis(.leading) }
     }
 
     private var pie: some View {
@@ -140,8 +140,9 @@ struct SheetChartView: View {
         return stride(from: 0, to: names.count, by: step).map { names[$0] }
     }
 
-    private var nameAxis: some AxisContent {
-        AxisMarks(values: shownNames) { value in
+    /// Where Excel has them. Without a place, iOS puts them on the right.
+    private func nameAxis(_ side: AxisMarkPosition) -> some AxisContent {
+        AxisMarks(position: side, values: shownNames) { value in
             AxisValueLabel {
                 let text = value.as(String.self)?.split(separator: "\u{1F}", omittingEmptySubsequences: false).last
                 Text(text.map(String.init) ?? "").font(.system(size: 10 * zoom)).lineLimit(2)
@@ -149,8 +150,8 @@ struct SheetChartView: View {
         }
     }
 
-    private var valueAxis: some AxisContent {
-        AxisMarks { value in
+    private func valueAxis(_ side: AxisMarkPosition) -> some AxisContent {
+        AxisMarks(position: side) { value in
             AxisGridLine().foregroundStyle(Color(UIColor(rgb: 0xE3E5E1)))
             AxisValueLabel { Text(text(of: value.as(Double.self))).font(.system(size: 10 * zoom)) }
         }

@@ -20,8 +20,7 @@ final class SheetUITests: UITestCase {
     @MainActor
     private func openBudget(_ arguments: [String] = []) -> XCUIApplication {
         let app = launch(arguments)
-        open("Şertnamalar", in: app)
-        open("Budget.xlsx", in: app)
+        open("Şertnamalar", thenOpen: "Budget.xlsx", in: app)
         waitFor("Kagyz", at: "A2", in: app)
         return app
     }
@@ -58,20 +57,6 @@ final class SheetUITests: UITestCase {
     }
 
     @MainActor
-    private func chooseMore(_ entry: String, in app: XCUIApplication) {
-        tap(app.buttons["More"].firstMatch)
-        tap(app.buttons[entry].firstMatch)
-    }
-
-    @MainActor
-    private func reopen(in app: XCUIApplication) {
-        tap(app.buttons["Close"].firstMatch)
-        let button = file("Budget.xlsx", in: app)
-        XCTAssertTrue(waitUntil { button.isHittable }, "The file stayed open")
-        button.tap()
-    }
-
-    @MainActor
     func testCalculatesWhatIsTyped() throws {
         let app = openBudget()
         waitFor("360.00", at: "F2", in: app)
@@ -84,7 +69,7 @@ final class SheetUITests: UITestCase {
         try savePicture("sheet-typed")
         tap(app.buttons["sheet.undo"].firstMatch)
         waitFor("", at: "E8", in: app)
-        reopen(in: app)
+        reopen("Budget.xlsx", in: app)
         waitFor("600.00", at: "F2", in: app)
     }
 

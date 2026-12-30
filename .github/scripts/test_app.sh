@@ -23,6 +23,12 @@ xcrun simctl bootstatus "$DEVICE" -b
 # One test types Korean letters.
 xcrun simctl spawn "$DEVICE" defaults write -g AppleKeyboards -array \
   "en_US@sw=QWERTY;hw=Automatic" "ko_KR@sw=Korean;hw=Automatic"
+# Apple's introduction to its keyboard would cover half of the screen.
+xcrun simctl spawn "$DEVICE" defaults write com.apple.keyboard.preferences \
+  DidShowContinuousPathIntroduction -bool true
+# iOS reads the list of keyboards only when it starts.
+xcrun simctl shutdown "$DEVICE"
+xcrun simctl bootstatus "$DEVICE" -b
 run "$ACTION" "$SUFFIX" "$@" && exit
 grep -q "failed to initialize for UI testing" "$LOG" || exit 1
 

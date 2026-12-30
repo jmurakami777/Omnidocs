@@ -50,7 +50,9 @@ enum SheetPrinter {
 
     nonisolated private static func job(_ shown: ShownSheet) async throws -> Job? {
         let setup = shown.book.printSetup(of: shown.sheet.id)
-        var used = shown.book.printedCells(of: shown.sheet.id)
+        var used = try shown.book.printedCells(of: shown.sheet.id).map {
+            try SheetCellPlan.withLongTexts($0, of: shown, width: SheetText.measure.width)
+        }
         for object in shown.objects {
             let box = object.place.box(columns: shown.columns, rows: shown.rows)
             let last = CellPosition(

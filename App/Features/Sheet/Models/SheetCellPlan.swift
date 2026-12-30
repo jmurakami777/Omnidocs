@@ -250,6 +250,24 @@ struct SheetCellPlan {
     }
 }
 
+extension SheetCellPlan {
+    /// Long texts can reach into columns behind the last cell. On paper they would be cut off there.
+    static func withLongTexts(_ used: CellRange, of shown: ShownSheet, width: @escaping Width) throws -> CellRange {
+        let rowsAtOnce = 500
+        var last = used.columns.upperBound
+        for first in stride(from: used.rows.lowerBound, through: used.rows.upperBound, by: rowsAtOnce) {
+            try Task.checkCancellation()
+            let rows = first...min(first + rowsAtOnce - 1, used.rows.upperBound)
+            let plan = SheetCellPlan(CellRange(rows: rows, columns: used.columns), of: shown, width: width)
+            for piece in plan.pieces where piece.room != piece.box {
+                // The edge itself already belongs to the next column.
+                last = max(last, shown.columns.index(at: piece.room.x + piece.room.width - 0.01))
+            }
+        }
+        return CellRange(rows: used.rows, columns: used.columns.lowerBound...last)
+    }
+}
+
 extension CellValue {
     var isText: Bool { if case .text = self { true } else { false } }
 }

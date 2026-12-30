@@ -52,10 +52,7 @@ struct WordPageTests {
             guard let folder = WordPageTests.samples else { return }
             // Pictures need a moment.
             try await Task.sleep(for: .seconds(1))
-            let view = page.view
-            let image = UIGraphicsImageRenderer(bounds: view.bounds).image { _ in
-                view.drawHierarchy(in: view.bounds, afterScreenUpdates: true)
-            }
+            let image = try await page.view.takeSnapshot(configuration: nil)
             try image.pngData()?.write(to: folder.appending(path: "screen-\(name).png"))
         }
     }
@@ -141,7 +138,8 @@ struct WordPageTests {
         let left = try await page.view.callAsyncJavaScript(
             "return document.querySelector('.ProseMirror').getBoundingClientRect().left", contentWorld: .page
         )
-        #expect(left as? Double == 16)
+        // WebKit rounds to the points of the screen.
+        #expect(abs((left as? Double ?? 0) - 16) < 0.1)
         try await stage.picture("word-paper")
         page.view.overrideUserInterfaceStyle = .dark
         try await stage.picture("word-paper-dark")

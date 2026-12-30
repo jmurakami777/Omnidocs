@@ -59,7 +59,9 @@ struct FormQuestionsView: View {
                 Button(kind.title, systemImage: kind.symbol) { add(kind) }
             }
         } label: {
-            Label("Add a question", systemImage: "plus").frame(minHeight: 44)
+            Label("Add a question", systemImage: "plus")
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(.rect)
         }
         .disabled(model.form.questions.count >= FormsCore.Form.mostQuestions)
         .accessibilityIdentifier("add question")
