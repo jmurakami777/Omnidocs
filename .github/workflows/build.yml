@@ -82,7 +82,7 @@ jobs:
           cp "$LOG" results/
           if [ "${{ matrix.name }}" = PDFEngine ]; then cp samples/*.pdf samples/*.png results/ || true; fi
           # These are for a look with the programs of Microsoft.
-          if [ "${{ matrix.name }}" = OfficeEngine ]; then cp samples/* results/ || true; fi
+          case "${{ matrix.name }}" in OfficeEngine | App) cp samples/* results/ || true ;; esac
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:

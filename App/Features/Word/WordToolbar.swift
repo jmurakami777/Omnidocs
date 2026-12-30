@@ -16,8 +16,10 @@ struct WordToolbar: ToolbarContent {
             ToolbarItemGroup(placement: .primaryAction) {
                 Button("Undo", systemImage: "arrow.uturn.backward") { run(.undo) }
                     .disabled(!model.selection.canUndo)
+                    .accessibilityIdentifier("word.undo")
                 Button("Redo", systemImage: "arrow.uturn.forward") { run(.redo) }
                     .disabled(!model.selection.canRedo)
+                    .accessibilityIdentifier("word.redo")
                 if width == .regular {
                     Button("Search", systemImage: "magnifyingglass") { display.isSearching.toggle() }
                     if model.story == .body {

@@ -14,7 +14,15 @@ final class WordUITests: UITestCase {
     @MainActor
     private func open(_ name: String, showing words: String, in app: XCUIApplication) {
         open(name, in: app)
-        XCTAssertTrue(waitUntil { self.text(in: app).exists && self.words(in: app).contains(words) }, "No text")
+        waitForText(words, in: app)
+    }
+
+    /// Shows how iOS describes the page when the text is not where the tests look for it.
+    @MainActor
+    private func waitForText(_ words: String, in app: XCUIApplication) {
+        let isThere = waitUntil { self.text(in: app).exists && self.words(in: app).contains(words) }
+        if !isThere { print("AUDIT: no \(words) in \(app.debugDescription)") }
+        XCTAssertTrue(isThere, "\(words) is not in the text")
     }
 
     @MainActor
@@ -31,7 +39,7 @@ final class WordUITests: UITestCase {
         let button = file(name, in: app)
         XCTAssertTrue(waitUntil { button.isHittable }, "The file stayed open")
         button.tap()
-        XCTAssertTrue(waitUntil { self.words(in: app).contains(words) }, "Not saved: \(self.words(in: app))")
+        waitForText(words, in: app)
     }
 
     @MainActor
@@ -57,16 +65,17 @@ final class WordUITests: UITestCase {
         sleep(1)
         try savePicture("word-keyboard")
         app.typeText("Türkmenistan Привет ")
-        XCTAssertTrue(waitUntil { self.words(in: app).contains("Türkmenistan Привет") }, "Nothing was written")
-        tap(app.buttons["Bold"].firstMatch)
+        waitForText("Türkmenistan Привет", in: app)
+        tap(app.buttons["format.bold"].firstMatch)
         app.typeText("strong")
         tap(app.buttons["Marker"].firstMatch)
         tap(app.buttons["Green"].firstMatch)
         app.typeText("marked")
         sleep(1)
         try savePicture("word-colours")
-        XCTAssertTrue(waitUntil { self.words(in: app).contains("strongmarked") }, "The keyboard is gone")
-        tap(app.buttons["Undo"].firstMatch)
+        waitForText("strongmarked", in: app)
+        tap(app.buttons["word.undo"].firstMatch)
+        XCTAssertTrue(waitUntil { !self.words(in: app).contains("strongmarked") }, "Nothing was undone")
         tap(app.buttons["Hide the keyboard"].firstMatch)
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: patience))
         reopen("Report.docx", showing: "Türkmenistan Привет", in: app)
@@ -76,14 +85,14 @@ final class WordUITests: UITestCase {
     func testInsertsATable() throws {
         let app = openReport()
         touch("The second point", in: app)
-        tap(app.buttons["Insert"].firstMatch)
+        tap(app.buttons["format.insert"].firstMatch)
         tap(app.buttons["Table"].firstMatch)
         XCTAssertTrue(app.navigationBars["New table"].waitForExistence(timeout: patience))
         sleep(1)
         try savePicture("word-new-table")
         tap(app.navigationBars["New table"].buttons["Insert"])
         // The cursor is in the first cell.
-        let menu = app.buttons["Table"].firstMatch
+        let menu = app.buttons["place.table"].firstMatch
         XCTAssertTrue(menu.waitForExistence(timeout: patience), "The table is missing")
         sleep(1)
         try savePicture("word-table")
@@ -125,7 +134,7 @@ final class WordUITests: UITestCase {
         try savePicture("word-comments")
         tap(app.buttons["Done"].firstMatch)
         touch("The first point", in: app)
-        tap(app.buttons["Insert"].firstMatch)
+        tap(app.buttons["format.insert"].firstMatch)
         tap(app.buttons["Comment"].firstMatch)
         let entry = app.descendants(matching: .any)["words"].firstMatch
         XCTAssertTrue(waitUntil { self.hasKeyboard(entry) })
@@ -171,16 +180,15 @@ final class WordUITests: UITestCase {
     /// Korean letters are put together out of several keys, which is hard for every editor in a web page.
     @MainActor
     func testTypesKorean() throws {
-        let app = openReport([
-            "-AppleKeyboards", "(\"en_US@sw=QWERTY;hw=Automatic\", \"ko_KR@sw=Korean;hw=Automatic\")",
-        ])
+        let app = openReport()
         touch("The first point", in: app)
+        // The script test_app.sh has added the Korean keyboard to the simulator.
         let next = app.buttons["Next keyboard"].firstMatch
-        if next.waitForExistence(timeout: 10) { next.tap() }
-        sleep(1)
+        if !next.waitForExistence(timeout: 10) { print("AUDIT: no second keyboard in \(app.debugDescription)") }
         try savePicture("word-korean-keyboard")
+        tap(next)
         for key in ["ㅎ", "ㅏ", "ㄴ", "ㄱ", "ㅜ", "ㄱ"] { tap(app.keys[key].firstMatch) }
-        XCTAssertTrue(waitUntil { self.words(in: app).contains("한국") }, self.words(in: app))
+        waitForText("한국", in: app)
         try savePicture("word-korean")
         app.keys["delete"].firstMatch.tap()
         XCTAssertTrue(waitUntil { self.words(in: app).contains("한구") && !self.words(in: app).contains("한국") })

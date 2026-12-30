@@ -45,6 +45,7 @@ struct WordPlaceMenus: View {
                 Button("Delete the table", systemImage: "trash", role: .destructive) { run(.deleteTable) }
             }
         }
+        .accessibilityIdentifier("place.table")
     }
 
     private func pictureMenu(_ picture: WordSelection.Picture) -> some View {

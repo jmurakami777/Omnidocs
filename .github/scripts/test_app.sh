@@ -20,6 +20,9 @@ run() { # <action> <suffix> <options>
 
 .github/scripts/watch_app.sh "$LOG" "$OUT" "${SUFFIX:--iphone}" &
 xcrun simctl bootstatus "$DEVICE" -b
+# One test types Korean letters.
+xcrun simctl spawn "$DEVICE" defaults write -g AppleKeyboards -array \
+  "en_US@sw=QWERTY;hw=Automatic" "ko_KR@sw=Korean;hw=Automatic"
 run "$ACTION" "$SUFFIX" "$@" && exit
 grep -q "failed to initialize for UI testing" "$LOG" || exit 1
 

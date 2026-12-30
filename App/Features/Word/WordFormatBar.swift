@@ -84,6 +84,7 @@ struct WordFormatBar: View {
             }
             Button("Page number", systemImage: "number.square") { run(.pageNumber) }
         }
+        .accessibilityIdentifier("format.insert")
     }
 
     // MARK: Text
@@ -158,6 +159,8 @@ struct WordToggle: View {
         Button(title, systemImage: symbol, action: action)
             .background(isOn ? Color.accentColor.opacity(0.18) : .clear, in: .rect(cornerRadius: 8))
             .accessibilityAddTraits(isOn ? .isSelected : [])
+            // iOS can have buttons with the same names above its keyboard.
+            .accessibilityIdentifier("format." + title.lowercased())
     }
 }
 
