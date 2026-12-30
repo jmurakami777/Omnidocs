@@ -76,6 +76,12 @@ class UITestCase: XCTestCase {
             open(folder, in: app)
         }
         open(name, in: app)
+        // The same can happen here. A file that opens covers the list.
+        sleep(3)
+        if file(name, in: app).exists, file(name, in: app).isHittable, !app.buttons["Close"].firstMatch.exists {
+            print("AUDIT: \(name) needed a second touch")
+            open(name, in: app)
+        }
     }
 
     /// The last line on the screen lies under the edge where iOS wants the touches for itself.

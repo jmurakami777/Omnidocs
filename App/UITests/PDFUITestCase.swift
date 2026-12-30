@@ -6,11 +6,19 @@ class PDFUITestCase: UITestCase {
     /// of one long text, and leaves out the views that lie over them.
     @MainActor
     func place(_ x: Double, _ y: Double, in app: XCUIApplication) -> XCUICoordinate {
-        let paper = app.descendants(matching: .any)["pages"].firstMatch.textViews.firstMatch.otherElements.firstMatch
-        if !paper.waitForExistence(timeout: 10) { print("AUDIT: no paper in \(app.debugDescription)") }
+        let text = app.descendants(matching: .any)["pages"].firstMatch.textViews.firstMatch
+        let paper = text.otherElements.firstMatch
+        let isDescribed = paper.waitForExistence(timeout: 10)
+        XCTAssertTrue(text.exists, "No pages")
+        // Now and then PDFKit describes the text, but not its pages. The first one begins where the text begins.
+        func frame() -> CGRect {
+            if isDescribed { return paper.frame }
+            let all = text.frame
+            return CGRect(x: all.minX, y: all.minY, width: all.width, height: all.width * 842 / 595)
+        }
         // On an iPad only the upper part of a page is on the screen. The lower bar covers 100 points.
         for _ in 0..<4 {
-            let height = paper.frame.minY + paper.frame.height * y / 842
+            let height = frame().minY + frame().height * y / 842
             let isTooLow = height > app.frame.height - 100
             guard isTooLow || height < 90 else { break }
             // Beside the text and the fields.
@@ -19,7 +27,10 @@ class PDFUITestCase: UITestCase {
             (isTooLow ? low : high).press(forDuration: 0.05, thenDragTo: isTooLow ? high : low)
             sleep(1)
         }
-        return paper.coordinate(withNormalizedOffset: CGVector(dx: x / 595, dy: y / 842))
+        let place = frame()
+        return app.coordinate(withNormalizedOffset: .zero).withOffset(
+            CGVector(dx: place.minX + place.width * x / 595, dy: place.minY + place.height * y / 842)
+        )
     }
 
     @MainActor

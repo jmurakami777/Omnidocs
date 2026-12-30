@@ -43,6 +43,8 @@ final class PDFWorkUITests: PDFUITestCase {
         sleep(2)
         try savePicture("pdf-form")
 
+        // The signature can still be moved. That ends first.
+        tap(app.buttons["Done"].firstMatch)
         reopen("Application.pdf", in: app)
         waitForPage(1, of: 1, in: app)
         place(300, 132, in: app).tap()
