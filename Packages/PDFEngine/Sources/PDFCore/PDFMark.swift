@@ -115,6 +115,11 @@ extension PDFMark {
         }
     }
 
+    /// Whether this is only a wish: what lies under it is going to be removed.
+    public var isCover: Bool {
+        if case .cover = content { true } else { false }
+    }
+
     /// The words of a note, a text or a stamp.
     public var text: String? {
         switch content {
@@ -162,13 +167,17 @@ extension PDFMark {
         return PDFMark(page: self.page, content: content, area: moved, color: color, lineWidth: lineWidth, turn: turn)
     }
 
+    /// The same mark after its page got another number.
+    public func with(page: PDFPageID) -> PDFMark { copy(page: page) }
+
     func with(content: Content, area: PDFArea) -> PDFMark { copy(content: content, area: area) }
 
     private func copy(
-        content: Content? = nil, area: PDFArea? = nil, color: PDFColor? = nil, lineWidth: Double? = nil
+        page: PDFPageID? = nil, content: Content? = nil, area: PDFArea? = nil, color: PDFColor? = nil,
+        lineWidth: Double? = nil
     ) -> PDFMark {
         PDFMark(
-            id: id, page: page, content: content ?? self.content, area: area ?? self.area,
+            id: id, page: page ?? self.page, content: content ?? self.content, area: area ?? self.area,
             color: color ?? self.color, lineWidth: lineWidth ?? self.lineWidth, turn: turn, origin: origin,
             hasLook: hasLook
         )
@@ -194,15 +203,21 @@ extension PDFMark {
     }
 
     /// The same drawing somewhere else, such as a stored signature.
+    /// - Parameter turn: that of the page, so that the drawing stands upright.
     public static func drawing(
         _ strokes: [PDFStroke], ratio: Double, width: Double, around center: PDFPoint, on page: PDFPageID,
-        color: PDFColor
+        turn: Int = 0, color: PDFColor
     ) -> PDFMark {
-        let height = width / max(ratio, 0.05)
+        let area = PDFArea(center: center, width: width, height: width / max(ratio, 0.05), turn: turn)
+        let turned = strokes.map { stroke in
+            PDFStroke(
+                points: stroke.points.map { area.part(of: area.point(at: $0, turn: turn)) },
+                width: stroke.width * width / area.width
+            )
+        }
         return PDFMark(
-            page: page, content: .drawing(strokes),
-            area: PDFArea(x: center.x - width / 2, y: center.y - height / 2, width: width, height: height),
-            color: color, lineWidth: (strokes.first?.width ?? 0) * width
+            page: page, content: .drawing(turn == 0 ? strokes : turned), area: area, color: color,
+            lineWidth: (strokes.first?.width ?? 0) * width, turn: turn
         )
     }
 

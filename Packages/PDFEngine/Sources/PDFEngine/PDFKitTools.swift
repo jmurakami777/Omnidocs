@@ -80,7 +80,8 @@ actor PDFWorker: PDFDrawing {
 
     private func open() throws { pages = try source.open() }
 
-    func document() throws -> sending PDFDocument { try source.open() }
+    /// Not on the thread of the worker, so that nothing of it is connected with the worker.
+    nonisolated func document() async throws -> sending PDFDocument { try source.open() }
 
     func info() -> PDFInfo {
         let permissions = if case .copy(_, let permissions) = source { permissions } else { pages.permissions }

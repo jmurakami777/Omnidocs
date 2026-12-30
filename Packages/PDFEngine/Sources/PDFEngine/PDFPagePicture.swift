@@ -61,7 +61,7 @@ extension PDFPage {
     /// The text of the page with the place of every word.
     private func wordsOnPage() -> [(text: String, area: PDFArea)] {
         let text = (string ?? "") as NSString
-        var words: [(String, PDFArea)] = [], start = 0
+        var words: [(text: String, area: PDFArea)] = [], start = 0
         while start < text.length {
             let rest = NSRange(location: start, length: text.length - start)
             let gap = text.rangeOfCharacter(from: .whitespacesAndNewlines, range: rest)

@@ -77,7 +77,8 @@ struct PDFTextsTests {
         let losses = try await changer.write(Self.covering(file), to: target) { _ in }
         #expect(losses == [.tags, .xfa])
         let text = try String(decoding: Data(contentsOf: target), as: UTF8.self)
-        #expect(!text.contains("Secret") && text.contains("On both pages"))
+        // The contents are packed, so `check_pdf.sh` looks into them. Here only the names of the parts are visible.
+        #expect(!text.contains("Secret") && !text.contains("/X1") && text.contains("/X2"))
         #expect(try await changer.sideTexts(of: target, password: nil).isEmpty)
         #expect(try await changer.contents(of: target, password: nil).form.fields.isEmpty)
     }

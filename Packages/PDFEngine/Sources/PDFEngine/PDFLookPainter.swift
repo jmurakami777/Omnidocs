@@ -9,8 +9,8 @@ public struct PDFLookPainter: PDFLookDrawing {
 
     public func pages(with looks: [PDFLook]) throws -> Data {
         let data = NSMutableData()
-        guard let consumer = CGDataConsumer(data: data), let context = CGContext(consumer: consumer, mediaBox: nil, nil)
-        else { throw PDFError.tooMuchMemory }
+        guard let consumer = CGDataConsumer(data: data as CFMutableData),
+              let context = CGContext(consumer: consumer, mediaBox: nil, nil) else { throw PDFError.tooMuchMemory }
         for look in looks {
             autoreleasepool {
                 let area = look.area

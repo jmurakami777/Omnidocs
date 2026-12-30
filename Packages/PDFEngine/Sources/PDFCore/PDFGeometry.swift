@@ -159,9 +159,9 @@ extension PDFArea {
 
     /// The other corners follow from the center and the size.
     public init(center: PDFPoint, width: Double, height: Double, turn: Int = 0) {
-        let isSideways = turn % 180 != 0
-        let width = isSideways ? height : width, height = isSideways ? width : height
-        self.init(x: center.x - width / 2, y: center.y - height / 2, width: width, height: height)
+        // Lying on its side, the width is the height.
+        let size = PDFArea(x: 0, y: 0, width: width, height: height).size(turn: turn)
+        self.init(x: center.x - size.width / 2, y: center.y - size.height / 2, width: size.width, height: size.height)
     }
 }
 
