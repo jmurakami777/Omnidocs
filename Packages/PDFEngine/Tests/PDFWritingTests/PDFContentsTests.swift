@@ -10,7 +10,7 @@ struct PDFContentsTests {
     }
 
     @Test func findsPagesAndMarks() async throws {
-        let contents = try await PDFChanger().contents(of: Self.sample("rich"), password: nil)
+        let contents = try await PDFChanger(drawing: PlainDrawing()).contents(of: Self.sample("rich"), password: nil)
         #expect(contents.pages.map(\.turn) == [0, 0, 90])
         #expect(contents.pages.first?.area == PDFArea(x: 0, y: 0, width: 595, height: 842))
         #expect(!contents.isSigned && !contents.hasXFA && !contents.needsLooks)
@@ -26,7 +26,7 @@ struct PDFContentsTests {
     }
 
     @Test func readsTheFieldsOfAForm() async throws {
-        let form = try await PDFChanger().contents(of: Self.sample("rich"), password: nil).form
+        let form = try await PDFChanger(drawing: PlainDrawing()).contents(of: Self.sample("rich"), password: nil).form
         #expect(form.fields.map(\.name) == ["name", "agree", "size", "country", "topics", "date", "signature"])
         let fields = Dictionary(uniqueKeysWithValues: form.fields.map { ($0.name, $0) })
 
@@ -55,7 +55,7 @@ struct PDFContentsTests {
         ], canType: false))
         #expect(fields["date"]?.kind == .date(format: "dd.mm.yyyy"))
         #expect(fields["signature"]?.kind == .signature)
-        #expect(form.fields.allSatisfy(\.value.isEmpty))
+        #expect(form.fields.allSatisfy { $0.value.isEmpty })
     }
 
     @Test func understandsTheFormatsOfAcrobat() {

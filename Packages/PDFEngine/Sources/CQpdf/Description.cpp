@@ -16,8 +16,6 @@ using namespace omni;
 
 namespace {
 
-using Object = QPDFObjectHandle;
-
 /// Only short scripts are formats of a field.
 constexpr size_t longestScript = 4000;
 
@@ -94,11 +92,10 @@ JSON text(const Object &value) { return JSON::makeString(cleaned(content(value))
 bool isSpecial(const Object &mark, const std::string &kind) {
     const auto style = lookup(mark.getKey("/BS"), "/S");
     const auto border = items(mark.getKey("/Border"));
-    double turn = 0;
     return (style.isName() && !style.isNameAndEquals("/S")) || (border.size() > 3 && !items(border[3]).empty())
         || lookup(mark.getKey("/BE"), "/S").isNameAndEquals("/C")
         || (kind != "/Line" && !items(mark.getKey("/IC")).empty())
-        || mark.hasKey("/CL") || (mark.getKey("/Rotate").getValueAsNumber(turn) && turn != 0);
+        || mark.hasKey("/CL");
 }
 
 void describeWidth(Entry &entry, const Object &mark) {
@@ -120,6 +117,7 @@ JSON describeMark(Object mark, int index, const std::string &kind) {
     entry.text("subject", mark.getKey("/Subj"));
     entry.numbers("color", mark.getKey("/C"));
     entry.number("opacity", mark.getKey("/CA"));
+    entry.number("turn", mark.getKey("/Rotate"));
     entry.text("look", mark.getKey("/DA"));
     entry.numbers("quads", mark.getKey("/QuadPoints"));
     entry.numbers("line", mark.getKey("/L"));

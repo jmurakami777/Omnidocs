@@ -61,6 +61,9 @@ public struct PDFMark: Identifiable, Hashable, Sendable {
     public let color: PDFColor
     /// In the units of the page. Without meaning for text, notes and stamps.
     public let lineWidth: Double
+    /// How far a text or a stamp is turned against the clock, so that it stands upright on a turned page: 0, 90,
+    /// 180 or 270 degrees.
+    public let turn: Int
     public let origin: Origin?
     /// Whether the file has a picture of it, which readers show.
     public let hasLook: Bool
@@ -70,7 +73,7 @@ public struct PDFMark: Identifiable, Hashable, Sendable {
 
     public init(
         id: UUID = UUID(), page: PDFPageID, content: Content, area: PDFArea, color: PDFColor, lineWidth: Double = 1,
-        origin: Origin? = nil, hasLook: Bool = false
+        turn: Int = 0, origin: Origin? = nil, hasLook: Bool = false
     ) {
         self.id = id
         self.page = page
@@ -78,6 +81,7 @@ public struct PDFMark: Identifiable, Hashable, Sendable {
         self.area = area
         self.color = color
         self.lineWidth = lineWidth
+        self.turn = turn
         self.origin = origin
         self.hasLook = hasLook
     }
@@ -159,7 +163,7 @@ extension PDFMark {
     public func duplicate(inside page: PDFArea) -> PDFMark {
         PDFMark(
             page: self.page, content: content, area: area.moved(x: 14, y: -14).moved(inside: page), color: color,
-            lineWidth: lineWidth
+            lineWidth: lineWidth, turn: turn
         )
     }
 
@@ -168,7 +172,8 @@ extension PDFMark {
     ) -> PDFMark {
         PDFMark(
             id: id, page: page, content: content ?? self.content, area: area ?? self.area,
-            color: color ?? self.color, lineWidth: lineWidth ?? self.lineWidth, origin: origin, hasLook: hasLook
+            color: color ?? self.color, lineWidth: lineWidth ?? self.lineWidth, turn: turn, origin: origin,
+            hasLook: hasLook
         )
     }
 }

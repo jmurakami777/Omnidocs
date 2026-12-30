@@ -79,9 +79,9 @@ enum QpdfCall {
     }
 
     /// Removes the new file when it is not what it should be.
-    static func prove(_ target: URL, _ isRight: () throws -> Bool) throws {
+    static func prove(_ target: URL, else error: PDFError = .notProtected, _ isRight: () throws -> Bool) throws {
         do {
-            guard try isRight() else { throw PDFError.notProtected }
+            guard try isRight() else { throw error }
         } catch {
             try? FileManager.default.removeItem(at: target)
             throw error

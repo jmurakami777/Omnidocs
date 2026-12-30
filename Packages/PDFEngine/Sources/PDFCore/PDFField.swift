@@ -75,7 +75,8 @@ public struct PDFField: Identifiable, Hashable, Sendable {
         case number(PDFNumberFormat)
         case checkbox(on: String)
         case radio([Option])
-        case list([Option], canType: Bool, takesSeveral: Bool = false)
+        /// Either all lines at once, or one line that opens a menu.
+        case list([Option], canType: Bool, takesSeveral: Bool = false, isListBox: Bool = false)
         /// For a signature with a certificate. OmniDocs shows it, but cannot sign.
         case signature
         /// Starts something that OmniDocs does not run.
@@ -137,7 +138,7 @@ public struct PDFField: Identifiable, Hashable, Sendable {
             return "Enter a date like \(PDFDateFormat(format).example)."
         case .number where PDFNumberFormat.number(from: value.text) == nil:
             return "Enter a number."
-        case .list(let options, canType: false, _) where !options.contains { $0.value == value.text }:
+        case .list(let options, canType: false, _, _) where !options.contains { $0.value == value.text }:
             return "Choose a line of the list."
         case .radio(let options) where !options.contains { $0.value == value.text }:
             return "Choose one of the buttons."

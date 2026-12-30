@@ -26,7 +26,8 @@ indirect enum PDFValue: Hashable, Sendable {
         case .bool(let value): value ? "true" : "false"
         case .array(let values): "[" + values.map(\.syntax).joined(separator: " ") + "]"
         case .dictionary(let entries):
-            "<<" + entries.sorted { $0.key < $1.key }.map { "/\($0.key) \($0.value.syntax)" }.joined(separator: " ") + ">>"
+            "<<" + entries.sorted { $0.key < $1.key }
+                .map { "/\($0.key) \($0.value.syntax)" }.joined(separator: " ") + ">>"
         }
     }
 

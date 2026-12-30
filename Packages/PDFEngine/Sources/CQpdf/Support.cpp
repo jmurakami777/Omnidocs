@@ -34,7 +34,7 @@ void nameKeyLength(QPDF &pdf) {
     auto entries = pdf.getTrailer().getKey("/Encrypt");
     if (!entries.isDictionary()) return;
     const auto length = static_cast<long long>(pdf.getEncryptionKey().size()) * 8;
-    entries.replaceKey("/Length", QPDFObjectHandle::newInteger(length));
+    entries.replaceKey("/Length", Object::newInteger(length));
 }
 
 std::string cleaned(const std::string &text) {
@@ -43,24 +43,24 @@ std::string cleaned(const std::string &text) {
     return !isLong || isUTF8 ? text : QUtil::pdf_doc_to_utf8(text);
 }
 
-QPDFObjectHandle lookup(const QPDFObjectHandle &dictionary, const char *key) {
-    return dictionary.isDictionary() ? dictionary.getKey(key) : QPDFObjectHandle::newNull();
+Object lookup(const Object &dictionary, const char *key) {
+    return dictionary.isDictionary() ? dictionary.getKey(key) : Object::newNull();
 }
 
-std::vector<QPDFObjectHandle> items(const QPDFObjectHandle &array) {
-    return array.isArray() ? array.getArrayAsVector() : std::vector<QPDFObjectHandle>();
+std::vector<Object> items(const Object &array) {
+    return array.isArray() ? array.getArrayAsVector() : std::vector<Object>();
 }
 
-std::string plain(const QPDFObjectHandle &name) {
-    return name.isName() ? QPDFObjectHandle::newName(name.getName()).unparse().substr(1) : "";
+std::string plain(const Object &name) {
+    return name.isName() ? Object::newName(name.getName()).unparse().substr(1) : "";
 }
 
-QPDFObjectHandle::Rectangle visibleArea(QPDFPageObjectHelper page) {
+Object::Rectangle visibleArea(QPDFPageObjectHelper page) {
     auto whole = page.getMediaBox().getArrayAsRectangle();
     // American letter paper, as other readers do it for a page without a size.
     if (whole.urx <= whole.llx || whole.ury <= whole.lly) whole = {0, 0, 612, 792};
     const auto part = page.getCropBox().getArrayAsRectangle();
-    const QPDFObjectHandle::Rectangle visible(
+    const Object::Rectangle visible(
         std::max(whole.llx, part.llx), std::max(whole.lly, part.lly),
         std::min(whole.urx, part.urx), std::min(whole.ury, part.ury)
     );

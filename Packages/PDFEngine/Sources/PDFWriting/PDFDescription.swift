@@ -20,7 +20,7 @@ struct PDFDescription {
         let area: [Double]
         let text, subject, look, start, end: String?
         let color, quads, line: [Double]?
-        let flags, opacity, width: Double?
+        let flags, opacity, width, turn: Double?
         let strokes: [[Double]]?
         let isReply, isSpecial, hasLook: Bool?
     }
@@ -107,11 +107,16 @@ extension PDFDescription.Mark {
         guard isReply != true, flags & Flag.untouchable == 0 else { return nil }
         let text = PDFTextStyle(operators: look ?? "")
         let color = kind == "FreeText" ? text.color : PDFColor(components: self.color ?? [])
-        let area = PDFArea(corners: area), page = PDFPageID(page)
+        let page = PDFPageID(page), turn = Int(exactly: (turn ?? 0).rounded()) ?? 0
+        // A line is exactly between its ends. Its area in the file has some room around it.
+        let ends = kind == "Line" ? PDFArea(around: Self.points(line ?? [])) : nil
+        let area = ends ?? PDFArea(corners: area)
+        let isOther = isSpecial == true || turn % 90 != 0
         return PDFMark(
-            page: page, content: isSpecial == true ? .other(kind) : content(in: area, style: text), area: area,
+            page: page, content: isOther ? .other(kind) : content(in: area, style: text), area: area,
             color: (color ?? .black).with(opacity: min(max(opacity ?? 1, 0), 1)), lineWidth: max(width ?? 1, 0),
-            origin: PDFMark.Origin(page: page, index: index), hasLook: hasLook ?? false
+            turn: (turn % 360 + 360) % 360, origin: PDFMark.Origin(page: page, index: index),
+            hasLook: hasLook ?? false
         )
     }
 
@@ -196,7 +201,7 @@ extension PDFDescription {
             let isCombo = flags & Flag.combo != 0
             return .list(
                 lines, canType: isCombo && flags & Flag.editable != 0,
-                takesSeveral: !isCombo && flags & Flag.several != 0
+                takesSeveral: !isCombo && flags & Flag.several != 0, isListBox: !isCombo
             )
         case "Btn" where flags & Flag.button == 0:
             let states = parts.flatMap(\.places).compactMap(\.on)
@@ -225,7 +230,7 @@ extension PDFDescription {
         case .checkbox, .radio:
             let state = given?.state ?? parts.flatMap(\.places).compactMap(\.state).first { $0 != "Off" }
             return .choice(state == "Off" ? nil : state)
-        case .list(let options, _, _):
+        case .list(let options, _, _, _):
             let values = given?.values ?? given?.value.map { [$0] } ?? []
             // Some apps store the words that people read instead of the value.
             return .choices(values.map { value in

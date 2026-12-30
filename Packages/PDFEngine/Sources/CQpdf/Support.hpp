@@ -22,6 +22,8 @@
 
 namespace omni {
 
+using Object = QPDFObjectHandle;
+
 /// Thrown out of the writer when the user has cancelled.
 struct Stopped {};
 
@@ -52,16 +54,16 @@ void nameKeyLength(QPDF &pdf);
 std::string cleaned(const std::string &text);
 
 /// An entry of a dictionary, or null when there is none. The functions of qpdf for this throw in some cases.
-QPDFObjectHandle lookup(const QPDFObjectHandle &dictionary, const char *key);
+Object lookup(const Object &dictionary, const char *key);
 
 /// What an array contains. Nothing when it is no array.
-std::vector<QPDFObjectHandle> items(const QPDFObjectHandle &array);
+std::vector<Object> items(const Object &array);
 
 /// A name without its slash, in plain letters. Everything else is written as a number, such as "#20" for a space.
-std::string plain(const QPDFObjectHandle &name);
+std::string plain(const Object &name);
 
 /// What readers show of a page, before it is turned.
-QPDFObjectHandle::Rectangle visibleArea(QPDFPageObjectHelper page);
+Object::Rectangle visibleArea(QPDFPageObjectHelper page);
 
 /// How far a page is turned clockwise: 0, 90, 180 or 270 degrees.
 int turn(QPDFPageObjectHelper page);
