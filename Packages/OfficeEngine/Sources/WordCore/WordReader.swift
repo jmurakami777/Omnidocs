@@ -124,7 +124,7 @@ struct WordReader {
         let source = sources.add(element), first = sources.blocks.count, isInner = isInTable
         isInTable = true
         defer { isInTable = isInner }
-        let widths = element.first("w:tblGrid")?.all("w:gridCol").map { Self.points($0["w:w"]) } ?? []
+        let widths = element.first("w:tblGrid")?.all("w:gridCol").map { WordLength.points($0["w:w"]) ?? 0 } ?? []
         let look = styles.look(ofTable: element.first("w:tblPr"))
         var rows: [WordRow] = [], grid = TableGrid()
         for row in element.all("w:tr") {
@@ -182,8 +182,6 @@ struct WordReader {
     private static func gap(_ name: String, in row: XMLElement) -> Int {
         min(max(0, row.at("w:trPr", name)?["w:val"].flatMap(Int.init) ?? 0), 62)
     }
-
-    private static func points(_ twips: String?) -> Double { (twips.flatMap(Double.init) ?? 0) / 20 }
 }
 
 extension WordCell {

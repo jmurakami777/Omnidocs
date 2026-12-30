@@ -28,7 +28,7 @@ public struct WordSection: Equatable, Sendable {
     init(_ setup: XMLElement?) {
         guard let setup else { return }
         func points(_ element: XMLElement?, _ name: String) -> Double? {
-            element?[name].flatMap(Double.init).map { $0 / 20 }
+            WordLength.points(element?[name])
         }
         let size = setup.first("w:pgSz"), edges = setup.first("w:pgMar")
         width = min(max(points(size, "w:w") ?? width, 72), 1584)

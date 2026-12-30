@@ -68,11 +68,13 @@ extension WordFile {
             write(surroundings.numbering.xml, "numbering", WordNumbering.type, to: &package, &relationships)
         }
         try addStyles(usedIn: texts, to: &package, &relationships)
-        if root != body.root { package.set(root, for: body.part) }
+        if root != body.root { package.set(inOwnWords(root), for: body.part) }
         if relationships != body.relationships { package.set(relationships, of: body.part) }
         try setDate(edits, in: &package)
         return package
     }
+
+    private func inOwnWords(_ xml: XMLElement) -> XMLElement { isStrict ? xml.inStrictWords : xml }
 
     // MARK: Texts
 
@@ -85,7 +87,7 @@ extension WordFile {
         surroundings.numbering = result.numbering
         surroundings.pictures = result.pictures
         if story.part != body.part {
-            if result.root != story.root { package.set(result.root, for: story.part) }
+            if result.root != story.root { package.set(inOwnWords(result.root), for: story.part) }
             if result.relationships != story.relationships {
                 package.set(result.relationships, of: story.part)
             }
@@ -110,7 +112,7 @@ extension WordFile {
         surroundings.numbering = result.numbering
         surroundings.pictures = result.pictures
         let type = "application/vnd.openxmlformats-officedocument.wordprocessingml.\(place)+xml"
-        package.set(result.root, for: part, type: type)
+        package.set(inOwnWords(result.root), for: part, type: type)
         if !result.relationships.all.isEmpty { package.set(result.relationships, of: part) }
         let reference = XMLElement("w:\(place)Reference", [
             "w:type": margin.kind.pages.rawValue, "r:id": relationships.add(place, to: part),
@@ -133,11 +135,11 @@ extension WordFile {
         _ relationships: inout Relationships
     ) {
         if let part = relationships.first(kind)?.part {
-            package.set(xml, for: part, type: package.contains(part) ? nil : type)
+            package.set(inOwnWords(xml), for: part, type: package.contains(part) ? nil : type)
             return
         }
         let part = PartName("/word/\(kind).xml")
-        package.set(xml, for: part, type: type)
+        package.set(inOwnWords(xml), for: part, type: type)
         _ = relationships.add(kind, to: part)
     }
 

@@ -32,7 +32,7 @@ extension WordWriter {
         let rows = slots(of: table)
         let count = rows.joined().map(\.columns.upperBound).max() ?? 1
         let grid = TableWidths(
-            original?.first("w:tblGrid")?.all("w:gridCol").map { ($0["w:w"].flatMap(Double.init) ?? 0) / 20 } ?? [],
+            original?.first("w:tblGrid")?.all("w:gridCol").map { WordLength.points($0["w:w"]) ?? 0 } ?? [],
             count: count, textWidth: textWidth,
             known: rows.joined().compactMap { slot in slot.cell.map { (slot.columns, $0.widths) } }
         )

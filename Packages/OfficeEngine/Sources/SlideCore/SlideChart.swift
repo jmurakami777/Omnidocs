@@ -62,7 +62,8 @@ public struct SlideChart: Hashable, Sendable {
         }
         sliceColors = slices
         hasLegend = chart.first("c:legend") != nil
-        hole = plot.first("c:holeSize")?["val"].flatMap { Double($0) }.map { min(max($0, 0), 90) / 100 } ?? 0
+        let size = plot.first("c:holeSize")?["val"].flatMap { Double($0.replacing("%", with: "")) }
+        hole = size.map { min(max($0, 0), 90) / 100 } ?? 0
         let words = chart.first("c:title")?.descendants("a:t").map(\.text).joined() ?? ""
         let usual = chart.first("c:title") != nil && all.count == 1 ? series[0].name : ""
         title = words.isEmpty ? (usual.isEmpty ? nil : usual) : words

@@ -32,7 +32,7 @@ let package = Package(
         .testTarget(
             name: "SheetCoreTests", dependencies: ["SheetCore", "FormulaCore", "OOXMLCore"], resources: [.copy("Files")]
         ),
-        .testTarget(name: "SlideCoreTests", dependencies: ["SlideCore", "OOXMLCore"]),
+        .testTarget(name: "SlideCoreTests", dependencies: ["SlideCore", "OOXMLCore"], resources: [.copy("Files")]),
     ],
     swiftLanguageModes: [.v6]
 )

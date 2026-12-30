@@ -108,7 +108,11 @@ extension SheetColor {
             return
         }
         guard xml.name == "a:schemeClr", let number = xml["val"].flatMap({ Self.names[$0] }) else { return nil }
-        func share(_ name: String) -> Double? { xml.first(name)?["val"].flatMap { Double($0) }.map { $0 / 100_000 } }
+        // Files in the strict format write "50%".
+        func share(_ name: String) -> Double? {
+            guard let text = xml.first(name)?["val"] else { return nil }
+            return text.hasSuffix("%") ? Double(text.dropLast()).map { $0 / 100 } : Double(text).map { $0 / 100_000 }
+        }
         // Lighter: a smaller part of the color, and an offset. Darker: only a smaller part.
         let tint = share("a:lumOff") ?? share("a:lumMod").map { $0 - 1 } ?? 0
         self = .theme(number, tint: min(max(tint, -1), 1))

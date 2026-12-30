@@ -23,7 +23,9 @@ extension WordTextStyle {
         position = properties.first("w:vertAlign")?["w:val"]
         color = properties.first("w:color")?["w:val"].map { $0 == "auto" ? $0 : $0.uppercased() }
         highlight = Self.highlight(in: properties)
-        size = properties.first("w:sz")?["w:val"].flatMap(Double.init).map { $0 / 2 }
+        // Without a unit these are half points.
+        let size = properties.first("w:sz")?["w:val"]
+        self.size = size.flatMap(Double.init).map { $0 / 2 } ?? WordLength.points(size)
         font = properties.first("w:rFonts").flatMap(fonts.name)
     }
 

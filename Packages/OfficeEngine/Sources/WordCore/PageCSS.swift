@@ -59,8 +59,8 @@ struct PageCSS: Equatable, Sendable {
         if let isSmall = properties.flag("w:smallCaps", attribute: "w:val") {
             self["font-variant-caps"] = isSmall ? "small-caps" : "normal"
         }
-        if let space = properties.first("w:spacing")?["w:val"].flatMap(Double.init) {
-            self["letter-spacing"] = Self.points(space / 20)
+        if let space = WordLength.points(properties.first("w:spacing")?["w:val"]) {
+            self["letter-spacing"] = Self.points(space)
         }
         // Hidden text can be seen here. Otherwise somebody deletes it without knowing.
         if properties.flag("w:vanish", attribute: "w:val") == true { self["opacity"] = "0.5" }
@@ -132,15 +132,15 @@ struct PageCSS: Equatable, Sendable {
 
     /// What the editor page does not know from the paragraph itself.
     mutating func addRest(paragraph properties: XMLElement) {
-        if let spacing = properties.first("w:spacing"), let line = spacing["w:line"].flatMap(Double.init) {
+        if let spacing = properties.first("w:spacing"), let line = WordLength.points(spacing["w:line"]) {
             switch spacing["w:lineRule"] {
-            case "exact": self["line-height"] = Self.points(line / 20)
-            case "atLeast": self["line-height"] = "max(\(Self.points(line / 20)),1.17em)"
+            case "exact": self["line-height"] = Self.points(line)
+            case "atLeast": self["line-height"] = "max(\(Self.points(line)),1.17em)"
             default: break
             }
         }
-        if let right = properties.first("w:ind").flatMap({ $0["w:right"] ?? $0["w:end"] }).flatMap(Double.init) {
-            self["margin-right"] = Self.points(right / 20)
+        if let right = WordLength.points(properties.first("w:ind").flatMap { $0["w:right"] ?? $0["w:end"] }) {
+            self["margin-right"] = Self.points(right)
         }
         if let fill = Self.color(properties.first("w:shd")?["w:fill"]) { self["background-color"] = fill }
         for side in ["top", "bottom", "left", "right"] {

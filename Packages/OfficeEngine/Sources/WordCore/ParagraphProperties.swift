@@ -18,16 +18,17 @@ extension WordLayout {
         alignment = properties.first("w:jc")?["w:val"].flatMap(Self.alignment)
         startsPage = properties.flag("w:pageBreakBefore", attribute: "w:val")
         if let spacing = properties.first("w:spacing") {
-            before = Self.points(spacing["w:before"])
-            after = Self.points(spacing["w:after"])
+            before = WordLength.points(spacing["w:before"])
+            after = WordLength.points(spacing["w:after"])
             // Other rules give a height in points. The page shows them, but cannot change them.
             if spacing["w:lineRule"] ?? "auto" == "auto" {
-                lineHeight = spacing["w:line"].flatMap(Double.init).map { ($0 / 2.4).rounded() / 100 }
+                lineHeight = WordLength.twips(spacing["w:line"]).map { ($0 / 2.4).rounded() / 100 }
             }
         }
         if let indents = properties.first("w:ind") {
-            indent = Self.points(indents["w:left"] ?? indents["w:start"])
-            firstLine = Self.points(indents["w:hanging"]).map { -$0 } ?? Self.points(indents["w:firstLine"])
+            indent = WordLength.points(indents["w:left"] ?? indents["w:start"])
+            firstLine = WordLength.points(indents["w:hanging"]).map { -$0 }
+                ?? WordLength.points(indents["w:firstLine"])
         }
         if let numbers = properties.first("w:numPr") {
             // Number 0 takes a paragraph out of the list of its style.
@@ -35,8 +36,6 @@ extension WordLayout {
             level = numbers.first("w:ilvl")?["w:val"].flatMap(Int.init)
         }
     }
-
-    private static func points(_ value: String?) -> Double? { value.flatMap(Double.init).map { $0 / 20 } }
 
     private static func twips(_ points: Double?) -> String? { points.map { String(Int(($0 * 20).rounded())) } }
 
