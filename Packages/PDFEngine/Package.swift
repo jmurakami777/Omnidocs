@@ -47,7 +47,7 @@ let package = Package(
         .testTarget(
             name: "PDFEngineTests",
             dependencies: ["PDFCore", "PDFEngine", "PDFSecurity"],
-            resources: [.copy("Samples"), .copy("Protected")]
+            resources: [.copy("Samples"), .copy("Passwords")]
         ),
     ],
     swiftLanguageModes: [.v6],

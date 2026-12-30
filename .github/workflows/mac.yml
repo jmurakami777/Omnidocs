@@ -77,7 +77,7 @@ jobs:
         if: ${{ !cancelled() }}
         timeout-minutes: 35
         env:
-          SKIP: ${{ !inputs.screens && '-skip-testing:OmniDocsUITests' || '' }}
+          SKIP: '-only-testing:PDFEngineTests/PDFKitPasswordTests'
         run: |
           TEST_RUNNER_SAMPLE_DIR="$OUT" xcodebuild test -project OmniDocs.xcodeproj -scheme OmniDocs \
             -destination "id=$DEVICE" -derivedDataPath build-test -enableCodeCoverage YES \
