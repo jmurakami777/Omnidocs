@@ -22,7 +22,9 @@ struct SectionTests {
         #expect(file.sections.count == 3)
         #expect(file.body.blocks.flatMap(\.paragraphs).map(\.section) == [nil, 0, 1, nil, nil])
         #expect(file.body.blocks.map { PageNode($0, file.body.sources).attrs?.section } == [nil, 0, nil, nil, nil])
-        #expect(try TestWord.body(file) { _ in } == TestWord.body(file) { $0 = file.body.blocks })
+        let written = try TestWord.saved(file) { $0 = file.body.blocks }
+        #expect(written.sections == file.sections)
+        #expect(written.body.blocks.flatMap(\.paragraphs).map(\.section) == [nil, 0, 1, nil, nil])
     }
 
     /// Backspace at the beginning of the empty paragraph that ends the section.
