@@ -54,6 +54,14 @@ struct PageNode: Codable, Equatable, Sendable {
     }
 }
 
+extension PageNode {
+    /// The names of all fonts that something in here asks for.
+    var fonts: [String] {
+        let own = (marks ?? []) + (attrs?.text ?? [])
+        return own.compactMap { $0.type == "font" ? $0.attrs?.value : nil } + (content ?? []).flatMap(\.fonts)
+    }
+}
+
 // MARK: To the page
 
 extension PageNode {

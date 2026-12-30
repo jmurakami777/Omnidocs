@@ -35,6 +35,10 @@ struct PageDocument: Codable, Equatable, Sendable {
     var standard: String?
     var lists: [String: PageList]
     var papers: [Paper]
+    /// Names of fonts, each with others that look similar. Not every font of Office exists on an iPhone.
+    var fonts: [String: String]
+    /// Word's names for the colors of its marker.
+    var highlights: [String: String]
 }
 
 /// What the editor page sends back.
@@ -60,7 +64,11 @@ extension WordFile {
                 PageDocument.Paper(
                     width: $0.width, height: $0.height, top: $0.top, bottom: $0.bottom, left: $0.left, right: $0.right
                 )
-            }
+            },
+            fonts: Dictionary(uniqueKeysWithValues: Set(nodes.flatMap(\.fonts) + Self.usualFonts).map {
+                ($0, PageCSS.family($0))
+            }),
+            highlights: PageCSS.highlights.mapValues { "#" + $0 }
         )
         do {
             let encoder = JSONEncoder()
@@ -70,6 +78,11 @@ extension WordFile {
             throw .damaged
         }
     }
+
+    /// What the editor offers beside the fonts that a file already uses.
+    public static let usualFonts = [
+        "Arial", "Calibri", "Cambria", "Courier New", "Georgia", "Times New Roman", "Verdana",
+    ]
 
     private func style(_ style: WordStyles.Style) -> PageDocument.Style {
         let layout = styles.layout(ofParagraph: style.id)

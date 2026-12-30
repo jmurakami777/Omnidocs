@@ -98,7 +98,8 @@ extension WordBlock {
         switch self {
         case .paragraph(var paragraph):
             paragraph.source = nil
-            paragraph.layout.text?.look = paragraph.layout.text?.look.map { looks[$0].hashValue }
+            let look = paragraph.layout.text?.look.map { looks[$0].hashValue }
+            paragraph.layout.text?.look = look
             paragraph.inlines = paragraph.inlines.map { inline in
                 var inline = inline
                 inline.style.link?.source = nil

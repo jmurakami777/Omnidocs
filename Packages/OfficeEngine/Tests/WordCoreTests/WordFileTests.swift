@@ -162,3 +162,16 @@ struct WordFileTests {
         #expect(new.package.names == file.package.names)
     }
 }
+
+/// The same file is read by the tests of the editor page, so both sides understand each other.
+struct PageSampleTests {
+    @Test(arguments: ["rich", "empty"]) func writesWhatThePageReads(name: String) throws {
+        let file = try WordFile(TestWord.url(name)), data = try file.page()
+        if let place = ProcessInfo.processInfo.environment["SAMPLE_DIR"] {
+            try data.write(to: URL(fileURLWithPath: place).appendingPathComponent("word-page-\(name).json"))
+        }
+        let page = try JSONDecoder().decode(PageDocument.self, from: data)
+        #expect(page.fonts["Times New Roman"] == #""Times New Roman","Times New Roman",serif"#)
+        #expect(page.highlights["yellow"] == "#FFFF00" && page.styles.contains { $0.id == page.standard })
+    }
+}

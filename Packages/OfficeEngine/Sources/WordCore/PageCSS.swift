@@ -100,15 +100,16 @@ struct PageCSS: Equatable, Sendable {
 
     /// Word has fifteen colors for its marker. Everything else is a number.
     static func background(_ highlight: String) -> String {
-        if highlight.hasPrefix("#") { return color(String(highlight.dropFirst())) ?? "transparent" }
-        let names = [
-            "yellow": "FFFF00", "green": "00FF00", "cyan": "00FFFF", "magenta": "FF00FF", "blue": "0000FF",
-            "red": "FF0000", "darkBlue": "000080", "darkCyan": "008080", "darkGreen": "008000",
-            "darkMagenta": "800080", "darkRed": "800000", "darkYellow": "808000", "darkGray": "808080",
-            "lightGray": "C0C0C0", "black": "000000", "white": "FFFFFF",
-        ]
-        return color(names[highlight]) ?? "transparent"
+        let name = highlight.hasPrefix("#") ? String(highlight.dropFirst()) : highlights[highlight]
+        return color(name) ?? "transparent"
     }
+
+    static let highlights = [
+        "yellow": "FFFF00", "green": "00FF00", "cyan": "00FFFF", "magenta": "FF00FF", "blue": "0000FF",
+        "red": "FF0000", "darkBlue": "000080", "darkCyan": "008080", "darkGreen": "008000", "darkMagenta": "800080",
+        "darkRed": "800000", "darkYellow": "808000", "darkGray": "808080", "lightGray": "C0C0C0", "black": "000000",
+        "white": "FFFFFF",
+    ]
 
     // MARK: Paragraphs
 
