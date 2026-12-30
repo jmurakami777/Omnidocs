@@ -32,7 +32,7 @@ extension PDFServices {
     func file(
         _ draft: PDFDraft, named name: String, progress: @escaping PDFProgress
     ) async throws -> (copy: TemporaryCopy, losses: Set<PDFLoss>) {
-        try await TemporaryCopy.make { folder in
+        let (copy, losses) = try await TemporaryCopy.make { folder -> ([URL], Set<PDFLoss>) in
             let target = folder.appendingPathComponent(name)
             if draft.isUnchanged {
                 try FileManager.default.copyItem(at: draft.version.file, to: target)
@@ -40,6 +40,7 @@ extension PDFServices {
             }
             return ([target], try await changer.write(draft.version, to: target, progress: progress))
         }
+        return (copy, losses)
     }
 
     func recognizeText(
@@ -121,7 +122,7 @@ extension PDFServices {
     func files(
         _ parts: [(name: String, version: PDFVersion)], progress: @escaping PDFProgress
     ) async throws -> (copy: TemporaryCopy, losses: Set<PDFLoss>) {
-        try await TemporaryCopy.make { folder in
+        let (copy, losses) = try await TemporaryCopy.make { folder -> ([URL], Set<PDFLoss>) in
             var files: [URL] = [], losses: Set<PDFLoss> = []
             for (index, part) in parts.enumerated() {
                 try Task.checkCancellation()
@@ -133,5 +134,6 @@ extension PDFServices {
             }
             return (files, losses)
         }
+        return (copy, losses)
     }
 }

@@ -13,10 +13,10 @@ final class TemporaryCopy: Hashable, Sendable {
 
     /// The same for work that also has something to tell.
     static func make<Value: Sendable>(
-        _ fill: @Sendable (URL) async throws -> (items: [URL], value: Value)
-    ) async throws -> (copy: TemporaryCopy, value: Value) {
-        let (folder, result) = try await filled(fill)
-        return (TemporaryCopy(items: result.items, folder: folder), result.value)
+        _ fill: @Sendable (URL) async throws -> ([URL], Value)
+    ) async throws -> (TemporaryCopy, Value) {
+        let (folder, (items, value)) = try await filled(fill)
+        return (TemporaryCopy(items: items, folder: folder), value)
     }
 
     private init(items: [URL], folder: URL) {

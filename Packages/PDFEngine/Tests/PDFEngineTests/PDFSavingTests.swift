@@ -183,7 +183,7 @@ struct PDFSavingTests {
         let text = try #require(document.page(at: 0)?.string)
         #expect(text.composed.contains("Şertnama".composed) && !text.contains("First page"))
         let picture = try picture(of: document, named: "scan")
-        #expect(picture.colors(in: PDFArea(x: 0, y: 0, width: 595, height: 842)).allSatisfy(\.isWhite))
+        #expect(!picture.colors(in: PDFArea(x: 0, y: 0, width: 595, height: 842)).contains { !$0.isWhite })
 
         let found = try #require(document.findString("Şertnama", withOptions: .caseInsensitive).first)
         let place = found.bounds(for: try #require(document.page(at: 0)))
