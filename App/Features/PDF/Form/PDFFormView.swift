@@ -142,6 +142,7 @@ private struct PDFFieldRow: View {
             TextField(label, text: text, prompt: Text("Empty"), axis: axis)
                 .focused(focus, equals: field.id)
                 .autocorrectionDisabled()
+                .accessibilityIdentifier("field \(field.id)")
         }
     }
 
@@ -217,6 +218,7 @@ private struct PDFDateRow: View {
             HStack {
                 TextField(label, text: $text, prompt: Text(format.example))
                     .focused(focus, equals: id)
+                    .accessibilityIdentifier("field \(id)")
                     .keyboardType(.numbersAndPunctuation)
                     .autocorrectionDisabled()
                 Button("Calendar", systemImage: "calendar") { showsCalendar = true }

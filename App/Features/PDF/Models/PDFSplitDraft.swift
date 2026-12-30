@@ -52,7 +52,7 @@ struct PDFSplitDraft: Equatable, Sendable {
     /// What is going to happen, in words.
     var summary: String {
         let pages = parts.map { PDFPageRanges.text(Array($0)) }, count = pages.count
-        let list = pages.prefix(6).joined(separator: ", ") + (count > 6 ? " ..." : "")
+        let list = pages.prefix(6).joined(separator: ", ") + (count > 6 ? " and so on" : "")
         return "\(count) new file\(count == 1 ? "" : "s") with the pages \(list). This file stays as it is."
     }
 }

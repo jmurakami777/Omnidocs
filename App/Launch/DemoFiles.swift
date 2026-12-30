@@ -38,6 +38,8 @@ enum DemoFiles {
             ("Photo.png", picture()),
             ("Şertnamalar/Agreement.pdf", pdf("Agreement")),
             ("Şertnamalar/Handbook.pdf", DemoPDF.handbook()),
+            ("Şertnamalar/Application.pdf", DemoForm.data()),
+            ("Şertnamalar/Scan.pdf", DemoPDF.scan()),
             ("회의 자료/Материалы.rar", Data(base64Encoded: material) ?? Data()),
             ("회의 자료/Scans.part1.rar", Data(base64Encoded: firstPart) ?? Data()),
         ]

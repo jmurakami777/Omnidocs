@@ -23,11 +23,16 @@ class UITestCase: XCTestCase {
         app.buttons.matching(identifier: name).firstMatch
     }
 
-    /// Waits for an element that is still on its way. A touch beside a sheet would close it.
+    /// Waits for an element that is still on its way or not ready yet. A touch beside a sheet would close it.
     @MainActor
     func tap(_ element: XCUIElement) {
-        XCTAssertTrue(waitUntil { element.isHittable }, "\(element) cannot be touched")
+        XCTAssertTrue(waitUntil { element.isHittable && element.isEnabled }, "\(element) cannot be touched")
         element.tap()
+    }
+
+    @MainActor
+    func hasKeyboard(_ element: XCUIElement) -> Bool {
+        element.exists && element.value(forKey: "hasKeyboardFocus") as? Bool == true
     }
 
     /// Waits for the file, because the screen before it can still be moving.

@@ -25,7 +25,7 @@ struct PDFSplitDraftTests {
         #expect(draft.problem == nil)
         #expect(draft.parts.count == 8 && draft.parts.last == 420...449)
         #expect(draft.summary.contains("8 new files with the pages 1-60, 61-120,"))
-        #expect(draft.summary.contains("301-360 ... This file"))
+        #expect(draft.summary.contains("301-360 and so on. This file"))
     }
 }
 

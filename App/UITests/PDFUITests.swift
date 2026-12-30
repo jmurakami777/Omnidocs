@@ -1,22 +1,18 @@
 import XCTest
 
-/// Reads an invented document with twelve pages.
-final class PDFUITests: UITestCase {
+/// Reads an invented document with twelve pages, and draws on it.
+final class PDFUITests: PDFUITestCase {
     @MainActor
     func testReadsAPDF() throws {
-        let app = open("Handbook.pdf")
-        XCTAssertTrue(waitUntil { self.page(in: app) == "Page 1 of 12" }, page(in: app))
+        let app = open("Handbook.pdf", pages: 12)
         sleep(2) // iOS draws the pages in its own time.
         try savePicture("pdf")
 
-        app.buttons["Search"].firstMatch.tap()
-        let field = app.textFields["search"].firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: patience))
-        field.typeText("sertnama")
-        XCTAssertTrue(waitUntil { self.status(in: app) == "1 of 3" }, status(in: app))
+        search("sertnama", in: app)
+        waitForStatus("1 of 3", in: app)
         app.buttons["Next place"].firstMatch.tap()
-        XCTAssertTrue(waitUntil { self.status(in: app) == "2 of 3" }, status(in: app))
-        XCTAssertTrue(waitUntil { self.page(in: app) == "Page 5 of 12" }, page(in: app))
+        waitForStatus("2 of 3", in: app)
+        waitForPage(5, of: 12, in: app)
         try savePicture("pdf-search")
         app.buttons["All places"].firstMatch.tap()
         let last = button(with: "Page 9", in: app)
@@ -24,7 +20,7 @@ final class PDFUITests: UITestCase {
         sleep(1)
         try savePicture("pdf-results")
         last.tap()
-        XCTAssertTrue(waitUntil { self.page(in: app) == "Page 9 of 12" }, page(in: app))
+        waitForPage(9, of: 12, in: app)
         app.buttons["Close the search"].firstMatch.tap()
 
         openPanel(in: app)
@@ -36,19 +32,18 @@ final class PDFUITests: UITestCase {
         XCTAssertTrue(chapter.waitForExistence(timeout: patience))
         try savePicture("pdf-contents")
         chapter.tap()
-        XCTAssertTrue(waitUntil { self.page(in: app) == "Page 5 of 12" }, page(in: app))
+        waitForPage(5, of: 12, in: app)
     }
 
     @MainActor
     func testRemembersThePageAndBookmarks() throws {
-        let app = open("Handbook.pdf")
-        XCTAssertTrue(waitUntil { self.page(in: app) == "Page 1 of 12" }, page(in: app))
+        let app = open("Handbook.pdf", pages: 12)
         app.buttons["page"].firstMatch.tap()
         let field = app.alerts.textFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: patience))
         field.typeText("8")
         app.alerts.buttons["Go"].tap()
-        XCTAssertTrue(waitUntil { self.page(in: app) == "Page 8 of 12" }, page(in: app))
+        waitForPage(8, of: 12, in: app)
         app.buttons["Add a bookmark"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Remove the bookmark"].firstMatch.waitForExistence(timeout: patience))
 
@@ -62,17 +57,13 @@ final class PDFUITests: UITestCase {
         try savePicture("pdf-one-page")
         chooseView("Continuous", in: app)
 
-        app.buttons["Close"].firstMatch.tap()
-        let handbook = file("Handbook.pdf", in: app)
-        XCTAssertTrue(waitUntil { handbook.isHittable }, "The file stayed open")
-        handbook.tap()
-        XCTAssertTrue(waitUntil { self.page(in: app) == "Page 8 of 12" }, page(in: app))
+        reopen("Handbook.pdf", in: app)
+        waitForPage(8, of: 12, in: app)
     }
 
     @MainActor
     func testMarksUpAPDF() throws {
-        let app = open("Handbook.pdf")
-        XCTAssertTrue(waitUntil { self.page(in: app) == "Page 1 of 12" }, page(in: app))
+        let app = open("Handbook.pdf", pages: 12)
         tap(app.buttons["Mark up"].firstMatch)
         let undo = app.buttons["Undo"].firstMatch
         XCTAssertTrue(undo.waitForExistence(timeout: patience))
@@ -105,31 +96,14 @@ final class PDFUITests: UITestCase {
         sleep(1)
         try savePicture("pdf-marks")
         tap(app.buttons["Done"].firstMatch)
-        tap(app.buttons["Close"].firstMatch)
-
-        let handbook = file("Handbook.pdf", in: app)
-        XCTAssertTrue(waitUntil { handbook.isHittable }, "The file stayed open")
-        handbook.tap()
-        XCTAssertTrue(waitUntil { self.page(in: app) == "Page 1 of 12" }, page(in: app))
+        reopen("Handbook.pdf", in: app)
+        waitForPage(1, of: 12, in: app)
         tap(app.buttons["Mark up"].firstMatch)
         choose("Select", in: app)
         // The rectangle reaches this place only since its corner was dragged.
         place(385, 110, in: app).tap()
         XCTAssertTrue(duplicate.waitForExistence(timeout: patience), "The marks were not saved")
         try savePicture("pdf-saved")
-    }
-
-    /// A place on the first page, in points from its upper left corner.
-    @MainActor
-    private func place(_ x: Double, _ y: Double, in app: XCUIApplication) -> XCUICoordinate {
-        let paper = app.descendants(matching: .any)["paper 1"].firstMatch
-        if !paper.waitForExistence(timeout: 10) { print("AUDIT: no paper in \(app.debugDescription)") }
-        return paper.coordinate(withNormalizedOffset: CGVector(dx: x / 595, dy: y / 842))
-    }
-
-    @MainActor
-    private func drag(from start: (Double, Double), to end: (Double, Double), in app: XCUIApplication) {
-        place(start.0, start.1, in: app).press(forDuration: 0.05, thenDragTo: place(end.0, end.1, in: app))
     }
 
     /// The tools that do not fit on the screen come into view by themselves.
@@ -146,32 +120,6 @@ final class PDFUITests: UITestCase {
         tap(app.buttons["More"].firstMatch)
         tap(app.buttons["View"].firstMatch)
         tap(app.buttons[entry].firstMatch)
-    }
-
-    @MainActor
-    private func open(_ name: String) -> XCUIApplication {
-        let app = launch()
-        open("Şertnamalar", in: app)
-        open(name, in: app)
-        return app
-    }
-
-    @MainActor
-    private func button(with text: String, in app: XCUIApplication) -> XCUIElement {
-        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
-    }
-
-    /// Which of the places that were found is shown.
-    @MainActor
-    private func status(in app: XCUIApplication) -> String {
-        let text = app.staticTexts["search-status"].firstMatch
-        return text.exists ? text.label : "No status"
-    }
-
-    @MainActor
-    private func page(in app: XCUIApplication) -> String {
-        let button = app.buttons["page"].firstMatch
-        return button.exists ? button.label : "No page"
     }
 
     @MainActor
