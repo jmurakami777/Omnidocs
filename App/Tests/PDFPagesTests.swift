@@ -18,6 +18,10 @@ struct PDFPagesTests {
             self.editor = editor
         }
 
+        var isComplete: Bool {
+            overlays.count == 4 && overlays.values.allSatisfy { $0.window != nil && $0.bounds.width > 0 }
+        }
+
         func pdfView(_ view: PDFView, overlayViewFor page: PDFPage) -> UIView? {
             guard let number = view.document?.index(for: page) else { return nil }
             let overlay = overlays[number] ?? PDFPageOverlay(page, id: PDFPageID(number))
@@ -87,11 +91,5 @@ struct PDFPagesTests {
         let overlay = try #require(provider.overlays[0])
         let middle = view.convert(CGPoint(x: overlay.bounds.midX, y: overlay.bounds.midY), from: overlay)
         #expect(view.hitTest(middle, with: nil)?.isDescendant(of: overlay) != true)
-    }
-}
-
-extension PDFPagesTests.Provider {
-    fileprivate var isComplete: Bool {
-        overlays.count == 4 && overlays.values.allSatisfy { $0.window != nil && $0.bounds.width > 0 }
     }
 }
