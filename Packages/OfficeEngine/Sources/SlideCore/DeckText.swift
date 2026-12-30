@@ -31,7 +31,7 @@ extension Deck {
     }
 
     public mutating func setText(_ text: SlideTextEdit, at place: TextPlace, on slide: Int) {
-        guard let old = self.text(at: place, on: slide), old != text else { return }
+        guard let old = self.text(at: place, on: slide), old.joined != text.joined else { return }
         changeShape(place.item, on: slide) { shape in
             switch place {
             case .shape:

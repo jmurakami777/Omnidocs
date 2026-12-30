@@ -30,16 +30,6 @@ struct SlideContext: Sendable {
         return Dictionary(own.attributes.map { ($0.name, $0.value) }) { first, _ in first }
     }
 
-    /// A slide on a layout, or a layout on a master.
-    init(root: XMLElement, relationships: Relationships, on below: SlideContext) {
-        var colors = below.colors
-        colors.map = Self.map(root) ?? colors.map
-        self.init(
-            root: root, relationships: relationships, theme: below.theme,
-            themeRelationships: below.themeRelationships, colors: colors, base: .context(below)
-        )
-    }
-
     /// Nil when the part leaves it to the one below.
     var ownBackground: SlideFill? {
         guard let background = root.at("p:cSld", "p:bg") else { return nil }
@@ -89,5 +79,17 @@ struct SlideContext: Sendable {
         case .dt, .ftr, .sldNum, .hdr, .sldImg: kind
         default: .body
         }
+    }
+}
+
+extension SlideContext {
+    /// A slide on a layout, or a layout on a master.
+    init(root: XMLElement, relationships: Relationships, on below: SlideContext) {
+        var colors = below.colors
+        colors.map = Self.map(root) ?? colors.map
+        self.init(
+            root: root, relationships: relationships, theme: below.theme,
+            themeRelationships: below.themeRelationships, colors: colors, base: .context(below)
+        )
     }
 }
