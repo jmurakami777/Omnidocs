@@ -160,7 +160,7 @@ struct ParagraphWritingTests {
         large.layout.text = WordTextStyle()
         large.layout.text?.size = 20
         #expect(try TestWord.body(file) { $0 = [.paragraph(large)] } == """
-        <w:p><w:pPr><w:rPr><w:sz w:val="40"/><w:szCs w:val="40"/></w:rPr></w:pPr></w:p>
+        <w:p><w:pPr><w:rPr><w:sz w:val="40"/></w:rPr></w:pPr></w:p>
         """)
         // Back to the style.
         paragraph.layout.text = WordTextStyle()
