@@ -31,16 +31,16 @@ struct PDFCropView: View {
                     .font(.footnote)
                     .foregroundStyle(Theme.quiet)
                     .padding(.horizontal, 28)
-                    .padding(.bottom)
+                Button("Show the whole page") { draft.reset() }
+                    .disabled(draft.result == nil)
+                    .frame(minHeight: 44)
+                    .padding(.bottom, 8)
             }
             .background(Theme.desk)
             .navigationTitle("Crop")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .primaryAction) {
-                    Button("Whole page") { draft.reset() }.disabled(draft.result == nil)
-                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Crop") {
                         crop(draft.result)
