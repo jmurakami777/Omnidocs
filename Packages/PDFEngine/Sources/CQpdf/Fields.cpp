@@ -45,6 +45,7 @@ void prune(QPDF &pdf, std::set<QPDFObjGen> gone) {
 }
 
 void retireSignatures(Change &change, QPDF &pdf) {
+    constexpr long long locks = an_read_only | an_locked | an_locked_contents;
     std::set<QPDFObjGen> gone;
     auto &form = QPDFAcroFormDocumentHelper::get(pdf);
     for (auto &field : signatures(pdf)) {
@@ -57,6 +58,9 @@ void retireSignatures(Change &change, QPDF &pdf) {
                 mark.removeKey(key);
             }
             mark.replaceKey("/Subtype", Object::newName("/Stamp"));
+            // Nobody has to protect a picture. It can be deleted like any other.
+            long long flags = 0;
+            if (mark.getKey("/F").getValueAsInt(flags)) mark.replaceKey("/F", Object::newInteger(flags & ~locks));
         }
     }
     if (gone.empty()) return;

@@ -40,6 +40,12 @@ let package = Package(
         ),
         .target(name: "PDFWriting", dependencies: ["PDFCore", "CQpdf"]),
         .testTarget(name: "PDFCoreTests", dependencies: ["PDFCore", "TextCore"]),
+        // Only on a Mac. They use what iOS brings along.
+        .testTarget(
+            name: "PDFEngineTests",
+            dependencies: ["PDFCore", "PDFEngine", "PDFWriting"],
+            resources: [.copy("Samples")]
+        ),
         .testTarget(
             name: "PDFWritingTests",
             dependencies: ["PDFCore", "PDFWriting"],

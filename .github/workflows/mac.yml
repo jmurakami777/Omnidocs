@@ -10,8 +10,8 @@ on:
       # false: only the tests, no app for the phone.
       full: {type: boolean, default: true}
       # Which tests run. "unit/...": without those that walk through the screens, which take most of the time.
-      # "unit/<package>Tests/<group>": only this group. "ui/<name>": only this group of screen tests. Anything
-      # else: all.
+      # "unit/<package>Tests" or "unit/<package>Tests/<group>": only these. "ui/<name>": only this group of screen
+      # tests. Anything else: all.
       tests: {type: string, default: ""}
     outputs:
       app:
@@ -82,7 +82,7 @@ jobs:
           TESTS: ${{ inputs.tests }}
         run: |
           case "$TESTS" in
-            unit/*/*) CHOICE=("-only-testing:${TESTS#unit/}") ;;
+            unit/*/* | unit/*Tests) CHOICE=("-only-testing:${TESTS#unit/}") ;;
             unit/*) CHOICE=(-skip-testing:OmniDocsUITests) ;;
             ui/*) CHOICE=("-only-testing:OmniDocsUITests/${TESTS#ui/}") ;;
           esac

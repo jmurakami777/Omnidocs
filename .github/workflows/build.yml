@@ -73,11 +73,17 @@ jobs:
         run: |
           REPORT=$(swift test --package-path "${{ matrix.path }}" --show-codecov-path)
           python3 .github/scripts/check_coverage.py "$REPORT" "${{ matrix.path }}" 80 | tee -a "$LOG"
+      - name: Collect what the tests wrote
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p results
+          cp "$LOG" results/
+          if [ "${{ matrix.name }}" = PDFEngine ]; then cp samples/*.pdf samples/*.png results/ || true; fi
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: linux-${{ matrix.name }}
-          path: ${{ env.LOG }}
+          path: results
 
   # The compiler in the oldest Xcode we use refuses some code that the newest one accepts. Finding that out
   # on a Mac takes half an hour.

@@ -137,12 +137,17 @@ struct PDFChangerTests {
         let new = try await write(Self.filled, flattening: .fields)
         #expect(new.form.fields.isEmpty && new.marks.count == 1)
         let text = try raw()
-        #expect(!text.contains("/AcroForm") && !text.contains("/Widget"))
+        #expect(!text.contains("/AcroForm") && !text.contains("/Widget"), "\(Self.around("/Widget", in: text))")
         #expect(text.components(separatedBy: "/Subtype /Link").count == 3)
 
         try FileManager.default.removeItem(at: target)
         #expect(try await write(Self.filled, flattening: .everything).marks.isEmpty)
         #expect(try raw().components(separatedBy: "/Subtype /Link").count == 3)
+    }
+
+    private static func around(_ word: String, in text: String) -> String {
+        guard let place = text.range(of: word) else { return "" }
+        return String(text[..<place.lowerBound].suffix(300) + text[place.lowerBound...].prefix(300))
     }
 
     // MARK: Pages

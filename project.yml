@@ -120,5 +120,6 @@ schemes:
         - package: CoreStorage/StorageCoreTests
         - package: CoreStorage/CoreStorageTests
         - package: PDFEngine/PDFCoreTests
+        - package: PDFEngine/PDFEngineTests
         - package: PDFEngine/PDFWritingTests
         - package: TextCore/TextCoreTests

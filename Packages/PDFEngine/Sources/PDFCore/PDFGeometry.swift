@@ -60,8 +60,10 @@ public struct PDFArea: Hashable, Codable, Sendable {
     }
 
     /// Larger on every side, or smaller with a negative number. Never less than nothing.
-    public func grown(by distance: Double) -> PDFArea {
-        let horizontal = max(distance, -width / 2), vertical = max(distance, -height / 2)
+    public func grown(by distance: Double) -> PDFArea { grown(x: distance, y: distance) }
+
+    public func grown(x distanceX: Double, y distanceY: Double) -> PDFArea {
+        let horizontal = max(distanceX, -width / 2), vertical = max(distanceY, -height / 2)
         return PDFArea(
             x: x - horizontal, y: y - vertical, width: width + 2 * horizontal, height: height + 2 * vertical
         )

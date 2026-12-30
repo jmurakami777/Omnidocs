@@ -40,7 +40,7 @@ enum PDFSource: Sendable {
     /// Without the protection of its file, and what this protection allowed.
     case copy(Data, PDFPermissions)
 
-    func open() throws -> PDFDocument {
+    func open() throws -> sending PDFDocument {
         switch self {
         case .file(let url, let password): return try PDFDocument.open(url, password: password)
         case .copy(let data, _):

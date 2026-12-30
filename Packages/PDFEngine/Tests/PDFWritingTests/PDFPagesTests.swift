@@ -102,7 +102,7 @@ struct PDFPagesTests {
         for title in ["Giriş", "Раздел 1.1", "부록"] {
             #expect(text.components(separatedBy: hex(title)).count == 3)
         }
-        #expect(text.contains("(Birinji)") && text.contains("(Ikinji)"))
+        #expect(text.contains(hex("Birinji")) && text.contains(hex("Ikinji")))
 
         // Both forms can be filled in.
         let filled = folder.url.appendingPathComponent("filled.pdf")
