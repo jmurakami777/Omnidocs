@@ -90,6 +90,7 @@ extension TestLibrary {
 extension OpenDocument {
     var pdf: PDFModel? { if case .pdf(let model) = self { model } else { nil } }
     var word: WordModel? { if case .word(let model) = self { model } else { nil } }
+    var form: FormModel? { if case .form(let model) = self { model } else { nil } }
 }
 
 @MainActor

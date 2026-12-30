@@ -215,6 +215,11 @@ public struct XMLWriter {
     }
 
     private mutating func add(_ text: String, inAttribute: Bool) {
+        // Two values that are no characters and do not exist in XML either.
+        let isClean = !text.unicodeScalars.contains { $0.value == 0xFFFE || $0.value == 0xFFFF }
+        let text = isClean ? text : String(String.UnicodeScalarView(text.unicodeScalars.filter {
+            $0.value != 0xFFFE && $0.value != 0xFFFF
+        }))
         for byte in text.utf8 {
             switch byte {
             case UInt8(ascii: "&"): bytes += "&amp;".utf8

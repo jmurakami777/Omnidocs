@@ -91,6 +91,31 @@ struct OfficePackageTests {
         #expect(throws: OfficeError.cannotWrite) { try OfficePackage(original).write(to: file("no/folder.docx")) }
     }
 
+    /// A form gets a new part with every answer. That may not change anything else in the file.
+    @Test func addsPartsWithoutTouchingOthers() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var package = OfficePackage()
+        package.setType("application/json", forEnding: "json")
+        package.set(Data("{}".utf8), for: PartName("/form.json"))
+        package.set(Data("1".utf8), for: PartName("/answers/1.json"))
+        let first = file("first"), second = file("second")
+        try package.write(to: first)
+        package = try OfficePackage(first)
+        package.setType("application/json", forEnding: "json")
+        package.set(Data("2".utf8), for: PartName("/answers/2.json"))
+        try package.write(to: second)
+        #expect(package.type(of: PartName("/answers/2.json")) == "application/json")
+        let start = try Data(contentsOf: first), end = try #require(start.range(of: Data("PK\u{1}\u{2}".utf8)))
+        #expect(try Data(contentsOf: second).starts(with: start[..<end.lowerBound]))
+
+        let answers = try package.parts { $0.path.hasPrefix("/answers/") }
+        #expect(answers == [PartName("/answers/1.json"): Data("1".utf8), PartName("/answers/2.json"): Data("2".utf8)])
+        package.remove(PartName("/answers/1.json"))
+        #expect(try package.parts { $0.path.hasPrefix("/answers/") }.count == 1)
+        #expect(try OfficePackage(second).parts { _ in true }.count == 4)
+        #expect(throws: OfficeError.tooLarge) { try OfficePackage(second).parts(limit: 1) { _ in true } }
+    }
+
     @Test func explainsWhatAFileIs() throws {
         defer { try? FileManager.default.removeItem(at: folder) }
         let old = Data([0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]) + Data(count: 2000)

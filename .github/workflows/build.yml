@@ -27,6 +27,7 @@ jobs:
         include:
           - {name: ArchiveEngine, path: Packages/ArchiveEngine}
           - {name: CoreStorage, path: Packages/CoreStorage}
+          - {name: FormsEngine, path: Packages/FormsEngine}
           - {name: OfficeEngine, path: Packages/OfficeEngine}
           - {name: PDFEngine, path: Packages/PDFEngine}
           - {name: TextCore, path: Packages/TextCore}
@@ -82,7 +83,7 @@ jobs:
           cp "$LOG" results/
           if [ "${{ matrix.name }}" = PDFEngine ]; then cp samples/*.pdf samples/*.png results/ || true; fi
           # These are for a look with the programs of Microsoft.
-          case "${{ matrix.name }}" in OfficeEngine | App) cp samples/* results/ || true ;; esac
+          case "${{ matrix.name }}" in OfficeEngine | FormsEngine | App) cp samples/* results/ || true ;; esac
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
@@ -127,6 +128,7 @@ jobs:
         include:
           - {name: ArchiveEngine, path: Packages/ArchiveEngine}
           - {name: CoreStorage, path: Packages/CoreStorage}
+          - {name: FormsEngine, path: Packages/FormsEngine}
           - {name: OfficeEngine, path: Packages/OfficeEngine}
           - {name: PDFEngine, path: Packages/PDFEngine}
           - {name: TextCore, path: Packages/TextCore}

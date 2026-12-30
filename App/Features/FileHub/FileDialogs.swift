@@ -76,6 +76,7 @@ private struct FileDialogs: ViewModifier {
     private var nameTitle: String {
         switch dialog {
         case .rename: "Rename"
+        case .newFile(.form, _): "New form"
         case .newFile: "New Word document"
         default: "New folder"
         }
@@ -90,6 +91,7 @@ private struct FileDialogs: ViewModifier {
     private func save(_ dialog: FileDialog) async {
         switch dialog {
         case .newFolder(let folder): await hub.createFolder(named: name, in: folder)
+        case .newFile(.form, let folder): await hub.createForm(named: name, in: folder)
         case .newFile(_, let folder): await hub.createWordFile(named: name, in: folder)
         case .rename(let item): await hub.rename(item, to: name)
         default: break

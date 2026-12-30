@@ -15,6 +15,8 @@ packages:
     path: Packages/ArchiveEngine
   CoreStorage:
     path: Packages/CoreStorage
+  FormsEngine:
+    path: Packages/FormsEngine
   OfficeEngine:
     path: Packages/OfficeEngine
   PDFEngine:
@@ -39,8 +41,10 @@ targets:
         products: [ArchiveCore, ArchiveEngine]
       - package: CoreStorage
         products: [StorageCore, CoreStorage]
+      - package: FormsEngine
+        products: [FormsCore]
       - package: OfficeEngine
-        products: [OOXMLCore, WordCore]
+        products: [OOXMLCore, WordCore, SheetCore]
       - package: PDFEngine
         products: [PDFCore, PDFEngine, PDFWriting]
       - package: TextCore
@@ -93,7 +97,16 @@ targets:
               - org.openxmlformats.wordprocessingml.document.macroenabled
               - org.openxmlformats.wordprocessingml.template
               - org.openxmlformats.wordprocessingml.template.macroenabled
+          - CFBundleTypeName: OmniDocs form
+            CFBundleTypeRole: Editor
+            LSHandlerRank: Owner
+            LSItemContentTypes: [com.omnidocs.form]
         UTExportedTypeDeclarations:
+          - UTTypeIdentifier: com.omnidocs.form
+            UTTypeDescription: OmniDocs form
+            UTTypeConformsTo: [public.data, public.content]
+            UTTypeTagSpecification:
+              public.filename-extension: [omniform]
           - UTTypeIdentifier: com.omnidocs.file-path
             UTTypeDescription: File inside OmniDocs
             UTTypeConformsTo: [public.data]
@@ -140,7 +153,9 @@ schemes:
         - package: ArchiveEngine/ArchiveEngineTests
         - package: CoreStorage/StorageCoreTests
         - package: CoreStorage/CoreStorageTests
+        - package: FormsEngine/FormsCoreTests
         - package: OfficeEngine/OOXMLCoreTests
+        - package: OfficeEngine/SheetCoreTests
         - package: OfficeEngine/WordCoreTests
         - package: PDFEngine/PDFCoreTests
         - package: PDFEngine/PDFEngineTests

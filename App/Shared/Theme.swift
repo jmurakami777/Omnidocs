@@ -45,6 +45,7 @@ extension FileKind {
         case .word: Color(light: 0x1F5FBF, dark: 0x93BBFA)
         case .sheet: Color(light: 0x1C7A3B, dark: 0x86D9A0)
         case .slides: Color(light: 0xB84A14, dark: 0xFFB286)
+        case .form: Color(light: 0x5B50C4, dark: 0xB9B1FF)
         case .image: Color(light: 0x77399C, dark: 0xD5ABF0)
         case .video: Color(light: 0x9C2A6B, dark: 0xF3A3CE)
         case .audio: Color(light: 0x0B6E83, dark: 0x7FD3E6)
@@ -60,6 +61,7 @@ extension FileKind {
         case .word: "Text documents"
         case .sheet: "Spreadsheets"
         case .slides: "Presentations"
+        case .form: "Forms"
         case .text: "Plain text"
         case .image: "Images"
         case .video: "Videos"

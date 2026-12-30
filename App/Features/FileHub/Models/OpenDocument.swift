@@ -1,3 +1,4 @@
+import FormsCore
 import Foundation
 import StorageCore
 import WordCore
@@ -7,11 +8,13 @@ import WordCore
 enum OpenDocument: Identifiable {
     case pdf(PDFModel)
     case word(WordModel)
+    case form(FormModel)
 
     nonisolated var id: ObjectIdentifier {
         switch self {
         case .pdf(let model): ObjectIdentifier(model)
         case .word(let model): ObjectIdentifier(model)
+        case .form(let model): ObjectIdentifier(model)
         }
     }
 
@@ -20,6 +23,7 @@ enum OpenDocument: Identifiable {
         switch self {
         case .pdf(let model): model.path
         case .word(let model): model.file.path
+        case .form(let model): model.file.path
         }
     }
 
@@ -28,6 +32,7 @@ enum OpenDocument: Identifiable {
         switch self {
         case .pdf(let model): await model.close()
         case .word(let model): await model.file.close()
+        case .form(let model): await model.file.close()
         }
     }
 }
@@ -43,20 +48,36 @@ extension HubModel {
         if FileKind(fileExtension: fileExtension) == .pdf {
             return .pdf(PDFModel(path: file, folder: folder, context: pdf))
         }
+        let document = DocumentFile(path: file, folder: folder, library: library, jobs: jobs)
         if Self.wordExtensions.contains(fileExtension) {
-            let file = DocumentFile(path: file, folder: folder, library: library, jobs: jobs)
-            return .word(WordModel(file: file, preferences: word))
+            return .word(WordModel(file: document, preferences: word))
         }
+        if fileExtension == FormFile.fileExtension { return .form(FormModel(file: document)) }
         return nil
     }
 
     /// Makes an empty Word file and opens it.
-    func createWordFile(named typed: String, in folder: FilePath) async {
+    func createWordFile(named name: String, in folder: FilePath) async {
+        await createFile(named: name, "docx", in: folder) { try WordFile().write(WordEdits(), to: $0) }
+    }
+
+    /// Makes a form without questions and opens it.
+    func createForm(named name: String, in folder: FilePath) async {
+        await createFile(named: name, FormFile.fileExtension, in: folder) { file in
+            let title = FileName.split(file.lastPathComponent).stem
+            try FormFile(Form(title: title)).write(to: file)
+        }
+    }
+
+    private func createFile(
+        named typed: String, _ fileExtension: String, in folder: FilePath,
+        write: @escaping @Sendable (URL) throws -> Void
+    ) async {
         await attempt {
-            let name = try FileName.validated(FileName.renamed("x.docx", to: typed))
+            let name = try FileName.validated(FileName.renamed("x." + fileExtension, to: typed))
             let paths = try await library.create(in: folder) { folder in
                 let file = folder.appendingPathComponent(name)
-                try WordFile().write(WordEdits(), to: file)
+                try write(file)
                 return [file]
             }
             guard let path = paths.first else { return }

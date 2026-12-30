@@ -1,5 +1,5 @@
 public enum FileKind: String, CaseIterable, Codable, Sendable {
-    case folder, archive, pdf, word, sheet, slides, text, image, video, audio, other
+    case folder, archive, pdf, word, sheet, slides, form, text, image, video, audio, other
 
     /// `fileExtension` without the dot, in any case.
     public init(fileExtension: String) {
@@ -12,6 +12,7 @@ public enum FileKind: String, CaseIterable, Codable, Sendable {
         .word: ["docx", "doc", "docm", "dotx", "odt", "pages", "rtf"],
         .sheet: ["xlsx", "xls", "xlsm", "csv", "tsv", "ods", "numbers"],
         .slides: ["pptx", "ppt", "pptm", "ppsx", "odp", "key"],
+        .form: ["omniform"],
         .text: ["txt", "md", "log", "json", "xml", "html", "htm", "yml", "yaml"],
         .image: ["jpg", "jpeg", "png", "heic", "heif", "gif", "webp", "tif", "tiff", "bmp", "svg"],
         .video: ["mp4", "mov", "m4v", "avi", "mkv", "webm"],

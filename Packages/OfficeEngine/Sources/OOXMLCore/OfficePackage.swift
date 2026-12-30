@@ -109,6 +109,35 @@ public struct OfficePackage: Sendable {
         guard let file, let path = entries[part] else { return nil }
         let archive = try Self.archive(at: file)
         guard let entry = archive[path] else { throw .damaged }
+        return try Self.data(of: entry, in: archive)
+    }
+
+    /// Reads many parts on one way through the archive. Looking for each of them would take very long.
+    /// - Parameters:
+    ///   - limit: in bytes, for all of them together.
+    ///   - isWanted: is asked for every part.
+    public func parts(
+        limit: Int = .max, where isWanted: (PartName) -> Bool
+    ) throws(OfficeError) -> [PartName: Data] {
+        var parts: [PartName: Data] = [:]
+        for case (let name, .data(let data)) in changes where isWanted(name) { parts[name] = data }
+        guard let file else { return parts }
+        let wanted = Set(entries.keys.filter { changes[$0] == nil && isWanted($0) })
+        if wanted.isEmpty { return parts }
+        let archive = try Self.archive(at: file)
+        var total = 0
+        for entry in archive where entry.type == .file {
+            let name = PartName(entry.path.replacing("\\", with: "/"))
+            guard wanted.contains(name), parts[name] == nil else { continue }
+            let data = try Self.data(of: entry, in: archive)
+            total += data.count
+            guard total <= limit else { throw .tooLarge }
+            parts[name] = data
+        }
+        return parts
+    }
+
+    private static func data(of entry: Entry, in archive: Archive) throws(OfficeError) -> Data {
         var data = Data()
         data.reserveCapacity(Int(clamping: entry.uncompressedSize))
         let limit = entry.uncompressedSize
@@ -153,6 +182,11 @@ public struct OfficePackage: Sendable {
     }
 
     public func type(of part: PartName) -> String? { types.type(of: part) }
+
+    /// One rule for all parts with this ending, such as "json".
+    public mutating func setType(_ type: String, forEnding ending: String) {
+        types.set(type, forEnding: ending.lowercased())
+    }
 
     /// A name that is still free, such as "/word/media/image7.png" for "/word/media/image" and "png".
     public func freeName(_ start: String, _ fileExtension: String) -> PartName {

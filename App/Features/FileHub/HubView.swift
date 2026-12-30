@@ -45,6 +45,7 @@ struct HubView: View {
             switch document {
             case .pdf(let model): PDFScreen(model: model, preferences: services.pdf.preferences)
             case .word(let model): WordScreen(model: model)
+            case .form(let model): FormScreen(model: model)
             }
         }
         .alert(hub.problem?.title ?? "", isPresented: showsProblem, presenting: hub.problem) { _ in

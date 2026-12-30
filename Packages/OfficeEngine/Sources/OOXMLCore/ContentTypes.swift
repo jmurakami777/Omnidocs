@@ -43,6 +43,13 @@ struct ContentTypes: Sendable {
         }
     }
 
+    /// One rule for all parts with this ending. Then new ones change nothing in the list.
+    mutating func set(_ type: String, forEnding ending: String) {
+        if defaults.contains(where: { $0.ending == ending && $0.type == type }) { return }
+        isChanged = true
+        defaults = defaults.filter { $0.ending != ending } + [(ending, type)]
+    }
+
     mutating func remove(_ part: PartName) {
         guard overrides.contains(where: { $0.part == part }) else { return }
         isChanged = true

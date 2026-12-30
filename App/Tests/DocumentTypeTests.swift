@@ -13,6 +13,7 @@ struct DocumentTypeTests {
         ("dotx", "org.openxmlformats.wordprocessingml.template"),
         ("dotm", "org.openxmlformats.wordprocessingml.template.macroenabled"),
         ("doc", "com.microsoft.word.doc"),
+        ("omniform", "com.omnidocs.form"),
         ("xlsx", "org.openxmlformats.spreadsheetml.sheet"),
         ("xls", "com.microsoft.excel.xls"),
         ("csv", "public.comma-separated-values-text"),
@@ -30,7 +31,7 @@ struct DocumentTypeTests {
         let word = "org.openxmlformats.wordprocessingml."
         #expect(Set(types) == [
             "public.zip-archive", "com.rarlab.rar-archive", "com.adobe.pdf", word + "document",
-            word + "document.macroenabled", word + "template", word + "template.macroenabled",
+            word + "document.macroenabled", word + "template", word + "template.macroenabled", "com.omnidocs.form",
         ])
     }
 }
