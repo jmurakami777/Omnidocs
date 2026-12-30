@@ -81,7 +81,7 @@ struct SheetActionTests {
         await model.paste(nil)
         #expect(text("H2", model) == "800.00" && model.selection.range == area("H1:H2"))
         await model.paste("Ä\t5\n=1+1\tб")
-        #expect(text("H1", model) == "Ä" && text("H2", model) == "2" && text("I2", model) == "б")
+        #expect(text("H1", model) == "Ä" && text("H2", model) == "2.00" && text("I2", model) == "б")
         try choose("E2:E6", model)
         _ = await model.copy(isCut: true)
         try choose("J2", model)

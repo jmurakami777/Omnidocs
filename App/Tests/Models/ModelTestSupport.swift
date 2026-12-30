@@ -33,7 +33,8 @@ struct TestLibrary {
     }
 
     func text(_ path: String) throws -> String {
-        try String(contentsOf: folder.url.appendingPathComponent("Documents/\(path)"), encoding: .utf8)
+        // The other way to read a file leaves out the sign for UTF-8 at its beginning.
+        String(decoding: try Data(contentsOf: folder.url.appendingPathComponent("Documents/\(path)")), as: UTF8.self)
     }
 
     func names(_ folder: String = "") async throws -> [String] {

@@ -146,3 +146,18 @@ struct SheetGeometryTests {
         #expect(plan.fills.filter { $0.color == 0x00FF00 }.map(\.box.x) == [48, 96])
     }
 }
+
+struct SheetMentionTests {
+    @Test func givesTheSameCellsTheSameColor() throws {
+        var book = Workbook(sheetName: "Býujet")
+        let other = book.addSheet(named: "Делегация")
+        let here = try #require(book.sheet(1)), there = try #require(book.sheet(other))
+        var edit = SheetEdit(sheet: 1, cell: cell("A9"), text: "=A1+$A$1+B2:C3+'Делегация'!A1+")
+        let mentions = edit.mentions(on: here)
+        #expect(mentions.map(\.color) == [0, 0, 1, 2] && mentions.map(\.isHere) == [true, true, true, false])
+        #expect(mentions.map(\.range) == [area("A1"), area("A1"), area("B2:C3"), area("A1")])
+        #expect(edit.mentions(on: there).map(\.isHere) == [false, false, false, true])
+        let isPointed = edit.point(to: area("D4"), of: here)
+        #expect(isPointed && edit.mentions(on: here).last?.isPointed == true)
+    }
+}

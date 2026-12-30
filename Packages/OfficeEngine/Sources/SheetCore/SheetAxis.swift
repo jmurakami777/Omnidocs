@@ -19,7 +19,7 @@ public struct SheetAxis: Equatable, Sendable {
     public let length: Double
 
     /// - Parameter sizes: from the first to the last, none twice.
-    init(count: Int, standard: Double, sizes: [(indices: ClosedRange<Int>, size: Double)]) {
+    public init(count: Int, standard: Double, sizes: [(indices: ClosedRange<Int>, size: Double)]) {
         var runs: [Run] = [], next = 0, position = 0.0
         for (indices, size) in sizes where indices.lowerBound >= next && indices.upperBound < count {
             position += Double(indices.lowerBound - next) * standard

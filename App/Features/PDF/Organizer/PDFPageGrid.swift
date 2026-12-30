@@ -73,11 +73,11 @@ struct PDFPageGrid<Actions: View>: View {
             .allowsHitTesting(false)
     }
 
-    private static var provider: NSItemProvider {
+    private nonisolated static var provider: NSItemProvider {
         let provider = NSItemProvider()
         provider.registerDataRepresentation(
             forTypeIdentifier: dragType.identifier, visibility: .ownProcess
-        ) { @Sendable finish in
+        ) { finish in
             finish(Data(), nil)
             return nil
         }

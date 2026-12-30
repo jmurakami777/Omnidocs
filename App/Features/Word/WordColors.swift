@@ -9,7 +9,7 @@ struct WordColor: Identifiable {
 
     var id: String { value }
 
-    fileprivate init(_ value: String, _ title: String, hex: String? = nil) {
+    init(_ value: String, _ title: String, hex: String? = nil) {
         let number = UInt32(hex ?? value, radix: 16) ?? 0
         self.value = value
         self.title = title
@@ -20,10 +20,41 @@ struct WordColor: Identifiable {
 /// The colours that somebody can choose from.
 enum WordPalette {
     case text, marker
+    /// Of the letters and of the background of cells in a table.
+    case letters, fill
 
-    var title: String { self == .text ? "Colour of the text" : "Marker" }
-    var symbol: String { self == .text ? "character" : "highlighter" }
-    var colors: [WordColor] { self == .text ? Self.textColors : Self.markerColors }
+    var title: String {
+        switch self {
+        case .text, .letters: "Colour of the text"
+        case .marker: "Marker"
+        case .fill: "Colour of the cells"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .text, .letters: "character"
+        case .marker: "highlighter"
+        case .fill: "paintbrush"
+        }
+    }
+
+    /// What is there without a colour.
+    var none: String {
+        switch self {
+        case .text, .marker: "As in the style"
+        case .letters: "Automatic"
+        case .fill: "None"
+        }
+    }
+
+    var colors: [WordColor] {
+        switch self {
+        case .text, .letters: Self.textColors
+        case .marker: Self.markerColors
+        case .fill: Self.fillColors
+        }
+    }
 
     /// Those that Word calls standard, and some shades of grey.
     private static let textColors = [
@@ -33,6 +64,13 @@ enum WordPalette {
         WordColor("92D050", "Light green"), WordColor("00B050", "Green"), WordColor("00B0F0", "Light blue"),
         WordColor("0070C0", "Blue"), WordColor("002060", "Dark blue"), WordColor("7030A0", "Violet"),
     ]
+
+    /// Pale ones first, because black letters can be read on them.
+    private static let fillColors = [
+        WordColor("FFF2CC", "Pale yellow"), WordColor("E2EFDA", "Pale green"), WordColor("DDEBF7", "Pale blue"),
+        WordColor("FCE4D6", "Pale orange"), WordColor("EDEDED", "Pale grey"), WordColor("E4DFEC", "Pale violet"),
+        WordColor("1C7A3B", "Office green"),
+    ] + textColors
 
     private static let markerColors = [
         WordColor("yellow", "Yellow", hex: "FFFF00"), WordColor("green", "Green", hex: "00FF00"),
@@ -75,7 +113,7 @@ struct WordColorStrip: View {
     var body: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 2) {
-                Button("As in the style") { choose(nil) }
+                Button(palette.none) { choose(nil) }
                     .font(.subheadline.weight(.medium))
                     .padding(.trailing, 8)
                 ForEach(palette.colors) { color in button(color) }

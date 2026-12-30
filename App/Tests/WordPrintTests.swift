@@ -78,11 +78,11 @@ struct WordPrintTests {
         let empty = try WordFile(), url = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).docx")
         let marks = WordTextStyle()
         var edits = WordEdits()
-        edits.margins[0] = [.paragraph(WordParagraph("Ýokarky setir"))]
+        edits.margins[0] = [.paragraph(WordParagraph(inlines: [.text("Ýokarky setir", marks)]))]
         edits.margins[1] = [.paragraph(WordParagraph(inlines: [
             .text("Sahypa ", marks), .kept(WordKept(kind: .pageNumber, label: "1"), marks),
         ]))]
-        edits.body = (1...150).map { .paragraph(WordParagraph("Setir \($0)")) }
+        edits.body = (1...150).map { .paragraph(WordParagraph(inlines: [.text("Setir \($0)", marks)])) }
         try empty.write(edits, to: url)
         let document = try await printed(try WordFile(url), as: "numbers")
         #expect((3...6).contains(document.pageCount), "\(document.pageCount) pages")

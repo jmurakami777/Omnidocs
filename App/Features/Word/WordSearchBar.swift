@@ -96,7 +96,7 @@ struct WordSearchBar: View {
     }
 }
 
-private struct WordFieldLook: ViewModifier {
+struct WordFieldLook: ViewModifier {
     func body(content: Content) -> some View {
         content
             .padding(.horizontal, 12)

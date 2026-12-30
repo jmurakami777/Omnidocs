@@ -82,6 +82,23 @@ extension SheetModel {
         beginEditing(with: "=SUM(" + CellReference(place.numbers).text + ")")
     }
 
+    /// Tells why a formula keeps its old value.
+    func explain(_ cell: CellPosition) async {
+        let address = CellAddress(sheet: sheetID, cell: cell)
+        if state?.circular.contains(address) == true {
+            file.notice = "\(cell.name) needs its own value for its formula, so nothing can be calculated."
+            return
+        }
+        let reason = switch await problem(at: cell) {
+        case .function(let name): "OmniDocs does not know the function \(name)"
+        case .otherFile: "The formula needs another file"
+        case .array: "The formula is made for several cells at once"
+        case .notUnderstood: "OmniDocs does not understand the formula"
+        case nil: "The formula uses a cell with an old value"
+        }
+        file.notice = "\(cell.name): \(reason). So the cell keeps the value that was saved last."
+    }
+
     // MARK: Copying
 
     /// - Returns: the text for other apps.

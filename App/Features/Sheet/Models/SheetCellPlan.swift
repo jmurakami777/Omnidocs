@@ -200,7 +200,8 @@ struct SheetCellPlan {
     /// Without a format, a number loses the digits behind the point for which there is no room.
     private func shortened(_ text: String, _ number: Double, _ look: CellLook, _ room: Double) -> String {
         guard width(text, look) > room else { return text }
-        let isLarge = text.contains("E") || !text.contains(".")
+        // "0.00001" would say much less than "1.2E-05".
+        let isLarge = text.contains("E") || !text.contains(".") || abs(number) < 0.001
         for digits in stride(from: 9, through: 0, by: -1) {
             let zeros = digits > 0 ? "." + String(repeating: "#", count: digits) : ""
             let code = isLarge ? "0" + zeros.replacing("#", with: "0") + "E+00" : "0" + zeros
