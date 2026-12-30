@@ -11,7 +11,8 @@ final class SheetUITests: UITestCase {
     @MainActor
     private func waitFor(_ text: String, at name: String, in app: XCUIApplication) {
         let cell = cell(name, in: app)
-        let isThere = waitUntil { cell.exists && cell.value as? String == text }
+        // An empty cell has no value for the test.
+        let isThere = waitUntil { cell.exists && cell.value as? String ?? "" == text }
         if !isThere { print("AUDIT: \(name) is not \(text) in \(app.debugDescription)") }
         XCTAssertTrue(isThere, "\(name) does not show \(text)")
     }
@@ -35,13 +36,23 @@ final class SheetUITests: UITestCase {
         XCTAssertTrue(waitUntil { self.cell(name, in: app).exists }, "\(name) is not on the screen")
     }
 
+    /// The dark menu of iOS beside the finger. Its entries are not always buttons.
+    @MainActor
+    private func chooseInMenu(_ entry: String, in app: XCUIApplication) {
+        let button = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", entry)).firstMatch
+        if !button.waitForExistence(timeout: patience) { print("AUDIT: no \(entry) in \(app.debugDescription)") }
+        tap(button)
+    }
+
     /// The second touch opens the keyboard.
     @MainActor
     private func write(_ text: String, into name: String, in app: XCUIApplication) {
         goTo(name, in: app)
         tap(app.buttons["sheet.type"].firstMatch)
         XCTAssertTrue(waitUntil { app.buttons["formula.done"].firstMatch.exists }, "The cell cannot be changed")
-        app.typeText(text)
+        // The cell keeps its old text, and the cursor is at the end of it.
+        let old = app.textViews["formula"].firstMatch.value as? String ?? ""
+        app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count) + text)
         tap(app.buttons["formula.done"].firstMatch)
         XCTAssertTrue(app.buttons["formula.done"].firstMatch.waitForNonExistence(timeout: patience))
     }
@@ -90,6 +101,20 @@ final class SheetUITests: UITestCase {
         try savePicture("sheet-formula")
         tap(app.buttons["formula.done"].firstMatch)
         waitFor("5", at: "E8", in: app)
+    }
+
+    @MainActor
+    func testCopiesCells() throws {
+        let app = openBudget()
+        goTo("A3", in: app)
+        cell("A3", in: app).press(forDuration: 1)
+        sleep(1)
+        try savePicture("sheet-menu")
+        chooseInMenu("Copy", in: app)
+        goTo("A7", in: app)
+        cell("A7", in: app).press(forDuration: 1)
+        chooseInMenu("Paste", in: app)
+        waitFor("Билеты", at: "A7", in: app)
     }
 
     @MainActor
@@ -182,7 +207,7 @@ final class SheetUITests: UITestCase {
         chart.tap()
         sleep(1)
         chart.tap()
-        tap(app.buttons["Edit chart"].firstMatch)
+        chooseInMenu("Edit chart", in: app)
         XCTAssertTrue(app.navigationBars["Chart"].waitForExistence(timeout: patience))
         sleep(1)
         try savePicture("sheet-chart-editor")
