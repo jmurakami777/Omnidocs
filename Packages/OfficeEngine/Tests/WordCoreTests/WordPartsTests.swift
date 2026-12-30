@@ -159,6 +159,33 @@ struct WordPartsTests {
         #expect(new.body.root.descendants("w:sectPr").first?.elements.first?.name == "w:footerReference")
     }
 
+    @Test func recognizesPageNumbers() throws {
+        func field(_ code: String) -> String { #"<w:fldSimple w:instr="\#(code)"><w:r><w:t>1</w:t></w:r></w:fldSimple>"# }
+        let long = """
+        <w:r><w:fldChar w:fldCharType="begin"/><w:instrText> numpages \\* MERGEFORMAT </w:instrText>\
+        <w:fldChar w:fldCharType="separate"/><w:t>1</w:t><w:fldChar w:fldCharType="end"/></w:r>
+        """
+        func control(_ content: String) -> String { "<w:sdt><w:sdtContent>\(content)</w:sdtContent></w:sdt>" }
+        let file = try TestWord.file("""
+            <w:p>\(field(" PAGE "))\(long)\(field("DATE"))\(control(field("PAGE")))\(control(field("DATE")))\
+            \(control("<w:r><w:t>12</w:t></w:r>"))</w:p>
+            """)
+        let kinds = file.body.blocks.flatMap(\.paragraphs).flatMap(\.inlines).compactMap { inline in
+            if case .kept(let kept, _) = inline { kept.kind } else { nil }
+        }
+        #expect(kinds == [.pageNumber, .pageCount, .field, .pageNumber, .control, .control])
+        // What nobody has changed is written as it was.
+        #expect(try TestWord.saved(file) { $0 = file.body.blocks }.body.root == file.body.root)
+    }
+
+    @Test func knowsWhichHeadersAreEmpty() throws {
+        let file = try TestWord.rich()
+        let header = try #require(file.margins.first { $0.text == "Header: Şertnama" })
+        #expect(file.isWritten(header.id) && !file.isWritten(99))
+        let empty = try WordFile()
+        #expect(!empty.isWritten(0) && !empty.isWritten(1))
+    }
+
     // MARK: Pictures
 
     @Test func addsAPicture() throws {

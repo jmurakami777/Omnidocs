@@ -157,6 +157,8 @@ public struct WordKept: Equatable, Sendable {
         case field, inserted, deleted, equation, note, shape, control, symbol, contents, other
         /// The number of the page. The only one that the editor can add.
         case pageNumber
+        /// How many pages there are.
+        case pageCount
     }
 
     /// Nil for a new one.

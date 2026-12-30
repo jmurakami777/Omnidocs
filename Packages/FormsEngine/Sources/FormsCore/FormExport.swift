@@ -16,40 +16,47 @@ public struct FormExport: Sendable {
         let answered = Set(responses.flatMap(\.answers).map(\.question))
         // What people have answered does not disappear with the question.
         let questions = form.questions + form.removedQuestions.filter { answered.contains($0.id) }
-        var files: [File] = []
-        let rows = responses.enumerated().map { index, response in
-            [.number(Double(index + 1)), .date(response.date)] + questions.enumerated().map { place, question in
+        var files: [File] = [], rows: [[TableValue]] = []
+        for (index, response) in responses.enumerated() {
+            var row: [TableValue] = [.number(Double(index + 1)), .date(response.date)]
+            for (place, question) in questions.enumerated() {
                 let answer = response[question.id]
-                let own = answer.files.enumerated().map { number, attachment in
-                    let name = Self.harmless(attachment.name)
-                    return File(name: "\(index + 1)-\(place + 1)-\(number + 1) \(name)", attachment: attachment)
-                }
+                let own = Self.files(of: answer, prefix: "\(index + 1)-\(place + 1)")
                 files += own
-                return question.value(answer, files: own)
+                row.append(question.value(answer, files: own))
             }
+            rows.append(row)
         }
-        let start = [DataTable.Column("No.", width: 6), DataTable.Column("Sent", width: 17)]
-        table = DataTable(
-            name: form.title, columns: start + questions.enumerated().map { $1.column(number: $0 + 1) }, rows: rows
-        )
+        var columns = [DataTable.Column("No.", width: 6), DataTable.Column("Sent", width: 17)]
+        for (place, question) in questions.enumerated() { columns.append(question.column(number: place + 1)) }
+        table = DataTable(name: form.title, columns: columns, rows: rows)
         self.files = files
+    }
+
+    private static func files(of answer: FormAnswer, prefix: String) -> [File] {
+        answer.files.enumerated().map { number, attachment in
+            File(name: "\(prefix)-\(number + 1) \(harmless(attachment.name))", attachment: attachment)
+        }
     }
 
     /// A name from a file of somebody else could lead out of the folder, or be too long for one.
     public static func harmless(_ name: String) -> String {
-        let name = String(name.map { character in
-            let isHarmful = character.unicodeScalars.contains { scalar in
-                "/\\:".unicodeScalars.contains(scalar) || scalar.properties.generalCategory == .control
-            }
-            return isHarmful ? "-" : character
-        })
+        var scalars = String.UnicodeScalarView()
+        for scalar in name.unicodeScalars { scalars.append(isHarmful(scalar) ? "-" : scalar) }
+        let name = String(scalars)
         let dot = name.lastIndex(of: ".") ?? name.endIndex
         let ending = name[dot...].count <= 12 ? String(name[dot...]) : ""
-        var length = 0
-        return name.dropLast(ending.count).prefix { character in
+        var stem = "", length = 0
+        for character in name.dropLast(ending.count) {
             length += character.utf8.count
-            return length <= 150
-        } + ending
+            if length > 150 { break }
+            stem.append(character)
+        }
+        return stem + ending
+    }
+
+    private static func isHarmful(_ scalar: Unicode.Scalar) -> Bool {
+        scalar == "/" || scalar == "\\" || scalar == ":" || scalar.properties.generalCategory == .control
     }
 }
 

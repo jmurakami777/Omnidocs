@@ -57,6 +57,12 @@ public struct WordFile: Sendable {
         return body.elements.flatMap(\.setups) + [body.first("w:sectPr")]
     }
 
+    /// Whether a header or footer has anything in it, be it only a picture.
+    public func isWritten(_ margin: Int) -> Bool {
+        stories[margin]?.blocks.flatMap(\.paragraphs).contains { !$0.inlines.isEmpty } == true
+            || stories[margin]?.blocks.contains { if case .kept = $0 { true } else { false } } == true
+    }
+
     // MARK: Pictures
 
     /// A picture of the file.

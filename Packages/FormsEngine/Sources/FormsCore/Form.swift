@@ -92,11 +92,13 @@ public struct FormQuestion: Codable, Equatable, Identifiable, Sendable {
         case steps, isRemoved
     }
 
-    public init(_ kind: Kind, title: String = "", options: [String] = [], isRequired: Bool = false) {
+    public init(
+        _ kind: Kind, title: String = "", explanation: String = "", options: [String] = [], isRequired: Bool = false
+    ) {
         id = UUID()
         self.kind = kind
         self.title = title
-        explanation = ""
+        self.explanation = explanation
         self.isRequired = isRequired
         isLong = false
         allOptions = options.map { FormOption(title: $0) }

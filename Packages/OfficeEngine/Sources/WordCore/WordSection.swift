@@ -17,6 +17,8 @@ public struct WordSection: Equatable, Sendable {
     public var hasFirstPage = false
     /// The number of its first page. Nil: goes on counting.
     public var firstNumber: Int?
+    /// Begins on the page where the section in front of it ends.
+    public var isContinuous = false
 
     public init() {}
 
@@ -40,6 +42,7 @@ public struct WordSection: Equatable, Sendable {
         footer = points(edges, "w:footer") ?? footer
         hasFirstPage = setup.flag("w:titlePg", attribute: "w:val") == true
         firstNumber = setup.first("w:pgNumType")?["w:start"].flatMap(Int.init)
+        isContinuous = setup.first("w:type")?["w:val"] == "continuous"
     }
 }
 

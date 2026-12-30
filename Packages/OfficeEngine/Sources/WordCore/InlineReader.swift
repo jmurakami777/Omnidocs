@@ -49,7 +49,7 @@ struct InlineReader {
             } else {
                 let kept = Array(elements[index...field.end])
                 let style = style(of: kept.last { $0.first("w:t") != nil } ?? kept[0], link: link)
-                keep(kept, .field, field.label(in: elements), style)
+                keep(kept, WordKept.Kind(ofField: field.code), field.label(in: elements), style)
             }
             index = field.end + 1
         }
@@ -77,8 +77,9 @@ struct InlineReader {
         case "w:ins", "w:moveTo": keep([element], .inserted, element.visibleText, style(of: nil, link: link))
         case "w:del", "w:moveFrom": keep([element], .deleted, element.visibleText, style(of: nil, link: link))
         case "m:oMath", "m:oMathPara": keep([element], .equation, element.visibleText, style(of: nil, link: link))
-        case "w:sdt": keep([element], .control, element.visibleText, style(of: nil, link: link))
-        case "w:fldSimple": keep([element], .field, element.visibleText, style(of: nil, link: link))
+        case "w:sdt": keep([element], .init(ofControl: element), element.visibleText, style(of: nil, link: link))
+        case "w:fldSimple":
+            keep([element], .init(ofField: element["w:instr"] ?? ""), element.visibleText, style(of: nil, link: link))
         // Bookmarks and similar things: only beginnings and ends.
         case let name where name.hasSuffix("Start") || name.hasSuffix("End"): anchor(element)
         default: keep([element], .other, element.visibleText, style(of: nil, link: link))
@@ -153,7 +154,35 @@ struct InlineReader {
     }
 }
 
+extension WordKept.Kind {
+    /// - Parameter code: such as "PAGE \\* MERGEFORMAT".
+    fileprivate init(ofField code: String) {
+        self = switch code.split(whereSeparator: \.isWhitespace).first?.uppercased() {
+        case "PAGE": .pageNumber
+        case "NUMPAGES": .pageCount
+        default: .field
+        }
+    }
+
+    /// Word often puts the number of the page into a content control of its own.
+    fileprivate init(ofControl element: XMLElement) {
+        let isNumber = !element.visibleText.isEmpty && element.visibleText.allSatisfy(\.isNumber)
+        let codes = isNumber ? element.codes : []
+        self = codes.count == 1 ? Self(ofField: codes[0]) : .control
+        if self == .field { self = .control }
+    }
+}
+
 extension XMLElement {
+    /// The codes of all fields inside.
+    fileprivate var codes: [String] {
+        switch name {
+        case "w:instrText": [text]
+        case "w:fldSimple": [self["w:instr"] ?? ""]
+        default: elements.flatMap(\.codes)
+        }
+    }
+
     /// The end of a paragraph can be marked as inserted or deleted. Text has other elements for that.
     static let trackedMarks = ["w:ins", "w:del", "w:moveFrom", "w:moveTo"]
 

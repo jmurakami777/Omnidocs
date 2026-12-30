@@ -27,6 +27,11 @@ struct SectionTests {
         #expect(written.body.blocks.flatMap(\.paragraphs).map(\.section) == [nil, 0, 1, nil, nil])
     }
 
+    @Test func knowsWhichSectionsGoOnOnTheSamePage() throws {
+        let file = try TestWord.file(#"<w:p><w:pPr><w:sectPr><w:type w:val="continuous"/></w:sectPr></w:pPr></w:p>"#)
+        #expect(file.sections.map(\.isContinuous) == [true, false])
+    }
+
     /// Backspace at the beginning of the empty paragraph that ends the section.
     @Test func theEndCanMoveToAnotherParagraph() throws {
         let file = try file()

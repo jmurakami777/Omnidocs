@@ -69,11 +69,17 @@ private struct WordMenu: View {
                 .keyboardShortcut("s")
                 .disabled(!model.file.hasUnsavedChanges)
             Button("Save as a copy", systemImage: "doc.on.doc") { attempt { try await model.file.saveCopy() } }
+            Menu("Export", systemImage: "arrow.up.doc") {
+                Button("PDF", systemImage: "doc.richtext") { export(.pdf) }
+                Button("Plain text", systemImage: "doc.plaintext") { export(.txt) }
+            }
             Button("Share", systemImage: "square.and.arrow.up") {
                 attempt { display.sheet = .share(try await model.file.share()) }
             }
         }
     }
+
+    private func export(_ kind: WordExportKind) { Task { await model.export(as: kind, with: WordPrinter()) } }
 
     private var isPaper: Binding<Bool> {
         Binding { model.preferences.isPaper } set: { isPaper in Task { await model.setPaper(isPaper) } }

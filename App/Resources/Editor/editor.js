@@ -14,6 +14,7 @@ import { listPlace, numbers } from "./lists.js";
 import { PictureLook } from "./pictures.js";
 import { emptyLook, sections } from "./plugins.js";
 import * as finding from "./search.js";
+import { partsOf, printable, showParts } from "./print.js";
 import { schema } from "./schema.js";
 import * as tables from "./tables.js";
 import { count, plainText } from "./text.js";
@@ -192,6 +193,38 @@ const page = {
     view.dispatch(tr.setSelection(TextSelection.near(place)));
     const { top } = view.coordsAtPos(place.pos);
     window.scrollTo({ top: window.scrollY + top - 24 });
+  },
+
+  /**
+   * Turns the page into something that is only printed. It has to be opened again before anybody can write.
+   * @returns the sections, from top to bottom, by their numbers. Null: the last one.
+   */
+  async print() {
+    const parts = partsOf(view.state.doc);
+    const text = printable(view.dom, parts);
+    view.destroy();
+    view = null;
+    document.documentElement.classList.remove("paper");
+    document.documentElement.classList.add("printed");
+    document.getElementById("text").replaceChildren(text);
+    const isLoaded = (image) => image.complete || new Promise((go) => (image.onload = image.onerror = go));
+    await Promise.all([...document.images].map(isLoaded));
+    return parts.map(({ section }) => section);
+  },
+  /** Shows only these sections. */
+  printParts: (first, last) => showParts(document.querySelector(".ProseMirror"), first, last),
+  /** @returns the height of a text of this width. Both in points. */
+  printedHeight(width) {
+    const text = document.querySelector(".ProseMirror");
+    text.style.width = `${width}pt`;
+    return (text.getBoundingClientRect().height * 3) / 4;
+  },
+  /** @returns whether any of them is shown. */
+  printNumbers(number, count) {
+    const numbers = document.querySelectorAll(".pageNumber"), counts = document.querySelectorAll(".pageCount");
+    for (const place of numbers) place.textContent = number;
+    for (const place of counts) place.textContent = count;
+    return numbers.length + counts.length > 0;
   },
 
   /** The words of each comment, from top to bottom. */

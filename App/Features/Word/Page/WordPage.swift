@@ -68,7 +68,7 @@ final class WordPage: NSObject, WordEditing {
 
     /// - Parameter body: gets the arguments by their names and gives back a text, or nothing.
     @discardableResult
-    private func call(_ body: String, _ arguments: [String: String] = [:]) async throws -> String {
+    func call(_ body: String, _ arguments: [String: String] = [:]) async throws -> String {
         try await ready()
         do {
             return try await view.callAsyncJavaScript(body, arguments: arguments, contentWorld: .page) as? String ?? ""
@@ -80,12 +80,16 @@ final class WordPage: NSObject, WordEditing {
     }
 
     /// Calls a function of the page.
-    private func ask<Answer: Decodable>(_ name: String, _ values: WordCommand.Value...) async throws -> Answer {
+    func ask<Answer: Decodable>(_ name: String, _ values: WordCommand.Value...) async throws -> Answer {
         let answer = try await call(
             "return JSON.stringify(window.editor[name](...JSON.parse(values)) ?? null)",
             ["name": name, "values": try Self.json(values)]
         )
-        return try JSONDecoder().decode(Answer.self, from: Data(answer.utf8))
+        return try decode(answer)
+    }
+
+    func decode<Answer: Decodable>(_ answer: String) throws -> Answer {
+        try JSONDecoder().decode(Answer.self, from: Data(answer.utf8))
     }
 
     private static func json(_ value: some Encodable) throws -> String {
