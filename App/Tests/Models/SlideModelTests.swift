@@ -39,6 +39,16 @@ struct SlideModelTests {
         model.typed(text, selection: words.utf16.count..<words.utf16.count)
     }
 
+    /// PowerPoint shall open it too, so the picture has to be a real one.
+    @Test func writesTheDemoForPowerPoint() throws {
+        guard let folder = ProcessInfo.processInfo.environment["SAMPLE_DIR"] else { return }
+        let picture = try #require(Data(base64Encoded: """
+            iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAGElEQVR4nGOQq8iDIwa5BXlwxCB3Ig+O\
+            AP5fDhGsWoEQAAAAAElFTkSuQmCC
+            """))
+        try DemoSlides.write(to: URL(filePath: folder).appending(path: "deck-demo.pptx"), picture: picture)
+    }
+
     // MARK: Slides
 
     @Test func opensAndGoesThroughTheSlides() async throws {

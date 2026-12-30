@@ -64,9 +64,6 @@ struct OfficePrintTests {
     @Test func printsSlides() async throws {
         let file = folder.appending(path: "Plan.pptx")
         try DemoSlides.write(to: file, picture: picture(CGSize(width: 300, height: 200), .systemTeal))
-        if let samples = Self.samples {
-            try? FileManager.default.copyItem(at: file, to: samples.appending(path: "deck-demo.pptx"))
-        }
         let deck = try Deck(file)
         let document = try await document("office-slides") { target in
             try await tools.slides.printPDF(deck, "Plan", target) { _ in }
