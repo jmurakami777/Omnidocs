@@ -18,6 +18,13 @@ struct PageDocument: Codable, Equatable, Sendable {
         var text: [PageNode.Mark]
     }
 
+    /// The look of some text that says more than the editor can change.
+    struct Look: Codable, Equatable, Sendable {
+        var css: String?
+        /// The values among them that the buttons of the editor show.
+        var text: [PageNode.Mark]
+    }
+
     struct Paper: Codable, Equatable, Sendable {
         var width: Double
         var height: Double
@@ -28,8 +35,7 @@ struct PageDocument: Codable, Equatable, Sendable {
     }
 
     var blocks: [PageNode]
-    /// The look of text that says more than the editor can change, by its number.
-    var looks: [String]
+    var looks: [Look]
     var styles: [Style]
     /// The style of paragraphs that name none.
     var standard: String?
@@ -57,7 +63,9 @@ extension WordFile {
         let document = PageDocument(
             // An editor needs something to write in.
             blocks: nodes.isEmpty ? [PageNode(type: "paragraph")] : nodes,
-            looks: story?.sources.looks.map { styles.css(ofText: $0).text ?? "" } ?? [],
+            looks: story?.sources.looks.map {
+                PageDocument.Look(css: styles.css(ofText: $0).text, text: Self.marks(styles.look(of: $0)))
+            } ?? [],
             styles: styles.all.filter { $0.kind == "paragraph" }.map(style), standard: styles.standard("paragraph")?.id,
             lists: numbering.lists(styles: styles).merging(WordNumbering.templates) { old, _ in old },
             papers: papers.map {
@@ -87,7 +95,6 @@ extension WordFile {
     private func style(_ style: WordStyles.Style) -> PageDocument.Style {
         let layout = styles.layout(ofParagraph: style.id)
         let paragraph = PageNode(.paragraph(WordParagraph(layout: layout)), WordSources())
-        let text = PageNode(.text("", styles.look(ofText: style.id)))
         let level = style.element.at("w:pPr", "w:outlineLvl")?["w:val"].flatMap(Int.init)
         let heading = WordStyles.heading(style.name) ?? level.flatMap { $0 < 9 ? $0 + 1 : nil }
         let isBasic = style.isDefault || style.isNew || heading != nil
@@ -95,9 +102,11 @@ extension WordFile {
             id: style.id, name: style.title, css: styles.css(ofParagraph: style.id).text,
             next: styles[style.element.first("w:next")?["w:val"]]?.id, heading: heading,
             isListed: isBasic || (!style.isHidden && style.element.first("w:qFormat") != nil),
-            layout: paragraph.attrs ?? PageNode.Attributes(), text: text.marks ?? []
+            layout: paragraph.attrs ?? PageNode.Attributes(), text: Self.marks(styles.look(ofText: style.id))
         )
     }
+
+    private static func marks(_ style: WordTextStyle) -> [PageNode.Mark] { PageNode(.text("", style)).marks ?? [] }
 
     /// Reads what the editor page has sent.
     public static func blocks(fromPage data: Data) throws(OfficeError) -> [WordBlock] {

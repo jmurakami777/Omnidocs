@@ -1,0 +1,86 @@
+// Copy, cut and paste. Inside of one text nothing gets lost.
+import { DOMSerializer, Fragment, Slice } from "prosemirror-model";
+import { Plugin } from "prosemirror-state";
+import { fileToken, styleOf } from "./file.js";
+import { schema } from "./schema.js";
+import { plainText } from "./text.js";
+
+// The last thing that was copied here. Its key is in the clipboard, so that we recognize it when it comes back.
+let copied = null;
+let comesBack = false;
+
+class Serializer extends DOMSerializer {
+  serializeFragment(fragment, options, target) {
+    const dom = super.serializeFragment(fragment, options, target);
+    if (!target && copied) dom.firstElementChild?.setAttribute("data-copy", copied.key);
+    return dom;
+  }
+}
+
+// For other apps: headings are headings.
+const { nodes, marks } = DOMSerializer.fromSchema(schema);
+const paragraph = (node) => {
+  const [, attributes, hole] = nodes.paragraph(node);
+  const heading = headingLevel(node);
+  return [heading ? "h" + heading : "p", { style: attributes.style ?? "" }, hole];
+};
+
+function headingLevel({ attrs }) {
+  const level = styleOf(attrs.style).heading;
+  return level && level <= 6 ? level : null;
+}
+
+const serializer = new Serializer({ ...nodes, paragraph }, marks);
+
+/** Lines of plain text become paragraphs that look like the one around them. */
+function readLines(text, $context) {
+  const { attrs, type } = $context.parent;
+  const look = { ...attrs, source: null, section: null, page: null };
+  const textMarks = $context.marks();
+  const lines = text.replace(/\r\n?/g, "\n").split("\n");
+  // The end of the last line is not another one.
+  if (lines.length > 1 && !lines[lines.length - 1]) lines.pop();
+  const parts = lines.map((line) => type.create(look, line ? schema.text(line, textMarks) : null));
+  return new Slice(Fragment.from(parts), 1, 1);
+}
+
+/** A comment belongs to one place. Only text that was cut out may bring it along. */
+export function withoutKnownComments(slice, doc) {
+  const known = new Set();
+  doc.descendants((node) => {
+    for (const mark of node.marks) if (mark.type === schema.marks.comment) known.add(mark.attrs.id);
+  });
+  if (!known.size) return slice;
+  const clean = (fragment) => {
+    const children = [];
+    fragment.forEach((node) => {
+      const kept = node.marks.filter((mark) => mark.type !== schema.marks.comment || !known.has(mark.attrs.id));
+      const child = kept.length === node.marks.length ? node : node.mark(kept);
+      children.push(child.content.size ? child.copy(clean(child.content)) : child);
+    });
+    return Fragment.from(children);
+  };
+  return new Slice(clean(slice.content), slice.openStart, slice.openEnd);
+}
+
+export const clipboard = new Plugin({
+  props: {
+    transformCopied(slice) {
+      copied = { key: Math.random().toString(36).slice(2), token: fileToken(), slice };
+      return slice;
+    },
+    clipboardSerializer: serializer,
+    clipboardTextSerializer: (slice) => plainText(slice.content),
+    clipboardTextParser: (text, $context) => ($context.parent.isTextblock ? readLines(text, $context) : null),
+    transformPastedHTML(html) {
+      comesBack = copied !== null && copied.token === fileToken() && html.includes(`data-copy="${copied.key}"`);
+      return html;
+    },
+    transformPasted(slice, view) {
+      const own = comesBack ? copied.slice : slice;
+      comesBack = false;
+      // Text that is being dragged to another place is still in the old one.
+      return view.dragging?.move ? own : withoutKnownComments(own, view.state.doc);
+    },
+  },
+});

@@ -1,0 +1,23 @@
+{
+  "name": "omnidocs-editor",
+  "description": "Only for tests, and for copying the libraries of the editor page. The app needs no Node.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "libraries": "node libraries.mjs",
+    "check": "node libraries.mjs --check",
+    "test": "node --import ./resolve.mjs --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "prosemirror-commands": "1.7.3",
+    "prosemirror-dropcursor": "1.8.4",
+    "prosemirror-gapcursor": "1.4.1",
+    "prosemirror-history": "1.5.3",
+    "prosemirror-keymap": "1.2.3",
+    "prosemirror-model": "1.26.0",
+    "prosemirror-state": "1.4.4",
+    "prosemirror-tables": "1.8.5",
+    "prosemirror-transform": "1.14.0",
+    "prosemirror-view": "1.46.0"
+  }
+}

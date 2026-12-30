@@ -139,6 +139,8 @@ struct WordFileTests {
         let sent = try JSONEncoder().encode(PageText(blocks: document.blocks))
         #expect(try WordFile.blocks(fromPage: sent) == file.body.blocks)
         #expect(document.looks.count == file.body.sources.looks.count)
+        // The look of a link comes from a style of its own.
+        #expect(document.looks.contains { $0.text.contains { $0.type == "underline" && $0.attrs?.value == "single" } })
         #expect(document.standard == "Normal" && document.papers.count == 2)
         #expect(document.lists["bullet"]?.levels.count == 9)
         #expect(throws: OfficeError.cannotWrite) { try WordFile.blocks(fromPage: Data("[]".utf8)) }

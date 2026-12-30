@@ -113,6 +113,14 @@ struct WordStyles: Sendable {
         return all.reduce(WordTextStyle()) { $0.replaced(by: WordTextStyle($1, fonts: fonts)) }
     }
 
+    /// The values of text that can have a style of its own, such as "Strong".
+    func look(of properties: XMLElement) -> WordTextStyle {
+        let name = properties.first("w:rStyle")?["w:val"], isKnown = self[name]?.kind == "character"
+        let styles = isKnown ? family(of: name, "character") : []
+        let all = styles.map { $0.element.first("w:rPr") } + [properties]
+        return all.reduce(WordTextStyle()) { $0.replaced(by: WordTextStyle($1, fonts: fonts)) }
+    }
+
     func look(ofTable properties: XMLElement?) -> TableLook {
         let styles = family(of: properties?.first("w:tblStyle")?["w:val"], "table").map(\.element)
         return TableLook(properties, styles: styles, fonts: fonts)
@@ -143,7 +151,9 @@ extension WordTextStyle {
         new.isItalic = other.isItalic ?? isItalic
         new.underline = other.underline ?? underline
         new.isStruck = other.isStruck ?? isStruck
+        new.position = other.position ?? position
         new.color = other.color ?? color
+        new.highlight = other.highlight ?? highlight
         new.size = other.size ?? size
         new.font = other.font ?? font
         return new

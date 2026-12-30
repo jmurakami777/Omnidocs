@@ -1,0 +1,36 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-EhsKgchrAQPzoLrPTYIbjyL3wHJiLoTEFLed8vi9sJI='; style-src 'self' 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Document</title>
+<link rel="stylesheet" href="lib/prosemirror-view.css">
+<link rel="stylesheet" href="lib/prosemirror-tables.css">
+<link rel="stylesheet" href="lib/prosemirror-gapcursor.css">
+<link rel="stylesheet" href="page.css">
+<script type="importmap">
+{
+  "imports": {
+    "orderedmap": "./lib/orderedmap.js",
+    "prosemirror-commands": "./lib/prosemirror-commands.js",
+    "prosemirror-dropcursor": "./lib/prosemirror-dropcursor.js",
+    "prosemirror-gapcursor": "./lib/prosemirror-gapcursor.js",
+    "prosemirror-history": "./lib/prosemirror-history.js",
+    "prosemirror-keymap": "./lib/prosemirror-keymap.js",
+    "prosemirror-model": "./lib/prosemirror-model.js",
+    "prosemirror-state": "./lib/prosemirror-state.js",
+    "prosemirror-tables": "./lib/prosemirror-tables.js",
+    "prosemirror-transform": "./lib/prosemirror-transform.js",
+    "prosemirror-view": "./lib/prosemirror-view.js",
+    "rope-sequence": "./lib/rope-sequence.js",
+    "w3c-keyname": "./lib/w3c-keyname.js"
+  }
+}
+</script>
+<script type="module" src="editor.js"></script>
+</head>
+<body>
+<main id="text"></main>
+</body>
+</html>

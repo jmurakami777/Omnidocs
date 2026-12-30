@@ -126,6 +126,12 @@ jobs:
       - name: Coverage
         if: ${{ !cancelled() }}
         run: xcrun xccov view --report --only-targets result.xcresult | tee "$OUT/coverage.txt" || true
+      - name: Make the pictures smaller
+        if: ${{ !cancelled() }}
+        # Large enough to look at, and four times faster to load.
+        run: |
+          shopt -s nullglob
+          for picture in "$OUT"/screen-*.png; do sips --resampleHeightWidthMax 1400 "$picture" > /dev/null; done
       - uses: actions/upload-artifact@v7
         if: ${{ always() }}
         with:

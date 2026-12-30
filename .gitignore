@@ -8,3 +8,4 @@ App/Info.plist
 *.ipa
 .DS_Store
 .claude/
+node_modules/
