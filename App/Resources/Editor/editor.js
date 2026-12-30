@@ -147,6 +147,7 @@ const page = {
   run(name, ...values) {
     const command = runnable[name];
     if (!command || !view || (!isEditable && !harmless.has(name))) return false;
+    if (name === "replace" || name === "replaceAll") apply(finding.searchAgain);
     return command(...values)(view.state, view.dispatch, view);
   },
 
@@ -172,6 +173,7 @@ const page = {
     return foundPlaces();
   },
   moveFound(direction) {
+    apply(finding.searchAgain);
     apply(finding.moveFound(direction));
     apply(finding.showFound);
     return foundPlaces();

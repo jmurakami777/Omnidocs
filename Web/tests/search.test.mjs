@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { findAll, moveFound, replaceAllFound, replaceFound, search, searchKey, setSearch, showFound } from "../../App/Resources/Editor/search.js";
+import { findAll, moveFound, replaceAllFound, replaceFound, search, searchAgain, searchKey, setSearch, showFound } from "../../App/Resources/Editor/search.js";
 import { cursor, mark, open, p, pieces, press, select, start, text, type } from "./page.mjs";
 
 const places = (doc, query, options) => findAll(doc, query, options).map(({ from }) => from);
@@ -65,5 +65,13 @@ test("replaces everything in one step", () => {
 test("the places move while somebody types", () => {
   let state = press(start(open(p("one word"), p("word")), search), setSearch("word"));
   state = type(select(state, 1), "xx ");
-  assert.deepEqual(searchKey.getState(state).found.map(({ from }) => from), [8, 14]);
+  const places = () => searchKey.getState(state).found.map(({ from }) => from);
+  assert.deepEqual(places(), [8, 14]);
+  state = type(select(state, 9), "x");
+  assert.deepEqual(places(), [8, 15]);
+  assert.equal(searchKey.getState(state).isOld, true);
+  // In the next pause, the word that is no longer the same is forgotten.
+  state = press(state, searchAgain);
+  assert.deepEqual(places(), [15]);
+  assert.equal(searchAgain(state), false);
 });

@@ -34,6 +34,9 @@ export function findAll(doc, query, { matchesCase = false, wholeWords = false } 
 
 export const searchKey = new PluginKey("search");
 
+/** How long somebody has to stop writing before the whole text is searched again. */
+const PAUSE = 300;
+
 const NOTHING = { query: "", options: {}, found: [], current: -1, set: DecorationSet.empty };
 
 function result(doc, query, options, near) {
@@ -50,6 +53,21 @@ function withCurrent(doc, value, current) {
   return { ...value, current, set: DecorationSet.create(doc, marks) };
 }
 
+/** The places as they are after somebody has written something. New ones are found in the next pause. */
+function moved(old, { doc, mapping }) {
+  const found = old.found
+    .map(({ from, to }) => ({ from: mapping.map(from, 1), to: mapping.map(to, -1) }))
+    .filter(({ from, to }) => to > from);
+  return { ...old, found, current: Math.min(old.current, found.length - 1), set: old.set.map(mapping, doc), isOld: true };
+}
+
+/** Before somebody goes to another place, or replaces something. */
+export const searchAgain = (state, dispatch) => {
+  if (!searchKey.getState(state).isOld) return false;
+  dispatch?.(state.tr.setMeta(searchKey, { isAgain: true }));
+  return true;
+};
+
 export const search = new Plugin({
   key: searchKey,
   state: {
@@ -58,10 +76,22 @@ export const search = new Plugin({
       const change = transaction.getMeta(searchKey);
       if (change?.query !== undefined) return result(transaction.doc, change.query, change.options, change.near);
       if (change?.current !== undefined) return withCurrent(transaction.doc, old, change.current);
-      if (!transaction.docChanged || !old.query) return old;
-      const near = change?.near ?? transaction.mapping.map(old.found[old.current]?.from ?? 0);
+      const isAgain = change?.near !== undefined || change?.isAgain;
+      if (!old.query || (!transaction.docChanged && !isAgain)) return old;
+      if (!isAgain) return moved(old, transaction);
+      const near = change.near ?? transaction.mapping.map(old.found[old.current]?.from ?? 0);
       return result(transaction.doc, old.query, old.options, near);
     },
+  },
+  view: () => {
+    let timer = null;
+    return {
+      update(view) {
+        clearTimeout(timer);
+        if (searchKey.getState(view.state).isOld) timer = setTimeout(() => searchAgain(view.state, view.dispatch), PAUSE);
+      },
+      destroy: () => clearTimeout(timer),
+    };
   },
   props: { decorations: (state) => searchKey.getState(state).set },
 });
@@ -101,7 +131,8 @@ export const replaceAllFound = (text) => (state, dispatch) => {
   const { found } = searchKey.getState(state);
   if (!found.length) return false;
   // From the end, so that the places further up stay right.
-  dispatch?.(found.reduceRight((transaction, { from, to }) => replace(transaction, text, from, to), state.tr));
+  const transaction = found.reduceRight((all, { from, to }) => replace(all, text, from, to), state.tr);
+  dispatch?.(transaction.setMeta(searchKey, { isAgain: true }));
   return true;
 };
 
