@@ -4,7 +4,7 @@ Offline-first iPhone and iPad app to open, edit, convert and export Word, Excel,
 
 Target: iOS 18.0 and later, iPhone and iPad, with Stage Manager, several windows and Apple Pencil.
 
-Status: phase 1. Milestones 1.1 and 1.2 passed on the iOS 18.6 simulator, last on 30 December 2026. Next: milestone 1.3.
+Status: phase 1 is complete in the iOS 18.6 simulator (milestones 1.1 to 1.6, 30 December 2026). Not tested on a real device yet. Next: phase 2, PDF.
 
 - Phases, dependencies, acceptance tests: [docs/ROADMAP.md](docs/ROADMAP.md)
 - File types, permissions, entitlements: [docs/INFO-PLIST.md](docs/INFO-PLIST.md)
@@ -26,9 +26,19 @@ The development PC runs Windows: no Xcode and no Swift toolchain. `xcodebuild` r
 | Apple targets, app, simulator tests                   | Mac job, `xcodebuild`    | slow, Macs are scarce |
 | Touch, Pencil, AirPlay, "Open in"                     | real device, by the user | by hand               |
 
-- Work in progress: a push to a branch `try/<name>` runs the Linux tests only, a push to `mac/<name>` adds one test run on a Mac, without an app for the phone. The next push to the same branch stops a running build.
+- Work in progress: a push to a branch runs only what its name asks for. The next push to the same branch stops a running build.
+
+  | Branch                   | What runs                                                                 |
+  | ------------------------ | ------------------------------------------------------------------------- |
+  | `try/<name>`             | the Linux tests                                                           |
+  | `mac/<name>`             | the Linux tests and all tests on one Mac, without an app for the phone    |
+  | `unit/<name>`            | all tests on a Mac except the screen tests                                |
+  | `unit/<target>/<group>`  | one group of tests, such as `unit/ArchiveEngineTests/ZipTests`            |
+  | `ui/<class>`             | the screen tests of one class, on an iPhone and an iPad                   |
+  | `ui/<class>/<test>`      | one screen test, four times on each device, for something that rarely fails |
+
 - The Linux tests also build everything with Swift 6.2, the compiler in Xcode 26.3. It refuses some code that newer ones accept.
-- Results of these trials: the pre-releases `linux-try-<name>`, `linux-mac-<name>` and `trial-mac-<name>`. The next push to `main` removes them.
+- Results of these trials: the pre-releases `linux-<branch>` and `trial-<branch>`, with `-` instead of `/`. The next push to `main` removes them.
 - GitHub allows 60 interface calls per hour without signing in. `git ls-remote --tags` shows when a result is published, and downloads from a release do not count.
 - Every push of code: images `macos-15` and `macos-15-intel`, Xcode 26.3, iOS 18.6 simulator. Both try, the first good result is enough. This is the lowest iOS we can test and the build that ships. 18.0 itself is compiled for, not tested. A commit that changes only documents says `[skip ci]`, except for `THIRD-PARTY.md`, which is part of the app.
 - Every finished milestone: push a tag such as `milestone-1.2`. It starts the `xcode-27` image with Xcode 27.2 and the iOS 27.2 simulator. GitHub drops a job when no Mac is free for 15 minutes, so it tries up to three times. Judge by the job that ran: the run as a whole can show "cancelled" although a later try passed.
@@ -158,6 +168,8 @@ Every opened file is hostile until proven otherwise.
 ## Tests
 
 - Swift Testing (`@Test`, `#expect`). UI tests use XCTest, because Swift Testing does not cover them.
+- A screen test finds things by identifier, because an iPad shows the sidebar behind a sheet, with buttons of the same name. It waits with `waitUntil` or `tap`, never for a fixed time.
+- When the app does not come to rest during a screen test, `watch_app.sh` writes down what the Mac and the app are busy with (`hang-*.txt`).
 - Write the test first for every parser, formula function and archive operation. At least 80% coverage in Core targets.
 - Round trip for every Office format: open, change one thing, save, reopen; every untouched part must be byte-identical or equal as XML.
 - Each fixed bug gets a test, and a sample file in the `Samples` folder of the package where a file is needed. SwiftPM bundles only files inside the package.

@@ -23,6 +23,13 @@ class UITestCase: XCTestCase {
         app.buttons.matching(identifier: name).firstMatch
     }
 
+    /// Waits for an element that is still on its way. A touch beside a sheet would close it.
+    @MainActor
+    func tap(_ element: XCUIElement) {
+        XCTAssertTrue(waitUntil { element.isHittable }, "\(element) cannot be touched")
+        element.tap()
+    }
+
     /// Waits for the file, because the screen before it can still be moving.
     @MainActor
     func open(_ name: String, in app: XCUIApplication) {
