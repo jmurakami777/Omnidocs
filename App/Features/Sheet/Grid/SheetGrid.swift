@@ -43,7 +43,7 @@ final class SheetGrid: UIView {
     var isFilling = false { didSet { layoutCells() } }
     var target: CellRange?
     var scroller: CADisplayLink?
-    var lastTap: (cell: CellPosition, time: TimeInterval)?
+    var lastTap: (cell: CellPosition, time: ContinuousClock.Instant)?
     var menu: UIEditMenuInteraction?
     /// See SheetGrid+Accessibility.
     var elements: [Any]?

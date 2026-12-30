@@ -16,7 +16,7 @@ extension SheetGrid {
 
     /// As far as a finger can miss a small handle.
     private static let reach = 24.0
-    private static let doubleTap = 0.35
+    private static let doubleTap = Duration.milliseconds(350)
     private static let smallest = 6.0
 
     func addTouches() {
@@ -84,8 +84,8 @@ extension SheetGrid {
 
     private func tap(_ cell: CellPosition, at point: CGPoint) {
         guard let content else { return }
-        let time = ProcessInfo.processInfo.systemUptime
-        let isSecond = lastTap.map { $0.cell == cell && time - $0.time < Self.doubleTap } ?? false
+        let time = ContinuousClock.now
+        let isSecond = lastTap.map { $0.cell == cell && $0.time.duration(to: time) < Self.doubleTap } ?? false
         lastTap = (cell, time)
         if content.edit == nil {
             if let filter = model.filter(at: cell), isOnFilterButton(point, of: cell) {

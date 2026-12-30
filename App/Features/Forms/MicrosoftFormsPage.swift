@@ -64,6 +64,7 @@ final class MicrosoftFormsPage: NSObject {
         view.uiDelegate = self
         view.allowsLinkPreview = false
         // Pages inside of the page change these without telling the delegate.
+        // SAFETY: a web view belongs to the main thread and changes its values only there.
         observations = [
             view.observe(\.url) { [weak self] _, _ in MainActor.assumeIsolated { self?.update() } },
             view.observe(\.isLoading) { [weak self] _, _ in MainActor.assumeIsolated { self?.update() } },
