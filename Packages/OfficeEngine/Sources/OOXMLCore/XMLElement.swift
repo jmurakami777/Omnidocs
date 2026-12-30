@@ -2,7 +2,7 @@ import Foundation
 
 /// One element with everything inside, in the order of the file. What OmniDocs does not know stays in it and is
 /// written back.
-public struct XMLElement: Equatable, Sendable {
+public struct XMLElement: Hashable, Sendable {
     public var name: String
     public var attributes: [XMLAttribute]
     public var children: [XMLNode]
@@ -21,7 +21,7 @@ public struct XMLElement: Equatable, Sendable {
     }
 }
 
-public enum XMLNode: Equatable, Sendable {
+public enum XMLNode: Hashable, Sendable {
     case element(XMLElement)
     case text(String)
     /// A comment or an instruction, as it is written.
@@ -76,7 +76,11 @@ extension XMLElement {
                 if let newValue { attributes.append(XMLAttribute(attribute, newValue)) }
                 return
             }
-            if let newValue { attributes[index] = XMLAttribute(attribute, newValue) } else { attributes.remove(at: index) }
+            if let newValue {
+                attributes[index] = XMLAttribute(attribute, newValue)
+            } else {
+                attributes.remove(at: index)
+            }
         }
     }
 
@@ -96,6 +100,12 @@ extension XMLElement {
     /// Follows one name after the other.
     public func at(_ path: String...) -> XMLElement? {
         path.reduce(self) { $0?.first($1) }
+    }
+
+    /// Whether something is switched on. Office leaves out the value when it is, and the element when nobody has
+    /// decided.
+    public func flag(_ name: String, attribute: String) -> Bool? {
+        first(name).map { !["0", "false", "off", "none"].contains($0[attribute] ?? "") }
     }
 
     /// The text directly in this element.

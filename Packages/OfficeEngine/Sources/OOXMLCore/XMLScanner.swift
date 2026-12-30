@@ -8,7 +8,7 @@ public enum XMLError: Error, Equatable, Sendable {
     case tooDeep
 }
 
-public struct XMLAttribute: Equatable, Sendable {
+public struct XMLAttribute: Hashable, Sendable {
     public let name: String
     public let value: String
 

@@ -6,6 +6,7 @@ let package = Package(
     platforms: [.iOS(.v18)],
     products: [
         .library(name: "OOXMLCore", targets: ["OOXMLCore"]),
+        .library(name: "WordCore", targets: ["WordCore"]),
     ],
     dependencies: [
         // 0.9.21
@@ -15,10 +16,12 @@ let package = Package(
     ],
     targets: [
         .target(name: "OOXMLCore", dependencies: [.product(name: "ZIPFoundation", package: "ZIPFoundation")]),
+        .target(name: "WordCore", dependencies: ["OOXMLCore"]),
         .testTarget(
             name: "OOXMLCoreTests",
             dependencies: ["OOXMLCore", .product(name: "ZIPFoundation", package: "ZIPFoundation")]
         ),
+        .testTarget(name: "WordCoreTests", dependencies: ["WordCore"], resources: [.copy("Files")]),
     ],
     swiftLanguageModes: [.v6]
 )
