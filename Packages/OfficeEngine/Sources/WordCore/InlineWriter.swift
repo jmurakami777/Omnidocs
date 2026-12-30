@@ -1,3 +1,4 @@
+import Foundation
 import OOXMLCore
 
 /// Writes what stands inside one paragraph.
@@ -197,11 +198,11 @@ struct InlineWriter {
         }
         let isCopy = !shared.used.insert(source).inserted
         return shared.sources.inlines[source].map { run in
-            PictureXML.resized(isCopy ? renumbered(run) : run, width: width, height: height)
+            PictureXML.changed(isCopy ? renumbered(run) : run, to: picture)
         }
     }
 
-    private static func units(_ points: Double) -> Int { Int((min(max(points, 1), 1600) * 12_700).rounded()) }
+    static func units(_ points: Double) -> Int { Int((min(max(points, 1), 1600) * 12_700).rounded()) }
 
     /// A copy needs numbers of its own.
     private mutating func renumbered(_ element: XMLElement) -> XMLElement {
@@ -258,8 +259,35 @@ enum PictureXML {
         return XMLElement("w:drawing", [:], [inline])
     }
 
-    /// Changes the size where it is written. A difference that nobody can see is none.
-    static func resized(_ element: XMLElement, width: Int, height: Int) -> XMLElement {
+    /// Changes the size and the description where they are written, also in the form for older programs.
+    static func changed(_ element: XMLElement, to picture: WordPicture) -> XMLElement {
+        let size = (width: InlineWriter.units(picture.width), height: InlineWriter.units(picture.height))
+        return described(resized(element, width: size.width, height: size.height), picture)
+    }
+
+    private static func described(_ element: XMLElement, _ picture: WordPicture) -> XMLElement {
+        var copy = element
+        switch copy.name {
+        case "wp:docPr":
+            if (copy["descr"] ?? "") != picture.description { copy["descr"] = picture.description }
+            return copy
+        case "v:shape":
+            copy["style"] = copy["style"].map { VMLStyle.resized($0, width: picture.width, height: picture.height) }
+            let old = copy["alt"] ?? copy.descendants("v:imagedata").first?["o:title"] ?? ""
+            if old != picture.description { copy["alt"] = picture.description }
+            return copy
+        // A drawing can contain other drawings. Those are not the picture.
+        case "a:graphic", "w:txbxContent": return copy
+        default: break
+        }
+        copy.children = copy.children.map { node in
+            if case .element(let child) = node { .element(described(child, picture)) } else { node }
+        }
+        return copy
+    }
+
+    /// A difference that nobody can see is none.
+    private static func resized(_ element: XMLElement, width: Int, height: Int) -> XMLElement {
         var copy = element
         // Only the picture itself, not what else a group may contain.
         if ["wp:extent", "a:ext"].contains(copy.name), let oldWidth = copy.whole("cx"),
@@ -276,5 +304,34 @@ enum PictureXML {
             }
         }
         return copy
+    }
+}
+
+/// The look of pictures from before 2007, such as "width:160pt;height:50pt".
+enum VMLStyle {
+    /// In points.
+    static func length(_ name: String, in style: String) -> Double {
+        for rule in style.split(separator: ";") {
+            guard let value = value(name, in: rule) else { continue }
+            let number = Double(value.prefix { $0.isNumber || $0 == "." }) ?? 0
+            return value.hasSuffix("in") ? number * 72 : number
+        }
+        return 0
+    }
+
+    private static func value(_ name: String, in rule: Substring) -> String? {
+        let parts = rule.split(separator: ":").map { $0.trimmingCharacters(in: .whitespaces) }
+        return parts.count == 2 && parts[0] == name ? parts[1] : nil
+    }
+
+    static func resized(_ style: String, width: Double, height: Double) -> String {
+        let new = [("width", width), ("height", height)].filter { name, value in
+            abs(length(name, in: style) - value) > 0.5
+        }
+        if new.isEmpty { return style }
+        let others = style.split(separator: ";").filter { rule in
+            !new.contains { name, _ in value(name, in: rule) != nil }
+        }
+        return (others.map(String.init) + new.map { "\($0):\(FileNumber.text($1))pt" }).joined(separator: ";")
     }
 }

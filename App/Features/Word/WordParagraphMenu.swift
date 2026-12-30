@@ -40,8 +40,8 @@ struct WordParagraphMenu: View {
                     }
                 }
             }
-            space("Space above", model.selection.before) { .space(before: $0, after: model.selection.after) }
-            space("Space below", model.selection.after) { .space(before: model.selection.before, after: $0) }
+            space("Space above", model.selection.before) { .spaceAbove($0) }
+            space("Space below", model.selection.after) { .spaceBelow($0) }
             Button("Outline with numbers", systemImage: "list.number") { run(.list(.outline)) }
         }
     }

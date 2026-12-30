@@ -46,6 +46,8 @@ struct WordSelection: Equatable, Sendable {
     var picture: Picture?
     /// Whether it is more than a cursor.
     var isRange = false
+    /// Whether there are words here that a comment can be about.
+    var canComment = false
     var canUndo = false
     var canRedo = false
 }
@@ -53,7 +55,7 @@ struct WordSelection: Equatable, Sendable {
 extension WordSelection: Decodable {
     private enum CodingKeys: String, CodingKey {
         case bold, italic, underline, strike, position, font, size, color, highlight, style, align, line, before, after
-        case list, link, comments, table, picture, selected, undo, redo
+        case list, link, comments, table, picture, selected, comment, undo, redo
     }
 
     init(from decoder: any Decoder) throws {
@@ -72,6 +74,7 @@ extension WordSelection: Decodable {
         comments = try values.decodeIfPresent([Int].self, forKey: .comments) ?? []
         table = try values.decodeIfPresent(Table.self, forKey: .table)
         picture = try values.decodeIfPresent(Picture.self, forKey: .picture)
+        canComment = try flag(.comment)
         (isRange, canUndo, canRedo) = (try flag(.selected), try flag(.undo), try flag(.redo))
     }
 }

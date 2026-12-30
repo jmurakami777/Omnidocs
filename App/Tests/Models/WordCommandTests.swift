@@ -18,7 +18,7 @@ struct WordCommandTests {
         (.highlight(nil), "highlight", "[null]"),
         (.clear, "clear", "[]"),
         (.align(.justify), "layout", #"[{"align":"justify"}]"#),
-        (.space(before: 6, after: nil), "layout", #"[{"after":null,"before":6}]"#),
+        (.spaceAbove(6), "layout", #"[{"before":6}]"#), (.spaceBelow(0), "layout", #"[{"after":0}]"#),
         (.table(rows: 2, columns: 3), "table", "[2,3]"),
         (.link("https://example.com", text: "Türkmençe"), "link", #"["https:\/\/example.com","Türkmençe"]"#),
         (.addComment(7), "addComment", "[7]"),

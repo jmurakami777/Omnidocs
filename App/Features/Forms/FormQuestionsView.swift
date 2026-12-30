@@ -78,6 +78,7 @@ struct FormQuestionsView: View {
                     Text(question.title.isEmpty ? question.kind.title : question.title).foregroundStyle(Theme.quiet)
                     Spacer()
                     Button("Restore") { model.edit { $0.restore(question.id) } }
+                        .disabled(model.form.questions.count >= FormsCore.Form.mostQuestions)
                 }
             }
         } header: {

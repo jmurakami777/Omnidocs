@@ -31,10 +31,10 @@ struct WordContext: Sendable {
         }
         // The format from before 2007.
         guard let data = element.descendants("v:imagedata").first, let media = media(data["r:id"]),
-              let shape = element.descendants("v:shape").first?["style"] else { return nil }
+              let look = element.descendants("v:shape").first, let shape = look["style"] else { return nil }
         return WordPicture(
-            source: source, media: media, width: Self.length("width", in: shape),
-            height: Self.length("height", in: shape), description: data["o:title"] ?? ""
+            source: source, media: media, width: VMLStyle.length("width", in: shape),
+            height: VMLStyle.length("height", in: shape), description: look["alt"] ?? data["o:title"] ?? ""
         )
     }
 
@@ -42,17 +42,6 @@ struct WordContext: Sendable {
 
     /// Drawings count in units of which 12,700 are one point.
     private static func points(emu: String?) -> Double { (emu.flatMap(FileNumber.decimal) ?? 0) / 12_700 }
-
-    /// "width:160pt;height:50pt"
-    private static func length(_ name: String, in style: String) -> Double {
-        for rule in style.split(separator: ";") {
-            let parts = rule.split(separator: ":").map { $0.trimmingCharacters(in: .whitespaces) }
-            guard parts.count == 2, parts[0] == name else { continue }
-            let number = Double(parts[1].prefix { $0.isNumber || $0 == "." }) ?? 0
-            return parts[1].hasSuffix("in") ? number * 72 : number
-        }
-        return 0
-    }
 }
 
 /// Old fonts have pictures in the place of letters. iOS has some of them, but not under the same number.

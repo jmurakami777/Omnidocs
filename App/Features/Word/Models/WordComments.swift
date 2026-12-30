@@ -32,6 +32,8 @@ extension WordModel {
 
     /// About the selected words, or about the one at the cursor.
     func addComment(_ text: String) async {
+        // A header or a footer cannot have any.
+        guard story == .body else { return }
         let id = (comments.map(\.id).max() ?? 0) + 1
         let isDone = await ask { page in
             guard try await page.run(.addComment(id)) else { throw WordCommentError.noWords }
@@ -53,6 +55,7 @@ extension WordModel {
     }
 
     func delete(_ comment: WordComment) async {
+        guard story == .body else { return }
         await run(.removeComment(comment.id))
         deleted.insert(comment.id)
         file.noteChange()

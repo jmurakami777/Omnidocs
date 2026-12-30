@@ -77,8 +77,22 @@ extension WordComment {
         }) { first, _ in first }
         root.children = comments.map { comment in
             if let known = old[comment.id], known.comment == comment { return .element(known.element) }
-            return .element(comment.element(styles: styles))
+            return .element(comment.element(styles: styles).takingNumbers(of: old[comment.id]?.element))
         }
         return root
+    }
+}
+
+extension XMLElement {
+    /// Whether a comment is an answer, or is done, stands in another part, which knows the last paragraph by number.
+    fileprivate func takingNumbers(of old: XMLElement?) -> XMLElement {
+        guard let old, let paragraph = old.all("w:p").last,
+              let place = children.lastIndex(where: { if case .element = $0 { true } else { false } }),
+              case .element(var last) = children[place] else { return self }
+        last.attributes = paragraph.attributes
+        var copy = self
+        copy.children[place] = .element(last)
+        copy["w:initials"] = old["w:initials"]
+        return copy
     }
 }

@@ -52,7 +52,10 @@ public struct Form: Codable, Equatable, Sendable {
         }
     }
 
-    public mutating func restore(_ id: FormQuestion.ID) { change(id) { $0.isRemoved = false } }
+    public mutating func restore(_ id: FormQuestion.ID) {
+        guard questions.count < Self.mostQuestions else { return }
+        change(id) { $0.isRemoved = false }
+    }
 
     /// - Parameter place: among the questions that people see, counted before the move, as SwiftUI does it.
     public mutating func move(_ indices: IndexSet, to place: Int) {

@@ -34,6 +34,8 @@ struct WordSources: Sendable {
         var comments = Comments()
         /// How it looks beside what the editor can change.
         var css: String?
+        /// Of a row or a cell: the content controls around it.
+        var around: [TablePart.Wrapper] = []
         /// Of a row: its cells without what is in them.
         var cells: [WordCell]?
         /// The numbers of all blocks inside of this one.

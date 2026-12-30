@@ -346,6 +346,7 @@ function describe(state) {
     table: tables.tableState(state),
     picture: picture ? { ...selection.node.attrs, source: null } : null,
     selected: !selection.empty,
+    comment: commands.addComment(0)(state),
     undo: undoDepth(state) > 0,
     redo: redoDepth(state) > 0,
   };

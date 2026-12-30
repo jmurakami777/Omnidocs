@@ -65,9 +65,8 @@ extension WordCommand {
     /// - Parameter lines: 1 for single spacing.
     static func lineHeight(_ lines: Double?) -> WordCommand { WordCommand("layout", .values(["line": Value(lines)])) }
     /// Room above and below a paragraph, in points.
-    static func space(before: Double?, after: Double?) -> WordCommand {
-        WordCommand("layout", .values(["before": Value(before), "after": Value(after)]))
-    }
+    static func spaceAbove(_ points: Double) -> WordCommand { WordCommand("layout", .values(["before": .number(points)])) }
+    static func spaceBelow(_ points: Double) -> WordCommand { WordCommand("layout", .values(["after": .number(points)])) }
     /// - Parameter steps: 1 to the right, -1 to the left.
     static func indent(_ steps: Int) -> WordCommand { WordCommand("indent", .number(Double(steps))) }
 

@@ -41,6 +41,9 @@ struct WordReader {
             }
             if let source {
                 sources.blocks[source].leading = waiting
+                if !waiting.isEmpty, case .paragraph(let paragraph) = block {
+                    sources.blocks[source].units = paragraph.inlines.flatMap(\.units)
+                }
                 if case .kept = block { sources.blocks[source].comments.all = before }
             }
             waiting = []
@@ -59,7 +62,10 @@ struct WordReader {
     private mutating func block(_ element: XMLElement) -> WordBlock {
         switch element.name {
         case "w:p": return .paragraph(paragraph(element))
-        case "w:tbl": return .table(table(element))
+        case "w:tbl":
+            // The page cannot show a table without rows.
+            if TablePart.parts("w:tr", in: element, owner: 0).isEmpty { return kept(element, .other) }
+            return .table(table(element))
         case "w:sdt":
             // A table of contents is made by Word. Changing it by hand has no use.
             let gallery = element.at("w:sdtPr", "w:docPartObj", "w:docPartGallery")?["w:val"]
@@ -127,8 +133,10 @@ struct WordReader {
         let widths = element.first("w:tblGrid")?.all("w:gridCol").map { WordLength.points($0["w:w"]) ?? 0 } ?? []
         let look = styles.look(ofTable: element.first("w:tblPr"))
         var rows: [WordRow] = [], grid = TableGrid()
-        for row in element.all("w:tr") {
-            rows.append(self.row(row, widths: widths, look: look, grid: &grid))
+        for part in TablePart.parts("w:tr", in: element, owner: source) {
+            let row = self.row(part.element, widths: widths, look: look, grid: &grid)
+            if let number = row.source { sources.blocks[number].around = part.around }
+            rows.append(row)
         }
         grid.apply(to: &rows)
         for row in rows {
@@ -152,10 +160,8 @@ struct WordReader {
         var column = Self.gap("w:gridBefore", in: element)
         var cells = column > 0 ? [WordCell.gap(column)] : []
         grid.beginRow()
-        // Content controls can also stand around cells.
-        for cell in element.elements.flatMap({ $0.name == "w:sdt" ? $0.first("w:sdtContent")?.elements ?? [] : [$0] })
-        where cell.name == "w:tc" {
-            let properties = cell.first("w:tcPr")
+        for part in TablePart.parts("w:tc", in: element, owner: source) {
+            let cell = part.element, properties = cell.first("w:tcPr")
             let span = min(max(1, properties?.first("w:gridSpan")?.whole("w:val") ?? 1), 63)
             let merge = properties?.first("w:vMerge").map { $0["w:val"] ?? "continue" }
             let range = column..<column + span
@@ -164,6 +170,7 @@ struct WordReader {
             let number = sources.add(cell)
             grid.add(range, isOpen: merge == "restart", cell: cells.count)
             sources.blocks[number].css = look.css(ofCell: properties)
+            sources.blocks[number].around = part.around
             let own = range.compactMap { widths.indices.contains($0) ? widths[$0] : nil }
             let blocks = blocks(in: cell).0
             sources.close(number)

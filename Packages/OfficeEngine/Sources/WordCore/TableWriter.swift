@@ -36,7 +36,7 @@ extension WordWriter {
             count: count, textWidth: textWidth,
             known: rows.joined().compactMap { slot in slot.cell.map { (slot.columns, $0.widths) } }
         )
-        var above: [Int: XMLElement] = [:], elements: [XMLElement] = []
+        var above: [Int: XMLElement] = [:], elements: [TablePart] = []
         for (row, slots) in zip(table.rows, rows) {
             elements.append(self.row(row, slots, grid: grid, above: &above))
         }
@@ -50,10 +50,14 @@ extension WordWriter {
         let gridElement = grid.isChanged || original == nil
             ? XMLElement("w:tblGrid", [:], grid.all.map { XMLElement("w:gridCol", ["w:w": Self.twips($0)]) })
             : original?.first("w:tblGrid")
-        let front = original.map { $0.elements.filter { $0.name.hasSuffix("Start") || $0.name.hasSuffix("End") } } ?? []
-        let new = XMLElement("w:tbl", original?.attributes ?? [], [])
-        let children = (isFirst ? front : []) + [properties, gridElement].compactMap(\.self) + elements
-        return XMLElement(new.name, new.attributes, children.map(XMLNode.element))
+        let front = isFirst ? marks(beside: "w:tr", in: original) : []
+        let content = TablePart.joined(elements, &usedWrappers)
+        let children = front + [properties, gridElement].compactMap(\.self) + content
+        return XMLElement("w:tbl", original?.attributes ?? [], children.map(XMLNode.element))
+    }
+
+    private func marks(beside name: String, in original: XMLElement?) -> [XMLElement] {
+        original.map { TablePart.marks(beside: name, in: $0).filter { !isRemoved($0) } } ?? []
     }
 
     /// The look of a new table: with lines around every cell.
@@ -105,31 +109,31 @@ extension WordWriter {
 
     private mutating func row(
         _ row: WordRow, _ slots: [Slot], grid: TableWidths, above: inout [Int: XMLElement]
-    ) -> XMLElement {
-        let isFirst = takes(row.source)
-        var original = row.source.map { sources.blocks[$0].element }, cells: [XMLElement] = []
+    ) -> TablePart {
+        let isFirst = takes(row.source), around = isFirst ? row.source.map { sources.blocks[$0].around } ?? [] : []
+        var original = row.source.map { sources.blocks[$0].element }, cells: [TablePart] = []
         if row.cells == nil, let source = row.source {
             let element = unchanged(source)
-            let parts = Self.cells(of: element)
+            let parts = TablePart.parts("w:tc", in: element, owner: source)
             // The same cells in the same places. This is what nearly all rows are.
             if isFirst, !grid.isChanged, Self.places(of: parts) == Self.places(of: slots) {
                 above = zip(slots.filter { $0.cell?.isGap != true }, parts).reduce(into: [:]) { looks, next in
-                    looks[next.0.columns.lowerBound] = next.1.first("w:tcPr")
+                    looks[next.0.columns.lowerBound] = next.1.element.first("w:tcPr")
                 }
-                return element
+                return TablePart(element: element, around: around)
             }
             original = element
-            cells = parts.filter { $0.at("w:tcPr", "w:vMerge").map { $0["w:val"] == "restart" } ?? true }
+            cells = parts.filter { $0.element.at("w:tcPr", "w:vMerge").map { $0["w:val"] == "restart" } ?? true }
         }
-        let merged = original.map(Self.continuations) ?? [:]
-        var elements: [XMLElement] = [], looks: [Int: XMLElement] = [:], left: XMLElement?, before = 0, after = 0
+        let merged = original.map { Self.continuations(in: $0, owner: row.source ?? 0) } ?? [:]
+        var elements: [TablePart] = [], looks: [Int: XMLElement] = [:], left: XMLElement?, before = 0, after = 0
         for (index, slot) in slots.enumerated() {
             if let cell = slot.cell, cell.isStillGap, index == 0 || index == slots.count - 1 {
                 if index == 0 { before = cell.columns } else { after = cell.columns }
                 if row.cells != nil { skip() }
                 continue
             }
-            var ready: XMLElement?
+            var ready: TablePart?
             if slot.cell == nil {
                 ready = merged[slot.columns]
             } else if !cells.isEmpty {
@@ -138,18 +142,20 @@ extension WordWriter {
             }
             let top = above[slot.columns.lowerBound]
             let model = row.source == nil || slot.cell == nil ? top ?? left : left ?? top
-            let element = cell(slot, ready: ready, model: model, grid: grid)
-            left = element.first("w:tcPr")
+            var part = cell(slot, ready: ready, model: model, grid: grid)
+            // A copy of a row does not belong to the content controls.
+            if !isFirst { part.around = [] }
+            left = part.element.first("w:tcPr")
             looks[slot.columns.lowerBound] = left
-            elements.append(element)
+            elements.append(part)
         }
         above = looks
         let properties = rowProperties(original, before: before, after: after, isNew: row.source == nil)
-        return XMLElement(
-            "w:tr", (isFirst ? original : original.map(Self.copy))?.attributes ?? [],
-            ((original?.first("w:tblPrEx")).map { [$0] } ?? []).map(XMLNode.element)
-                + ([properties].filter { !$0.children.isEmpty } + elements).map(XMLNode.element)
-        )
+        let front = [original?.first("w:tblPrEx"), properties.children.isEmpty ? nil : properties].compactMap(\.self)
+        let children = front + (isFirst ? marks(beside: "w:tc", in: original) : [])
+            + TablePart.joined(elements, &usedWrappers)
+        let attributes = (isFirst ? original : original.map(Self.copy))?.attributes ?? []
+        return TablePart(element: XMLElement("w:tr", attributes, children.map(XMLNode.element)), around: around)
     }
 
     private func rowProperties(_ original: XMLElement?, before: Int, after: Int, isNew: Bool) -> XMLElement {
@@ -165,16 +171,11 @@ extension WordWriter {
         return properties
     }
 
-    /// Content controls can stand around cells.
-    private static func cells(of row: XMLElement) -> [XMLElement] {
-        row.elements.flatMap { $0.name == "w:sdt" ? $0.first("w:sdtContent")?.elements ?? [] : [$0] }
-            .filter { $0.name == "w:tc" }
-    }
-
     /// The cells of a row in which one from above goes on.
-    private static func continuations(in row: XMLElement) -> [Range<Int>: XMLElement] {
+    private static func continuations(in row: XMLElement, owner: Int) -> [Range<Int>: TablePart] {
+        let cells = TablePart.parts("w:tc", in: row, owner: owner)
         var column = row.at("w:trPr", "w:gridBefore")?.whole("w:val") ?? 0
-        return zip(cells(of: row), places(of: cells(of: row))).reduce(into: [:]) { all, next in
+        return zip(cells, places(of: cells)).reduce(into: [:]) { all, next in
             let columns = column..<column + next.1.columns
             column = columns.upperBound
             if next.1.goesOn { all[columns] = next.0 }
@@ -187,9 +188,9 @@ extension WordWriter {
         let isOpen: Bool
     }
 
-    private static func places(of cells: [XMLElement]) -> [Place] {
+    private static func places(of cells: [TablePart]) -> [Place] {
         cells.map { cell in
-            let properties = cell.first("w:tcPr"), merge = properties?.first("w:vMerge")
+            let properties = cell.element.first("w:tcPr"), merge = properties?.first("w:vMerge")
             return Place(
                 columns: max(1, properties?.first("w:gridSpan")?.whole("w:val") ?? 1),
                 goesOn: merge != nil && merge?["w:val"] != "restart", isOpen: merge?["w:val"] == "restart"
@@ -211,10 +212,11 @@ extension WordWriter {
     ///   - ready: the cell of a row that nobody has changed.
     ///   - model: how a neighbour looks. A new cell looks the same.
     private mutating func cell(
-        _ slot: Slot, ready: XMLElement?, model: XMLElement?, grid: TableWidths
-    ) -> XMLElement {
+        _ slot: Slot, ready: TablePart?, model: XMLElement?, grid: TableWidths
+    ) -> TablePart {
         let source = slot.cell?.source, isFirst = takes(source)
-        var original = ready
+        let around = ready?.around ?? (isFirst ? source.map { sources.blocks[$0].around } : nil) ?? []
+        var original = ready?.element
         if original == nil, let source {
             original = slot.cell?.blocks == nil ? unchanged(source) : sources.blocks[source].element
         }
@@ -240,10 +242,10 @@ extension WordWriter {
             content = original?.elements.filter { $0.name != "w:tcPr" } ?? [XMLElement("w:p")]
         }
         if source != nil, !isFirst, ready == nil { content = content.map(Self.copy) }
-        return XMLElement(
+        return TablePart(element: XMLElement(
             "w:tc", (isFirst || ready != nil ? original?.attributes : nil) ?? [],
             ([properties].filter { !$0.children.isEmpty } + content).map(XMLNode.element)
-        )
+        ), around: around)
     }
 
     private static func look(like model: XMLElement?) -> XMLElement {

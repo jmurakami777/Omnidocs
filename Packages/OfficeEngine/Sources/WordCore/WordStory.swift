@@ -77,30 +77,36 @@ struct WordStory: Sendable {
     var pictures: Int { FileNumber.next(after: root.descendants("wp:docPr").compactMap { $0.whole("id") }) - 1 }
 }
 
-/// Finds the comments that begin and end inside of paragraphs that the editor can change.
-enum CommentRanges {
+/// Finds the comments that begin and end inside of paragraphs that the editor can change, with words between.
+struct CommentRanges {
+    private var starts: [Int: Int] = [:]
+    private var ends: [Int: Int] = [:]
+    private var open: Set<Int> = []
+    /// Those with something in them. A comment about a place only has no words that the page could mark.
+    private var filled: Set<Int> = []
+
     static func complete(in parent: XMLElement) -> Set<Int> {
-        var starts: [Int: Int] = [:], ends: [Int: Int] = [:]
-        visit(parent, &starts, &ends)
-        return Set(starts.filter { $0.value == 1 && ends[$0.key] == 1 }.keys)
+        var ranges = CommentRanges()
+        ranges.visit(parent)
+        return Set(ranges.starts.filter { $0.value == 1 && ranges.ends[$0.key] == 1 }.keys)
+            .intersection(ranges.filled)
     }
 
-    private static func visit(_ parent: XMLElement, _ starts: inout [Int: Int], _ ends: inout [Int: Int]) {
+    private mutating func visit(_ parent: XMLElement) {
         for element in parent.elements {
             switch element.name {
-            case "w:p": paragraph(element.elements, &starts, &ends)
-            case "w:tbl", "w:tr", "w:tc", "w:sdtContent": visit(element, &starts, &ends)
-            case "w:sdt": element.first("w:sdtContent").map { visit($0, &starts, &ends) }
+            case "w:p": paragraph(element.elements)
+            case "w:tbl", "w:tr", "w:tc", "w:sdtContent", "w:customXml": visit(element)
+            case "w:sdt": element.first("w:sdtContent").map { visit($0) }
             default: break
             }
         }
     }
 
-    private static func paragraph(
-        _ elements: [XMLElement], _ starts: inout [Int: Int], _ ends: inout [Int: Int]
-    ) {
-        guard elements.contains(where: { $0.name.hasPrefix("w:commentRange") || $0.name == "w:hyperlink" })
-        else { return }
+    private mutating func paragraph(_ elements: [XMLElement]) {
+        guard !open.isEmpty || elements.contains(where: {
+            $0.name.hasPrefix("w:commentRange") || $0.name == "w:hyperlink"
+        }) else { return }
         // What is inside a field is kept as a whole.
         let elements = elements.flatMap(InlineReader.split)
         let fields = FieldScanner.fields(in: elements)
@@ -108,16 +114,37 @@ enum CommentRanges {
         while index < elements.count {
             if let field = fields[index], field.address == nil {
                 index = field.end + 1
+                filled.formUnion(open)
                 continue
             }
             let element = elements[index], id = element.whole("w:id")
             index += 1
             switch element.name {
-            case "w:commentRangeStart": id.map { starts[$0, default: 0] += 1 }
-            case "w:commentRangeEnd": id.map { ends[$0, default: 0] += 1 }
-            case "w:hyperlink": paragraph(element.elements, &starts, &ends)
-            default: break
+            case "w:commentRangeStart":
+                guard let id else { break }
+                starts[id, default: 0] += 1
+                open.insert(id)
+            case "w:commentRangeEnd":
+                guard let id else { break }
+                ends[id, default: 0] += 1
+                open.remove(id)
+            case "w:hyperlink": paragraph(element.elements)
+            default: if Self.isShown(element) { filled.formUnion(open) }
             }
         }
+    }
+
+    /// Whether the page gets something for it.
+    private static func isShown(_ element: XMLElement) -> Bool {
+        if element.name != "w:r" {
+            return !["w:pPr", "w:proofErr"].contains(element.name) && !element.name.hasSuffix("Start")
+                && !element.name.hasSuffix("End")
+        }
+        guard let child = element.elements.last else { return false }
+        if child.name == "w:t" { return !child.text.isEmpty }
+        return ![
+            "w:rPr", "w:lastRenderedPageBreak", "w:commentReference", "w:fldChar", "w:instrText", "w:delText",
+            "w:delInstrText",
+        ].contains(child.name)
     }
 }

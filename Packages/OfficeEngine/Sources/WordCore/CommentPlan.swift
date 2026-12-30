@@ -60,7 +60,8 @@ enum AnchorMap {
     /// - Parameter paragraphs: what one paragraph has become.
     /// - Returns: the anchors of each paragraph, counted from its beginning.
     static func places(
-        of anchors: [WordSources.Anchor], in old: [WordUnit], for paragraphs: [WordParagraph]
+        of anchors: [WordSources.Anchor], in old: [WordUnit], for paragraphs: [WordParagraph],
+        lost: ([WordUnit]) -> [WordSources.Anchor] = { _ in [] }
     ) -> [[WordSources.Anchor]] {
         var new: [WordUnit] = [], beginnings: [Int] = []
         for paragraph in paragraphs {
@@ -72,6 +73,12 @@ enum AnchorMap {
         // What is the same at the beginning cannot also be the same at the end.
         let end = commonStart(old[start...].reversed(), new[start...].reversed())
         var places = Array(repeating: [WordSources.Anchor](), count: paragraphs.count)
+        func add(_ anchor: WordSources.Anchor) {
+            let index = beginnings.lastIndex { $0 <= anchor.offset } ?? 0
+            places[index].append(
+                WordSources.Anchor(offset: anchor.offset - beginnings[index], element: anchor.element)
+            )
+        }
         for anchor in anchors {
             let place = if anchor.offset <= start {
                 anchor.offset
@@ -81,9 +88,9 @@ enum AnchorMap {
                 // It was inside of what has been replaced. A beginning stays in front of it, an end behind it.
                 anchor.element.name.hasSuffix("Start") ? start : new.count - end
             }
-            let index = beginnings.lastIndex { $0 <= place } ?? 0
-            places[index].append(WordSources.Anchor(offset: place - beginnings[index], element: anchor.element))
+            add(WordSources.Anchor(offset: place, element: anchor.element))
         }
+        lost(new).forEach(add)
         return places.map(sorted)
     }
 

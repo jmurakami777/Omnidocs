@@ -51,6 +51,8 @@ struct WordScreen: View {
         }
         .onChange(of: scenePhase) { _, phase in model.isActive = phase != .background }
         .savesByItself(model.file)
+        // Only the body has comments.
+        .onChange(of: model.story) { display.showsComments = false }
     }
 
     private var text: some View {

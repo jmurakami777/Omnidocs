@@ -8,7 +8,10 @@ struct WordWriter {
     private var plan: CommentPlan
     private var sections: SectionPlan
     private let removed: Set<Int>
+    private let lost: LostParagraphs
     private var used: Set<Int> = []
+    /// The content controls around rows and cells that have been written.
+    var usedWrappers: Set<[Int]> = []
     let sources: WordSources
     /// The width of the text on a page in points. For new tables.
     let textWidth: Double
@@ -24,6 +27,7 @@ struct WordWriter {
         inline = InlineWriter(shared: shared)
         plan = CommentPlan(blocks, comments: comments, sources: shared.sources)
         sections = SectionPlan(blocks, sources: shared.sources, last: setup)
+        lost = LostParagraphs(blocks, sources: shared.sources)
         sources = shared.sources
         self.numbering = numbering
         self.removed = removed
@@ -97,7 +101,7 @@ struct WordWriter {
     /// Around other blocks, such as a content control.
     private mutating func group(_ source: Int, _ blocks: [XMLElement]) -> XMLElement {
         let original = sources.blocks[source].element
-        let group = original.setting(XMLElement("w:sdtContent", [:], blocks))
+        let group = original.wrapping(blocks)
         return takes(source) ? group : Self.copy(of: group)
     }
 
@@ -109,10 +113,12 @@ struct WordWriter {
             return parts.map { paragraph($0, original: original, anchors: []) }
         }
         let anchors = block.anchors.filter { !isRemoved($0.element) }
-        let places = anchors.isEmpty ? nil : AnchorMap.places(of: anchors, in: block.units, for: parts)
+        let places = AnchorMap.places(of: anchors, in: block.units, for: parts) { new in
+            lost.anchors(for: source, in: new).filter { !isRemoved($0.element) }
+        }
         return front + parts.enumerated().map { index, part in
             let original = index == 0 ? block.element : Self.copy(of: block.element)
-            return paragraph(part, original: original, anchors: places?[index] ?? [])
+            return paragraph(part, original: original, anchors: places[index])
         }
     }
 
@@ -169,7 +175,7 @@ struct WordWriter {
         return element
     }
 
-    private func isRemoved(_ element: XMLElement) -> Bool {
+    func isRemoved(_ element: XMLElement) -> Bool {
         if removed.isEmpty { return false }
         let mark = element.name == "w:r" ? element.first("w:commentReference") : element
         guard let mark, mark.name.hasPrefix("w:comment"), let id = mark.whole("w:id") else { return false }

@@ -17,7 +17,7 @@ struct SharedTexts: Sendable {
     init() {}
 
     init(_ data: Data) throws(OfficeError) {
-        do {
+        do throws(XMLError) {
             var scanner = XMLScanner(data)
             while let token = try scanner.next() {
                 guard case .start("si", let attributes, let isEmpty) = token else { continue }

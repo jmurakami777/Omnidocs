@@ -22,6 +22,7 @@ struct WordCommentsView: View {
                 Button("New comment", systemImage: "plus") { edit(nil) }
                     .labelStyle(.iconOnly)
                     .frame(minWidth: 44, minHeight: 44)
+                    .disabled(!model.selection.canComment)
                 Button("Done") { display.showsComments = false }.fontWeight(.semibold)
             }
             .padding(.horizontal)

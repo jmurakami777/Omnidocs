@@ -67,7 +67,8 @@ final class WordModel {
     // MARK: Opening
 
     /// Also tries again what did not work. Nothing gets lost that the user has changed.
-    func open(in page: any WordEditing) async {
+    /// - Parameter left: the text that the page has shown until now.
+    func open(in page: any WordEditing, leaving left: Story? = nil) async {
         self.page = page
         phase = .opening
         isStopped = false
@@ -77,7 +78,7 @@ final class WordModel {
             let word = try await opened()
             page.onEvent = { [weak self] in self?.receive($0) }
             page.pictures = { [pictures] in pictures.picture($0) }
-            try await show(word, in: page)
+            try await show(word, in: page, leaving: left)
             if number == openings { phase = .ready }
         } catch {
             // Otherwise the next attempt has already begun.
@@ -101,9 +102,11 @@ final class WordModel {
         return word
     }
 
-    private func show(_ word: WordFile, in page: any WordEditing) async throws {
+    private func show(_ word: WordFile, in page: any WordEditing, leaving left: Story?) async throws {
         let margin = story.margin
         let text = try await file.jobs.run("Opening \"\(file.name)\"") { _ in try word.page(margin: margin) }
+        // The user may have gone on writing until this moment.
+        if let left, let last = try? await page.text() { take(last, of: left) }
         unchanged = try await page.open(text, changed: texts[story])
         try await page.setPaper(preferences.isPaper)
         if story == .body, commented.isEmpty, !word.comments.isEmpty {
@@ -115,10 +118,13 @@ final class WordModel {
     func show(_ story: Story) async {
         guard let page, phase == .ready, story != self.story else { return }
         await catchUp()
+        // Somebody else may have been faster.
+        guard phase == .ready, story != self.story else { return }
+        let left = self.story
         self.story = story
         selection = WordSelection()
         search = WordSearch()
-        await open(in: page)
+        await open(in: page, leaving: left)
     }
 
     func setPaper(_ isPaper: Bool) async {
@@ -131,12 +137,13 @@ final class WordModel {
     private func receive(_ event: WordPageEvent) {
         switch event {
         case .selection(let selection): self.selection = selection
-        case .text(let text): take(text)
+        // While another text comes, this is still about the old one, which has been asked for its last words.
+        case .text(let text): if phase == .ready { take(text, of: story) }
         case .stopped: stop()
         }
     }
 
-    private func take(_ text: Data) {
+    private func take(_ text: Data, of story: Story) {
         let changed = text == unchanged ? nil : text
         if changed == texts[story] { return }
         texts[story] = changed
@@ -186,7 +193,7 @@ final class WordModel {
 extension WordModel: DocumentSource {
     func catchUp() async {
         guard let page, phase == .ready, let text = try? await page.text() else { return }
-        take(text)
+        take(text, of: story)
         if story == .body, !deleted.isEmpty, let words = try? await page.commentedWords() {
             // "Undo" has brought them back.
             deleted.subtract(words.map(\.id))

@@ -100,12 +100,18 @@ final class DocumentFile {
     ///   - isForced: also when another app has saved something in the meantime.
     ///   - catchesUp: false when there is no time to wait for the last change.
     func save(isForced: Bool = false, catchesUp: Bool = true) async throws {
+        try await runAlone(catchesUp: catchesUp) { try await self.write(expecting: isForced ? nil : self.state) }
+    }
+
+    private func runAlone(
+        catchesUp: Bool = true, _ work: @escaping @MainActor () async throws -> Void
+    ) async throws {
         // Two at once would take each other for another app.
         while let saving { try? await saving.value }
         let task = Task {
             defer { saving = nil }
             if catchesUp { await source?.catchUp() }
-            try await write(expecting: isForced ? nil : state)
+            try await work()
         }
         saving = task
         try await withTaskCancellationHandler { try await task.value } onCancel: { task.cancel() }
@@ -140,9 +146,9 @@ final class DocumentFile {
     }
 
     /// Leaves the file as it was saved last, and goes on with a new one next to it.
-    func saveCopy() async throws {
-        while let saving { try? await saving.value }
-        await source?.catchUp()
+    func saveCopy() async throws { try await runAlone { try await self.writeCopy() } }
+
+    private func writeCopy() async throws {
         guard let write = source?.writer() else { throw CancellationError() }
         let version = version, name = name, folder = folder, library = library
         let (path, state) = try await jobs.run("Saving a copy of \"\(name)\"") { _ in
@@ -190,7 +196,11 @@ final class DocumentFile {
         var isForced = false, isCopy = false
         while true {
             do {
-                return try await isCopy ? saveCopy() : save(isForced: isForced)
+                try await isCopy ? saveCopy() : save(isForced: isForced)
+                (isForced, isCopy) = (false, false)
+                // Somebody may have gone on writing in the meantime.
+                await source?.catchUp()
+                if !hasUnsavedChanges || source?.writer() == nil { return }
             } catch is CancellationError {
                 throw CancellationError()
             } catch {
