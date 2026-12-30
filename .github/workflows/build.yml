@@ -100,6 +100,8 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - name: No sample file names a person
+        run: python3 .github/scripts/check_samples.py
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -195,12 +197,13 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Remove the results of trial builds
+      - name: Remove the results of trial builds that are older than a day
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --json tagName \
-            --jq '.[].tagName | select(startswith("linux-") or startswith("trial"))' | while read -r TAG; do
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --json tagName,publishedAt \
+            --jq '.[] | select(.tagName | startswith("linux-") or startswith("trial"))
+              | select((.publishedAt | fromdateiso8601) < now - 86400) | .tagName' | while read -r TAG; do
             gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
           done
 
