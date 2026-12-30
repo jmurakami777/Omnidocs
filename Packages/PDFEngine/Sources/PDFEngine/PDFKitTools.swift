@@ -4,26 +4,58 @@ import PDFCore
 import PDFKit
 import TextCore
 import UIKit
+import Vision
 
 /// PDF files as iOS reads them.
 public struct PDFKitTools: PDFTools {
-    public init() {}
+    private let protector: any PDFProtecting
+
+    public init(protector: any PDFProtecting) {
+        self.protector = protector
+    }
+
+    public var recognitionLanguages: [String] {
+        (try? VNRecognizeTextRequest().supportedRecognitionLanguages()) ?? []
+    }
 
     public func open(_ file: URL, password: String?) async throws -> any PDFFile {
-        let worker = PDFWorker()
-        try await worker.open(file, password: password)
-        return worker
+        do {
+            return try await PDFWorker(.file(file, password: password))
+        } catch PDFError.wrongPassword {
+            // PDFKit takes letters such as "ü" apart. Files of other apps do not open with such a password.
+            let protection = try await protector.protection(of: file, password: password)
+            let copy = try await protector.unprotected(file, password: password)
+            let permissions = protection.map { $0.isOwner ? .all : $0.permissions } ?? .all
+            return try await PDFWorker(.copy(copy, permissions))
+        }
     }
 }
 
 /// A PDF file that can also be drawn.
 public protocol PDFDrawing: PDFFile {
+    /// The same file once more, for the screen. PDFKit does not allow two threads in one document.
+    func document() async throws -> sending PDFDocument
     /// Not larger than `size`. Nil for a page that does not exist.
     func thumbnail(of page: Int, size: CGSize) async -> UIImage?
 }
 
-/// Reads one file on a thread of its own. The screen has a document of its own, because PDFKit does not allow
-/// two threads in the same one.
+/// Where a document comes from.
+enum PDFSource: Sendable {
+    case file(URL, password: String?)
+    /// Without the protection of its file, and what this protection allowed.
+    case copy(Data, PDFPermissions)
+
+    func open() throws -> sending PDFDocument {
+        switch self {
+        case .file(let url, let password): return try PDFDocument.open(url, password: password)
+        case .copy(let data, _):
+            guard let document = PDFDocument(data: data) else { throw PDFError.damaged }
+            return document
+        }
+    }
+}
+
+/// Reads one file on a thread of its own.
 actor PDFWorker: PDFDrawing {
     /// In UTF-16. Long books are read again instead of filling the memory.
     private static let maximumRemembered = 3_000_000
@@ -31,7 +63,8 @@ actor PDFWorker: PDFDrawing {
     private let queue = DispatchSerialQueue(label: "com.omnidocs.pdf", qos: .userInitiated)
     nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
 
-    private var document = PDFDocument()
+    private let source: PDFSource
+    private var pages = PDFDocument()
     private var texts: [Int: PageText] = [:]
     private var remembered = 0
 
@@ -40,16 +73,21 @@ actor PDFWorker: PDFDrawing {
         let searchable: SearchableText
     }
 
-    func open(_ file: URL, password: String?) throws {
-        document = try PDFDocument.open(file, password: password)
+    init(_ source: PDFSource) async throws {
+        self.source = source
+        try open()
     }
 
+    private func open() throws { pages = try source.open() }
+
+    /// Not on the thread of the worker, so that nothing of it is connected with the worker.
+    nonisolated func document() async throws -> sending PDFDocument { try source.open() }
+
     func info() -> PDFInfo {
-        PDFInfo(
-            pageCount: document.pageCount,
-            labels: (0..<document.pageCount).map { document.page(at: $0)?.label ?? "" },
-            contents: PDFContents(document).entries,
-            permissions: document.permissions
+        let permissions = if case .copy(_, let permissions) = source { permissions } else { pages.permissions }
+        return PDFInfo(
+            pageCount: pages.pageCount, labels: (0..<pages.pageCount).map { pages.page(at: $0)?.label ?? "" },
+            contents: PDFTable(pages).entries, permissions: permissions
         )
     }
 
@@ -58,7 +96,7 @@ actor PDFWorker: PDFDrawing {
         for page in pages {
             if Task.isCancelled || hits.count >= limit { break }
             autoreleasepool {
-                let text = text(of: page)
+                let text = pageText(page)
                 hits += PDFHit.hits(
                     of: phrase, in: text.searchable, original: text.original, page: page, limit: limit - hits.count
                 )
@@ -67,9 +105,11 @@ actor PDFWorker: PDFDrawing {
         return hits
     }
 
-    private func text(of page: Int) -> PageText {
+    func text(of page: Int) -> String { autoreleasepool { pageText(page).original } }
+
+    private func pageText(_ page: Int) -> PageText {
         if let text = texts[page] { return text }
-        let original = document.page(at: page)?.string ?? ""
+        let original = pages.page(at: page)?.string ?? ""
         let text = PageText(original: original, searchable: SearchableText(original))
         remembered += original.utf16.count
         if remembered <= Self.maximumRemembered { texts[page] = text }
@@ -77,16 +117,23 @@ actor PDFWorker: PDFDrawing {
     }
 
     func thumbnail(of page: Int, size: CGSize) -> UIImage? {
-        document.page(at: page)?.thumbnail(of: size, for: .cropBox)
+        pages.page(at: page)?.thumbnail(of: size, for: .cropBox)
+    }
+
+    // MARK: Pages as pictures
+
+    func covering(_ areas: [PDFArea], on page: Int) throws -> PDFCoveredPage {
+        guard let page = pages.page(at: page) else { throw PDFError.damaged }
+        return try autoreleasepool { try page.covering(areas) }
+    }
+
+    func recognizedWords(on page: Int, languages: [String]) throws -> [PDFWord] {
+        guard let page = pages.page(at: page) else { throw PDFError.damaged }
+        return try autoreleasepool { try page.recognizedWords(languages: languages) }
     }
 }
 
 extension PDFDocument {
-    /// A document for the screen. It is read somewhere else and handed over.
-    public static func load(_ file: URL, password: String?) async throws -> sending PDFDocument {
-        try open(file, password: password)
-    }
-
     static func open(_ file: URL, password: String?) throws -> PDFDocument {
         guard let document = PDFDocument(url: file) else { throw PDFError.damaged }
         if let password, document.isEncrypted {
@@ -109,7 +156,7 @@ extension PDFDocument {
 }
 
 /// The table of contents.
-private struct PDFContents {
+private struct PDFTable {
     /// A damaged file can lead in circles.
     private static let maximumDepth = 20, maximumCount = 20_000
 

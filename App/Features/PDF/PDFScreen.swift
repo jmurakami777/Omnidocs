@@ -1,21 +1,29 @@
 import PDFCore
-import PDFEngine
-import PDFKit
-import StorageCore
 import SwiftUI
 
-/// A PDF file over the whole window: the pages, and what helps to find the way through them.
+/// A PDF file over the whole window: the pages, and everything that can be done with them.
 struct PDFScreen: View {
+    /// What is open around the pages.
+    struct Display {
+        var panel = PDFPanel.Tab.pages
+        var showsPanel = false
+        var isSearching = false
+        var isAskingForPage = false
+        var sheet: PDFSheet?
+        /// Lies over everything else while the user arranges the pages.
+        var organizer: PDFOrganizer?
+        /// The name of the field that the user has touched on a page.
+        var field: String?
+        /// The one that the user has worked with last.
+        var tool = PDFTool.highlight
+    }
+
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) private var colorScheme
-    @State private var document: PDFDocument?
-    @State private var panel = PDFPanel.Tab.pages
-    @State private var showsPanel = false
-    @State private var isSearching = false
-    @State private var isAskingForPage = false
-    @State private var pageName = ""
+    @State private var display = Display()
+    /// The new order of the pages. It is written when the screen for it has left.
+    @State private var arrangement: PDFArrangement?
     let model: PDFModel
-    @Bindable var preferences: PDFPreferences
+    let preferences: PDFPreferences
 
     var body: some View {
         NavigationStack {
@@ -24,16 +32,23 @@ struct PDFScreen: View {
                 .background(Theme.desk)
                 .navigationTitle(model.name)
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbar { toolbar }
+                .toolbar { PDFToolbar(model: model, preferences: preferences, display: $display, close: close) }
+                // Otherwise the text of a dark page shows through.
+                .toolbarBackground(.visible, for: .bottomBar)
         }
         .webLinks()
+        .pdfSheets(model, $display)
+        .fullScreenCover(item: $display.organizer, onDismiss: arrange) { organizer in
+            PDFOrganizerView(organizer: organizer, model: model) { arrangement = $0 }
+        }
+        .pdfQuestions(model.questions, isActive: display.organizer == nil)
         .alert("This did not work", isPresented: showsProblem) {
             Button("OK", role: .cancel) {}
         } message: {
             Text(model.problem ?? "")
         }
         .task { await model.open() }
-        .onDisappear { Task { try? await model.remember() } }
+        .savesByItself(model)
     }
 
     @ViewBuilder private var content: some View {
@@ -51,158 +66,24 @@ struct PDFScreen: View {
                 Button("Try again") { Task { await model.open() } }.buttonStyle(.borderedProminent)
             }
         case .ready:
-            pages
+            PDFReader(model: model, preferences: preferences, display: $display)
         }
     }
 
-    // MARK: Pages
-
-    private var pages: some View {
-        ZStack {
-            if let document {
-                PDFPages(document: document, model: model, layout: preferences.layout, isInverted: isInverted)
-                    // White minus a colour is the opposite colour.
-                    .overlay { Color.white.blendMode(.difference).opacity(isInverted ? 1 : 0).allowsHitTesting(false) }
-                    .ignoresSafeArea(edges: .bottom)
-            } else {
-                ProgressView()
-            }
-        }
-        .safeAreaInset(edge: .top, spacing: 0) {
-            if isSearching {
-                PDFSearchBar(search: model.search, showsList: showsResults) { isSearching = false }
-            }
-        }
-        .task { await loadDocument() }
-        .task(id: model.search.text) { await model.find() }
-        .task(id: model.page) {
-            // Someone who only passes by does not stay for a second.
-            guard (try? await Task.sleep(for: .seconds(1))) != nil else { return }
-            try? await model.remember()
-        }
-        .inspector(isPresented: $showsPanel) {
-            PDFPanel(model: model, tab: $panel, isSearching: isSearching) { showsPanel = false }
-                .inspectorColumnWidth(min: 240, ideal: 300, max: 400)
-                .presentationDetents([.medium, .large])
-        }
-        .alert("Go to page", isPresented: $isAskingForPage) {
-            TextField("1 to \(model.info.pageCount)", text: $pageName)
-                .keyboardType(model.info.labels == nil ? .numberPad : .default)
-            Button("Cancel", role: .cancel) {}
-            Button("Go") {
-                if !model.go(toPageNamed: pageName) { model.problem = "There is no page \"\(pageName)\"." }
-            }
-        }
+    /// Only when all changes are safe, or when the user does not want them.
+    private func close() {
+        Task { if await model.close() { dismiss() } }
     }
 
-    private var isInverted: Bool { preferences.paper.isInverted(inDarkMode: colorScheme == .dark) }
-
-    /// The document for the screen, next to the one in which the search runs.
-    private func loadDocument() async {
-        guard document == nil, let source = model.source else { return }
-        do {
-            document = try await PDFDocument.load(source, password: model.password)
-        } catch {
-            model.problem = error.localizedDescription
-        }
+    private func arrange() {
+        guard let arrangement else { return }
+        self.arrangement = nil
+        Task { await model.attempt { try await model.arrange(arrangement) } }
     }
 
     private var showsProblem: Binding<Bool> {
-        Binding { model.problem != nil } set: { if !$0 { model.problem = nil } }
+        Binding { model.problem != nil && display.organizer == nil } set: { if !$0 { model.problem = nil } }
     }
-
-    /// Whether the list of results is open.
-    private var showsResults: Binding<Bool> {
-        Binding { showsPanel && panel == .results } set: { isShown in
-            if isShown { panel = .results }
-            showsPanel = isShown
-        }
-    }
-
-    // MARK: Toolbar
-
-    @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .cancellationAction) {
-            Button("Close", systemImage: "xmark") { dismiss() }
-        }
-        if model.phase == .ready {
-            ToolbarItemGroup(placement: .primaryAction) {
-                Button("Search", systemImage: "magnifyingglass") { isSearching.toggle() }
-                    .keyboardShortcut("f")
-                Menu("View", systemImage: "ellipsis.circle") { viewMenu }
-            }
-            ToolbarItemGroup(placement: .bottomBar) {
-                Button("Pages and contents", systemImage: "sidebar.squares.right") {
-                    if panel == .results { panel = .pages }
-                    showsPanel.toggle()
-                }
-                Spacer()
-                Button("\(model.info.title(of: model.page)) of \(model.info.pageCount)") {
-                    pageName = ""
-                    isAskingForPage = true
-                }
-                .monospacedDigit()
-                .accessibilityLabel("Page \(model.info.title(of: model.page)) of \(model.info.pageCount)")
-                .accessibilityHint("Goes to another page")
-                .accessibilityIdentifier("page")
-                Spacer()
-                Button(
-                    model.hasBookmark ? "Remove the bookmark" : "Add a bookmark",
-                    systemImage: model.hasBookmark ? "bookmark.fill" : "bookmark"
-                ) {
-                    Task { await model.toggleBookmark() }
-                }
-            }
-        }
-    }
-
-    @ViewBuilder private var viewMenu: some View {
-        Picker("Pages", selection: $preferences.layout) {
-            ForEach(PDFPreferences.Layout.allCases) { Text($0.title).tag($0) }
-        }
-        Picker("Paper", selection: $preferences.paper) {
-            ForEach(PDFPreferences.Paper.allCases) { Text($0.title).tag($0) }
-        }
-        if let source = model.source {
-            Section { ShareLink("Share or print", item: source) }
-        }
-    }
-}
-
-// MARK: Links
-
-extension View {
-    /// Asks before a web page opens, because a document can lead anywhere.
-    fileprivate func webLinks() -> some View { modifier(WebLinks()) }
-}
-
-extension EnvironmentValues {
-    /// What happens to a link on a page.
-    @Entry var followLink: @MainActor (URL) -> Void = { _ in }
-}
-
-private struct WebLinks: ViewModifier {
-    private static let schemes: Set<String> = ["http", "https", "mailto", "tel"]
-
-    @Environment(\.openURL) private var openURL
-    @State private var link: URL?
-    @State private var isAsking = false
-
-    func body(content: Content) -> some View {
-        content
-            .environment(\.followLink, { link in
-                self.link = link
-                isAsking = true
-            })
-            .alert(isKnown ? "Open this link?" : "This link cannot be opened", isPresented: $isAsking) {
-                Button("Cancel", role: .cancel) {}
-                if let link, isKnown { Button("Open") { openURL(link) } }
-            } message: {
-                Text(link?.absoluteString ?? "")
-            }
-    }
-
-    private var isKnown: Bool { Self.schemes.contains(link?.scheme?.lowercased() ?? "") }
 }
 
 // MARK: Password
@@ -222,11 +103,7 @@ private struct PDFUnlockView: View {
                     .onSubmit(confirm)
                 Button("Open", action: confirm).disabled(password.isEmpty || isTrying)
             } header: {
-                if isWrong {
-                    Label("The password was wrong.", systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.red)
-                        .textCase(nil)
-                }
+                if isWrong { WrongPasswordLabel() }
             } footer: {
                 Text("\"\(name)\" is protected. OmniDocs remembers the password only while the file is open.")
             }
@@ -242,5 +119,42 @@ private struct PDFUnlockView: View {
             await unlock(password)
             isTrying = false
         }
+    }
+}
+
+// MARK: Saving
+
+extension View {
+    /// Writes the changes into the file when the user makes a pause or leaves the app.
+    fileprivate func savesByItself(_ model: PDFModel) -> some View { modifier(PDFSaving(model: model)) }
+}
+
+private struct PDFSaving: ViewModifier {
+    private struct Version: Equatable {
+        let stage: PDFStage.ID?
+        let changes: PDFChanges?
+    }
+
+    private static let pause = Duration.seconds(20)
+
+    @Environment(\.scenePhase) private var phase
+    let model: PDFModel
+
+    func body(content: Content) -> some View {
+        content
+            // Every change starts the time anew.
+            .task(id: Version(stage: model.stage?.id, changes: model.stage?.changes)) {
+                guard model.hasUnsavedChanges, (try? await Task.sleep(for: Self.pause)) != nil else { return }
+                // The next change shall not stop the work.
+                Task { await model.saveQuietly() }
+            }
+            .onChange(of: phase) { _, phase in
+                switch phase {
+                case .background: JobKeeper.finish("Saving") { await model.saveQuietly() }
+                // What did not work while the device was locked works now.
+                case .active: Task { await model.saveQuietly() }
+                default: break
+                }
+            }
     }
 }

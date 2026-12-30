@@ -6,23 +6,46 @@ final class TemporaryCopy: Hashable, Sendable {
     private let folder: URL
 
     /// `fill` puts the files into an empty folder and returns those that matter.
-    init(_ fill: @Sendable (URL) async throws -> [URL]) async throws {
-        let folder = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString, isDirectory: true)
-        try FileManager.default.createDirectory(
-            at: folder, withIntermediateDirectories: true, attributes: TemporaryCopy.attributes
-        )
-        do {
-            items = try await fill(folder)
-        } catch {
-            TemporaryCopy.remove(folder)
-            throw error
-        }
+    convenience init(_ fill: @Sendable (URL) async throws -> [URL]) async throws {
+        let (folder, items) = try await Self.filled(fill)
+        self.init(items: items, folder: folder)
+    }
+
+    /// The same for work that also has something to tell.
+    static func make<Value: Sendable>(
+        _ fill: @Sendable (URL) async throws -> ([URL], Value)
+    ) async throws -> (TemporaryCopy, Value) {
+        let (folder, (items, value)) = try await filled(fill)
+        return (TemporaryCopy(items: items, folder: folder), value)
+    }
+
+    private init(items: [URL], folder: URL) {
+        self.items = items
         self.folder = folder
     }
 
     deinit {
         TemporaryCopy.remove(folder)
+    }
+
+    private static func filled<Value: Sendable>(
+        _ fill: @Sendable (URL) async throws -> Value
+    ) async throws -> (folder: URL, value: Value) {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: attributes)
+        do {
+            return (folder, try await fill(folder))
+        } catch {
+            remove(folder)
+            throw error
+        }
+    }
+
+    /// For copies of a single file.
+    func file() throws -> URL {
+        guard let file = items.first else { throw CocoaError(.fileNoSuchFile) }
+        return file
     }
 
     static func == (left: TemporaryCopy, right: TemporaryCopy) -> Bool { left === right }
@@ -40,5 +63,14 @@ final class TemporaryCopy: Hashable, Sendable {
 
     private static func remove(_ folder: URL) {
         Task.detached(priority: .utility) { try? FileManager.default.removeItem(at: folder) }
+    }
+}
+
+extension URL {
+    /// A copy with the same name in another folder.
+    func copied(into folder: URL) throws -> URL {
+        let copy = folder.appendingPathComponent(lastPathComponent)
+        try FileManager.default.copyItem(at: self, to: copy)
+        return copy
     }
 }

@@ -13,7 +13,7 @@ let package = Package(
     products: [
         .library(name: "PDFCore", targets: ["PDFCore"]),
         .library(name: "PDFEngine", targets: ["PDFEngine"]),
-        .library(name: "PDFSecurity", targets: ["PDFSecurity"]),
+        .library(name: "PDFWriting", targets: ["PDFWriting"]),
     ],
     dependencies: [.package(path: "../TextCore")],
     targets: [
@@ -38,11 +38,17 @@ let package = Package(
             ],
             linkerSettings: [.linkedLibrary("z"), .linkedLibrary("c++", .when(platforms: [.iOS]))]
         ),
-        .target(name: "PDFSecurity", dependencies: ["PDFCore", "CQpdf"]),
+        .target(name: "PDFWriting", dependencies: ["PDFCore", "CQpdf"]),
         .testTarget(name: "PDFCoreTests", dependencies: ["PDFCore", "TextCore"]),
+        // Only on a Mac. They use what iOS brings along.
         .testTarget(
-            name: "PDFSecurityTests",
-            dependencies: ["PDFCore", "PDFSecurity"],
+            name: "PDFEngineTests",
+            dependencies: ["PDFCore", "PDFEngine", "PDFWriting"],
+            resources: [.copy("Samples")]
+        ),
+        .testTarget(
+            name: "PDFWritingTests",
+            dependencies: ["PDFCore", "PDFWriting"],
             resources: [.copy("Samples")]
         ),
     ],

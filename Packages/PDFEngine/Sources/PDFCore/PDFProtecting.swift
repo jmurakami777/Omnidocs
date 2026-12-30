@@ -19,6 +19,9 @@ public protocol PDFProtecting: Sendable {
         _ file: URL, like original: URL, password: String?, to target: URL, progress: @escaping PDFProgress
     ) async throws
 
+    /// The file without protection, in memory only. For readers that do not know every form of a password.
+    func unprotected(_ file: URL, password: String?) async throws -> Data
+
     /// Writes a copy without protection.
     func unprotect(_ file: URL, password: String?, to target: URL, progress: @escaping PDFProgress) async throws
 }

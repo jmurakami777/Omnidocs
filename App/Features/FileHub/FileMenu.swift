@@ -44,6 +44,9 @@ struct FileMenu: View {
                 Button("Extract", systemImage: "arrow.up.bin") { extract(item) }
             }
             Button("Compress", systemImage: "archivebox") { dialog = .compress(items) }
+            if PDFMergeDraft(items) != nil {
+                Button("Merge into one PDF", systemImage: "doc.badge.plus") { dialog = .merge(items) }
+            }
         }
         Section {
             Button("Delete", systemImage: "trash", role: .destructive) { Task { await hub.moveToTrash(items) } }

@@ -41,7 +41,8 @@ public enum PDFPageRanges {
 
     private static func range(_ part: String, pageCount: Int) throws(Problem) -> ClosedRange<Int> {
         // People type different dashes, and phones put them in by themselves.
-        let ends = part.split(maxSplits: 1, omittingEmptySubsequences: false) { "-\u{2013}\u{2014}\u{2212}".contains($0) }
+        let dashes = "-\u{2013}\u{2014}\u{2212}"
+        let ends = part.split(maxSplits: 1, omittingEmptySubsequences: false) { dashes.contains($0) }
             .map { $0.trimmingCharacters(in: .whitespaces) }
         guard let first = ends.first, let last = ends.last, !(first.isEmpty && last.isEmpty) else {
             throw .unclear(part)

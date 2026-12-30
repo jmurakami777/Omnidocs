@@ -1,4 +1,3 @@
-import ArchiveEngine
 import Foundation
 @testable import OmniDocs
 import PDFCore
@@ -14,11 +13,7 @@ struct PDFModelTests {
     }
 
     private func model(_ name: String, _ content: String? = nil) throws -> PDFModel {
-        if let content { try storage.file(name, content) }
-        return PDFModel(
-            path: FilePath(.workspace, string: name), library: storage.library, tools: TestPDF(),
-            search: PDFSearch(pause: .zero)
-        )
+        try storage.model(name, content)
     }
 
     private static func pages(_ count: Int, _ text: String = "") -> String {
@@ -36,7 +31,7 @@ struct PDFModelTests {
         #expect(model.name == "Şertnama.pdf")
 
         // The screen does not notice when another app changes the file.
-        let source = try #require(model.source)
+        let source = try #require(model.stage).source
         try storage.file("Şertnama.pdf", "changed")
         #expect(try String(contentsOf: source, encoding: .utf8) == Self.pages(3))
     }
@@ -49,7 +44,7 @@ struct PDFModelTests {
         #expect(model.phase == .locked(isWrong: true))
         await model.unlock(with: "пароль")
         #expect(model.phase == .ready)
-        #expect(model.password == "пароль")
+        #expect(model.stage?.password == "пароль")
         #expect(model.info.pageCount == 2)
     }
 
@@ -69,7 +64,7 @@ struct PDFModelTests {
 
     @Test func theHubOpensIt() async throws {
         try storage.file("a.pdf", "page")
-        let hub = HubModel(library: storage.library, tools: Archiver(), pdf: TestPDF(), jobs: JobCenter())
+        let hub = try storage.hub()
         await hub.open(try await storage.item("a.pdf"))
         let document = try #require(hub.document)
         #expect(document.path == FilePath(.workspace, string: "a.pdf"))

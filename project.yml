@@ -34,7 +34,7 @@ targets:
       - package: CoreStorage
         products: [StorageCore, CoreStorage]
       - package: PDFEngine
-        products: [PDFCore, PDFEngine, PDFSecurity]
+        products: [PDFCore, PDFEngine, PDFWriting]
       - package: TextCore
         products: [TextCore]
     settings:
@@ -81,6 +81,9 @@ targets:
           - UTTypeIdentifier: com.omnidocs.file-path
             UTTypeDescription: File inside OmniDocs
             UTTypeConformsTo: [public.data]
+          - UTTypeIdentifier: com.omnidocs.pdf-pages
+            UTTypeDescription: Pages inside OmniDocs
+            UTTypeConformsTo: [public.data]
         UTImportedTypeDeclarations:
           - UTTypeIdentifier: com.rarlab.rar-archive
             UTTypeDescription: RAR archive
@@ -112,6 +115,8 @@ schemes:
     build:
       targets: {OmniDocs: all, OmniDocsTests: [test], OmniDocsUITests: [test]}
     test:
+      # A video of every screen test would need more of the Mac than the app itself.
+      captureScreenshotsAutomatically: false
       targets:
         - OmniDocsTests
         - OmniDocsUITests
@@ -120,5 +125,6 @@ schemes:
         - package: CoreStorage/StorageCoreTests
         - package: CoreStorage/CoreStorageTests
         - package: PDFEngine/PDFCoreTests
-        - package: PDFEngine/PDFSecurityTests
+        - package: PDFEngine/PDFEngineTests
+        - package: PDFEngine/PDFWritingTests
         - package: TextCore/TextCoreTests

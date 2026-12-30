@@ -38,6 +38,8 @@ public struct PDFMark: Identifiable, Hashable, Sendable {
         case line(from: PDFPoint, to: PDFPoint, hasArrow: Bool)
         case drawing([PDFStroke])
         case stamp(String)
+        /// What is going to be removed for good, with everything under it. Until then only the app knows of it.
+        case cover([PDFArea])
         /// Of a kind that OmniDocs cannot change. It can only be deleted.
         case other(String)
     }
@@ -61,11 +63,19 @@ public struct PDFMark: Identifiable, Hashable, Sendable {
     public let color: PDFColor
     /// In the units of the page. Without meaning for text, notes and stamps.
     public let lineWidth: Double
+    /// How far a text or a stamp is turned against the clock, so that it stands upright on a turned page: 0, 90,
+    /// 180 or 270 degrees.
+    public let turn: Int
     public let origin: Origin?
+    /// Whether the file has a picture of it, which readers show.
+    public let hasLook: Bool
+
+    /// So that OmniDocs knows its own stamps again. All others are pictures that it cannot change.
+    public static let stampSubject = "OmniDocs stamp"
 
     public init(
         id: UUID = UUID(), page: PDFPageID, content: Content, area: PDFArea, color: PDFColor, lineWidth: Double = 1,
-        origin: Origin? = nil
+        turn: Int = 0, origin: Origin? = nil, hasLook: Bool = false
     ) {
         self.id = id
         self.page = page
@@ -73,7 +83,9 @@ public struct PDFMark: Identifiable, Hashable, Sendable {
         self.area = area
         self.color = color
         self.lineWidth = lineWidth
+        self.turn = turn
         self.origin = origin
+        self.hasLook = hasLook
     }
 }
 
@@ -83,13 +95,9 @@ extension PDFMark {
     /// Text cannot take its highlight along.
     public var canMove: Bool {
         switch content {
-        case .highlight, .underline, .strikeout, .other: false
+        case .highlight, .underline, .strikeout, .cover, .other: false
         default: true
         }
-    }
-
-    public var canResize: Bool {
-        if case .note = content { false } else { canMove }
     }
 
     /// Whether width and height belong together.
@@ -101,7 +109,15 @@ extension PDFMark {
     }
 
     public var hasColor: Bool {
-        if case .other = content { false } else { true }
+        switch content {
+        case .cover, .other: false
+        default: true
+        }
+    }
+
+    /// Whether this is only a wish: what lies under it is going to be removed.
+    public var isCover: Bool {
+        if case .cover = content { true } else { false }
     }
 
     /// The words of a note, a text or a stamp.
@@ -138,31 +154,32 @@ extension PDFMark {
         return copy(content: .text(text, size: textSize))
     }
 
+    /// The lines of a drawing become thicker when it grows.
     public func with(area: PDFArea) -> PDFMark {
-        guard keepsItsShape, self.area.width > 0, self.area.height > 0 else { return copy(area: area) }
-        // As large as possible, from the upper left corner on.
-        let factor = max(0.05, min(area.width / self.area.width, area.height / self.area.height))
-        let width = self.area.width * factor, height = self.area.height * factor
-        return copy(
-            area: PDFArea(x: area.x, y: area.top - height, width: width, height: height),
-            lineWidth: lineWidth * factor
-        )
+        guard case .drawing = content, self.area.width > 0 else { return copy(area: area) }
+        return copy(area: area, lineWidth: lineWidth * area.width / self.area.width)
     }
 
     /// The same thing a little further down, as a new one.
     public func duplicate(inside page: PDFArea) -> PDFMark {
-        PDFMark(
-            page: self.page, content: content, area: area.moved(x: 14, y: -14).moved(inside: page), color: color,
-            lineWidth: lineWidth
-        )
+        let corner = area.upperLeft(turn: turn), next = corner.moved(right: 14, down: 14, turn: turn)
+        let moved = area.moved(x: next.x - corner.x, y: next.y - corner.y).moved(inside: page)
+        return PDFMark(page: self.page, content: content, area: moved, color: color, lineWidth: lineWidth, turn: turn)
     }
 
+    /// The same mark after its page got another number.
+    public func with(page: PDFPageID) -> PDFMark { copy(page: page) }
+
+    func with(content: Content, area: PDFArea) -> PDFMark { copy(content: content, area: area) }
+
     private func copy(
-        content: Content? = nil, area: PDFArea? = nil, color: PDFColor? = nil, lineWidth: Double? = nil
+        page: PDFPageID? = nil, content: Content? = nil, area: PDFArea? = nil, color: PDFColor? = nil,
+        lineWidth: Double? = nil
     ) -> PDFMark {
         PDFMark(
-            id: id, page: page, content: content ?? self.content, area: area ?? self.area,
-            color: color ?? self.color, lineWidth: lineWidth ?? self.lineWidth, origin: origin
+            id: id, page: page ?? self.page, content: content ?? self.content, area: area ?? self.area,
+            color: color ?? self.color, lineWidth: lineWidth ?? self.lineWidth, turn: turn, origin: origin,
+            hasLook: hasLook
         )
     }
 }
@@ -186,15 +203,21 @@ extension PDFMark {
     }
 
     /// The same drawing somewhere else, such as a stored signature.
+    /// - Parameter turn: that of the page, so that the drawing stands upright.
     public static func drawing(
         _ strokes: [PDFStroke], ratio: Double, width: Double, around center: PDFPoint, on page: PDFPageID,
-        color: PDFColor
+        turn: Int = 0, color: PDFColor
     ) -> PDFMark {
-        let height = width / max(ratio, 0.05)
+        let area = PDFArea(center: center, width: width, height: width / max(ratio, 0.05), turn: turn)
+        let turned = strokes.map { stroke in
+            PDFStroke(
+                points: stroke.points.map { area.part(of: area.point(at: $0, turn: turn)) },
+                width: stroke.width * width / area.width
+            )
+        }
         return PDFMark(
-            page: page, content: .drawing(strokes),
-            area: PDFArea(x: center.x - width / 2, y: center.y - height / 2, width: width, height: height),
-            color: color, lineWidth: (strokes.first?.width ?? 0) * width
+            page: page, content: .drawing(turn == 0 ? strokes : turned), area: area, color: color,
+            lineWidth: (strokes.first?.width ?? 0) * width, turn: turn
         )
     }
 
@@ -225,10 +248,11 @@ extension PDFMark {
     public func isHit(at point: PDFPoint, tolerance: Double) -> Bool {
         guard area.grown(by: tolerance).contains(point) else { return false }
         switch content {
-        case .highlight(let areas), .underline(let areas), .strikeout(let areas):
+        case .highlight(let areas), .underline(let areas), .strikeout(let areas), .cover(let areas):
             return areas.contains { $0.grown(by: tolerance / 2).contains(point) }
         case .line(let start, let end, _):
-            return point.distance(toLineFrom: area.point(at: start), to: area.point(at: end)) <= tolerance + lineWidth / 2
+            let distance = point.distance(toLineFrom: area.point(at: start), to: area.point(at: end))
+            return distance <= tolerance + lineWidth / 2
         case .drawing(let strokes):
             return strokes.contains { isHit($0, at: point, tolerance: tolerance) }
         case .note, .text, .rectangle, .ellipse, .stamp, .other:

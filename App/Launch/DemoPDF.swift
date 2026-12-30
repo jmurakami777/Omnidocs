@@ -25,6 +25,27 @@ enum DemoPDF {
         return document.dataRepresentation() ?? data
     }
 
+    /// A page that is only a picture, like one from a scanner.
+    static func scan() -> Data {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 2
+        let picture = UIGraphicsImageRenderer(size: page.size, format: format).jpegData(
+            withCompressionQuality: 0.8
+        ) { context in
+            UIColor.white.setFill()
+            context.fill(page)
+            for (index, line) in ["Protocol of the meeting", "Invented example", "Seoul 2027"].enumerated() {
+                line.draw(
+                    at: CGPoint(x: 60, y: 80 + index * 60), withAttributes: [.font: UIFont.systemFont(ofSize: 26)]
+                )
+            }
+        }
+        return UIGraphicsPDFRenderer(bounds: page).pdfData { context in
+            context.beginPage()
+            UIImage(data: picture)?.draw(in: page)
+        }
+    }
+
     private static func draw(_ number: Int) {
         if let chapter = chapters.first(where: { $0.page == number }) {
             chapter.title.draw(

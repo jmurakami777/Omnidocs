@@ -46,13 +46,14 @@ struct PDFChangesTests {
 
     @Test func newPagesGetNewNumbers() {
         let source = PDFSourceID()
-        let changes = start.inserting([.file(source, page: 7), .blank], at: 1)
+        let blank = PDFPlacedPage.Source.blank(width: 595, height: 842)
+        let changes = start.inserting([.file(source, page: 7), blank], at: 1)
         #expect(changes.pages.map(\.source) == [
-            .original(0), .file(source, page: 7), .blank, .original(1), .original(2), .original(3), .original(4),
+            .original(0), .file(source, page: 7), blank, .original(1), .original(2), .original(3), .original(4),
         ])
         #expect(Set(order(changes)).count == 7)
-        let again = changes.deleting([changes.pages[1].id, changes.pages[2].id]).inserting([.blank], at: 99)
-        #expect(again.pages.last?.source == .blank)
+        let again = changes.deleting([changes.pages[1].id, changes.pages[2].id]).inserting([blank], at: 99)
+        #expect(again.pages.last?.source == blank)
         #expect(again.index(of: PDFPageID(4)) == 4)
         #expect(!order(start).contains(again.pages.last?.id.value ?? 0))
     }
@@ -71,7 +72,9 @@ struct PDFChangesTests {
     }
 
     @Test func forgetsWhatIsLongAgo() {
-        let history = (0..<300).reduce(PDFHistory(start)) { history, _ in history.changed(to: history.present.setting(mark(on: 0))) }
+        let history = (0..<300).reduce(PDFHistory(start)) { history, _ in
+            history.changed(to: history.present.setting(mark(on: 0)))
+        }
         let steps = sequence(first: history) { $0.canUndo ? $0.undone() : nil }
         #expect(steps.reduce(0) { count, _ in count + 1 } == 201)
     }
@@ -132,17 +135,26 @@ struct PDFFieldTests {
         #expect(field(.list([], canType: true)).problem(with: .choice("TM")) == nil)
         #expect(field(.radio([]), isRequired: true).problem(with: .choice(nil)) != nil)
         #expect(field(.radio([])).problem(with: .choice("x")) != nil)
-        #expect(field(.number(decimals: 2)).problem(with: .text("12a")) == "Enter a number.")
+        #expect(field(.number(PDFNumberFormat(decimals: 2))).problem(with: .text("12a")) == "Enter a number.")
         #expect(field(.checkbox(on: "Yes")).problem(with: .choice("Yes")) == nil)
     }
 
     @Test(arguments: [("12", 12.0), ("1 234,5", 1234.5), ("1,234.5", 1234.5), ("1.234,5", 1234.5), ("-3.25", -3.25)])
     func readsNumbers(text: String, expected: Double) {
-        #expect(PDFField.number(from: text) == expected)
+        #expect(PDFNumberFormat.number(from: text) == expected)
     }
 
     @Test func refusesWhatIsNoNumber() {
-        for text in ["", "a", "1e999", "nan", "-", "."] { #expect(PDFField.number(from: text) == nil) }
+        for text in ["", "a", "1e999", "nan", "-", "."] { #expect(PDFNumberFormat.number(from: text) == nil) }
+    }
+
+    @Test func writesNumbers() {
+        #expect(PDFNumberFormat(decimals: 2, separator: ",").text(for: 1_234_567.891) == "1,234,567.89")
+        #expect(PDFNumberFormat(decimals: 2, separator: ".", point: ",").text(for: -1234.5) == "-1.234,50")
+        #expect(PDFNumberFormat(decimals: 0, separator: " ").text(for: 999) == "999")
+        #expect(PDFNumberFormat(decimals: 1).text(for: -0.01) == "0.0")
+        let won = PDFNumberFormat(decimals: 0, separator: ",", currency: "\u{20A9}", isCurrencyFirst: true)
+        #expect(won.text(for: 50000) == "\u{20A9}50,000")
     }
 
     /// Acrobat swaps the letters for months and minutes.

@@ -60,6 +60,21 @@ struct LibrarySavingTests {
         #expect(try content() == "mine")
     }
 
+    @Test func fetchesAFileFromAnotherPlace() async throws {
+        let source = try folder.file("Elsewhere/Şertnama.pdf", "from another app"), work = try folder.folder("Work")
+        let copy = try await library.fetch(source, into: work)
+        #expect(copy.lastPathComponent == "Şertnama.pdf")
+        #expect(try folder.content("Work/Şertnama.pdf") == "from another app")
+        // A second one with the same name does not take its place.
+        #expect(try await library.fetch(source, into: work) != copy)
+        #expect(try folder.names("Work").count == 2)
+        #expect(try folder.content("Elsewhere/Şertnama.pdf") == "from another app")
+
+        let missing = folder.url.appendingPathComponent("Elsewhere/Нет.pdf")
+        await #expect(throws: (any Error).self) { try await library.fetch(missing, into: work) }
+        #expect(try folder.names("Work").count == 2)
+    }
+
     @Test func aFailedSaveChangesNothing() async throws {
         let library = library, path = path
         await #expect(throws: StorageError.noSpace) {

@@ -48,10 +48,12 @@ final class HubModel {
     let library: any FileLibrary
     let jobs: JobCenter
     let archives: ArchiveContext
-    private let pdf: any PDFTools
+    let pdf: PDFContext
+    /// An open document has questions of its own.
+    let pdfQuestions = Prompt<PDFQuestion, PDFAnswer>()
 
     init(
-        library: any FileLibrary, tools: any ArchiveTools, pdf: any PDFTools, jobs: JobCenter,
+        library: any FileLibrary, tools: any ArchiveTools, pdf: PDFContext, jobs: JobCenter,
         start: FilePath = FilePath()
     ) {
         self.library = library
@@ -131,8 +133,19 @@ final class HubModel {
     func receive(_ file: URL) async {
         await attempt {
             let received = try await library.receive(file)
-            await openFile(received, isDownloaded: true)
+            if document?.path != received, await clearScreen() { await openFile(received, isDownloaded: true) }
         }
+    }
+
+    /// Closes what covers the window. False when the user wants to stay in the open document.
+    private func clearScreen() async -> Bool {
+        if document == nil, preview == nil { return true }
+        if let document, !(await document.close()) { return false }
+        document = nil
+        preview = nil
+        // While something leaves the screen, iOS shows nothing new.
+        try? await Task.sleep(for: .milliseconds(600))
+        return true
     }
 
     private func openFile(_ file: FilePath, isDownloaded: Bool) async {
@@ -142,7 +155,9 @@ final class HubModel {
             path.append(.archive(archive(file), folder: nil))
         } else if FileKind(fileExtension: FileName.split(file.name).fileExtension) == .pdf {
             opening?.task.cancel()
-            if document?.path != file { document = PDFModel(path: file, library: library, tools: pdf) }
+            if document?.path != file {
+                document = PDFModel(path: file, folder: folder(around: file) ?? FilePath(), context: pdf)
+            }
         } else {
             let isShown = await open(file) {
                 try await isDownloaded

@@ -42,12 +42,17 @@ final class PDFPreferences {
     }
 
     private static let layoutKey = "pdfLayout", paperKey = "pdfPaper", stylesKey = "pdfStyles"
+    private static let languagesKey = "pdfLanguages"
 
     var layout: Layout {
         didSet { store.set(layout.rawValue, forKey: Self.layoutKey) }
     }
     var paper: Paper {
         didSet { store.set(paper.rawValue, forKey: Self.paperKey) }
+    }
+    /// In which scanned text is recognized, such as "ko-KR". Without any, iOS finds out by itself.
+    var languages: [String] {
+        didSet { store.set(languages, forKey: Self.languagesKey) }
     }
 
     /// Colour and size that the user has chosen, by the name of the tool.
@@ -58,6 +63,7 @@ final class PDFPreferences {
         self.store = store
         layout = store.string(forKey: Self.layoutKey).flatMap(Layout.init) ?? .continuous
         paper = store.string(forKey: Self.paperKey).flatMap(Paper.init) ?? .original
+        languages = store.stringArray(forKey: Self.languagesKey) ?? []
         let stored = store.data(forKey: Self.stylesKey)
         styles = stored.flatMap { try? JSONDecoder().decode([String: PDFTool.Style].self, from: $0) } ?? [:]
     }

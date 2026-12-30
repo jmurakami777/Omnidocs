@@ -24,8 +24,9 @@ struct PDFGeometryTests {
         let area = PDFArea(x: 10, y: 10, width: 20, height: 4)
         #expect(area.grown(by: 5) == PDFArea(x: 5, y: 5, width: 30, height: 14))
         #expect(area.grown(by: -5) == PDFArea(x: 15, y: 12, width: 10, height: 0))
-        #expect(area.united(with: PDFArea(x: 0, y: 50, width: 1, height: 1)) == PDFArea(x: 0, y: 10, width: 30, height: 41))
-        #expect(area.intersection(with: PDFArea(x: 25, y: 0, width: 50, height: 50)) == PDFArea(x: 25, y: 10, width: 5, height: 4))
+        let far = PDFArea(x: 0, y: 50, width: 1, height: 1), near = PDFArea(x: 25, y: 0, width: 50, height: 50)
+        #expect(area.united(with: far) == PDFArea(x: 0, y: 10, width: 30, height: 41))
+        #expect(area.intersection(with: near) == PDFArea(x: 25, y: 10, width: 5, height: 4))
         #expect(area.intersection(with: PDFArea(x: 30, y: 0, width: 50, height: 50)) == nil)
     }
 
@@ -48,9 +49,9 @@ struct PDFMarkTests {
         let points = [PDFPoint(x: 100, y: 100), PDFPoint(x: 150, y: 180), PDFPoint(x: 200, y: 100)]
         let mark = try #require(PDFMark.drawing([points], on: page, color: .blue, lineWidth: 4))
         #expect(mark.area == PDFArea(x: 97, y: 97, width: 106, height: 86))
-        let larger = mark.with(area: PDFArea(x: 0, y: 0, width: 212, height: 400))
-        // The shape stays, the upper left corner too.
-        #expect(larger.area == PDFArea(x: 0, y: 228, width: 212, height: 172))
+        let larger = mark.dragging(.corner(isRight: true, isTop: false), to: PDFPoint(x: 309, y: 183))
+        // The shape stays, the opposite corner too.
+        #expect(larger.area == PDFArea(x: 97, y: 11, width: 212, height: 172))
         #expect(larger.lineWidth == 8)
         #expect(larger.isHit(at: larger.area.point(at: mark.area.part(of: points[1])), tolerance: 1))
         #expect(PDFMark.drawing([[]], on: page, color: .blue, lineWidth: 4) == nil)
@@ -95,7 +96,7 @@ struct PDFMarkTests {
         )
         #expect(words.isHit(at: PDFPoint(x: 190, y: 190), tolerance: 4))
         #expect(!words.isHit(at: PDFPoint(x: 190, y: 110), tolerance: 4))
-        #expect(!words.canMove && !words.canResize && words.hasColor)
+        #expect(!words.canMove && words.handles.isEmpty && words.hasColor)
     }
 
     @Test func changesOneThingAtATime() {

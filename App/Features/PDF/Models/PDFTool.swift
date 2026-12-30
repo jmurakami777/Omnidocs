@@ -9,6 +9,8 @@ enum PDFTool: String, CaseIterable, Identifiable {
     case text, note
     case rectangle, ellipse, line, arrow
     case stamp, signature
+    /// Removes something for good. Until the user confirms it, the areas are only marked.
+    case blackOut
 
     var id: Self { self }
 
@@ -28,6 +30,7 @@ enum PDFTool: String, CaseIterable, Identifiable {
         case .arrow: "Arrow"
         case .stamp: "Stamp"
         case .signature: "Signature"
+        case .blackOut: "Black out"
         }
     }
 
@@ -47,6 +50,7 @@ enum PDFTool: String, CaseIterable, Identifiable {
         case .arrow: "arrow.up.right"
         case .stamp: "checkmark.seal"
         case .signature: "signature"
+        case .blackOut: "eye.slash"
         }
     }
 
@@ -59,16 +63,20 @@ enum PDFTool: String, CaseIterable, Identifiable {
         case .eraser: "Touch what should go away."
         case .text, .note, .stamp, .signature: "Touch the page where it should stand."
         case .rectangle, .ellipse, .line, .arrow: "Drag from one corner to the other."
+        case .blackOut: "Drag over words, or around anything else. Touch an area to give it up."
         }
     }
 
-    var marksWords: Bool { [.highlight, .underline, .strikeout].contains(self) }
-    var isDragged: Bool { [.rectangle, .ellipse, .line, .arrow].contains(self) }
+    var marksWords: Bool { [.highlight, .underline, .strikeout, .blackOut].contains(self) }
+    /// Also true for something that marks words, when the finger starts beside them.
+    var isDragged: Bool { [.rectangle, .ellipse, .line, .arrow, .blackOut].contains(self) }
     var isPlaced: Bool { [.text, .note, .stamp, .signature].contains(self) }
-    var hasStyle: Bool { self != .select && self != .eraser }
+    /// Whether it follows the finger. Then the page needs two fingers to move.
+    var followsFinger: Bool { marksWords || isDragged || self == .pen || self == .eraser }
+    var hasStyle: Bool { ![.select, .eraser, .blackOut].contains(self) }
     /// Whether the size belongs to letters. Otherwise it is the width of a line.
     var hasTextSize: Bool { self == .text }
-    var hasLineWidth: Bool { self == .pen || isDragged }
+    var hasLineWidth: Bool { [.pen, .rectangle, .ellipse, .line, .arrow].contains(self) }
 
     var defaultStyle: Style {
         switch self {
@@ -78,7 +86,7 @@ enum PDFTool: String, CaseIterable, Identifiable {
         case .pen: Style(color: .blue, size: 2)
         case .text: Style(color: .black, size: 14)
         case .rectangle, .ellipse, .line, .arrow: Style(color: .red, size: 2)
-        case .select, .eraser, .signature: Style(color: .black, size: 2)
+        case .select, .eraser, .signature, .blackOut: Style(color: .black, size: 2)
         }
     }
 

@@ -1,4 +1,3 @@
-import ArchiveEngine
 import Foundation
 @testable import OmniDocs
 import StorageCore
@@ -11,23 +10,19 @@ struct HubModelTests {
 
     init() async throws {
         storage = try await TestLibrary()
-        hub = HubModel(library: storage.library, tools: Archiver(), pdf: TestPDF(), jobs: JobCenter())
+        hub = try storage.hub()
     }
 
     private func path(_ string: String) -> FilePath {
         FilePath(.workspace, string: string)
     }
 
-    private func names(_ folder: String = "") async throws -> [String] {
-        try await storage.library.items(in: path(folder)).map(\.name).sorted()
-    }
+    private func names(_ folder: String = "") async throws -> [String] { try await storage.names(folder) }
 
     // MARK: Navigation
 
-    @Test func aNewWindowKnowsTheWayBack() {
-        let hub = HubModel(
-            library: storage.library, tools: Archiver(), pdf: TestPDF(), jobs: JobCenter(), start: path("a/b")
-        )
+    @Test func aNewWindowKnowsTheWayBack() throws {
+        let hub = try storage.hub(start: path("a/b"))
         #expect(hub.section == .files)
         #expect(hub.path == [.folder(path("a")), .folder(path("a/b"))])
 

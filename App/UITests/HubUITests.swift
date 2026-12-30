@@ -5,9 +5,8 @@ final class HubUITests: UITestCase {
     @MainActor
     func testShowsTheFiles() throws {
         let app = launch()
-        XCTAssertTrue(file("Annex 2.pdf", in: app).exists)
-        XCTAssertTrue(file("보고서.txt", in: app).exists)
         try savePicture("list")
+        XCTAssertTrue(isListed("보고서.txt", in: app))
 
         app.buttons["View"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Pictures"].firstMatch.waitForExistence(timeout: patience))
@@ -47,7 +46,11 @@ final class HubUITests: UITestCase {
         XCTAssertTrue(file("Budget 2027.csv", in: app).waitForExistence(timeout: patience))
 
         chooseFromMenu("Tags", of: "Budget 2027.csv", in: app)
-        app.buttons["Möhüm"].firstMatch.tap()
+        // On an iPad the sidebar behind the sheet has a button with the same name.
+        let tag = app.buttons.matching(identifier: "tag.Möhüm").firstMatch
+        XCTAssertTrue(tag.waitForExistence(timeout: patience))
+        tap(tag)
+        XCTAssertTrue(waitUntil { tag.isSelected })
         try savePicture("tags")
         app.buttons["Done"].firstMatch.tap()
 
@@ -68,8 +71,8 @@ final class HubUITests: UITestCase {
         let app = launch()
         app.buttons["View"].firstMatch.tap()
         app.buttons["Select"].firstMatch.tap()
-        file("Annex 2.pdf", in: app).tap()
-        file("Annex 10.pdf", in: app).tap()
+        open("Annex 2.pdf", in: app)
+        open("Annex 10.pdf", in: app)
         XCTAssertTrue(app.staticTexts["2 selected"].firstMatch.waitForExistence(timeout: patience))
         try savePicture("selection")
         app.buttons["Done"].firstMatch.tap()
@@ -100,28 +103,29 @@ final class HubUITests: UITestCase {
     @MainActor
     func testShowsAPreview() throws {
         let app = launch()
-        file("Budget.csv", in: app).tap()
+        open("Photo.png", in: app)
         // Quick Look belongs to iOS and hides its content from tests, so only the picture shows whether it opened.
-        XCTAssertTrue(waitUntil { self.shades(of: XCUIScreen.main.screenshot()).count > 8 }, "The preview is empty")
+        XCTAssertTrue(waitUntil { self.shades().count > 8 }, "The preview is empty")
         try savePicture("preview")
     }
 
     @MainActor
     func testOpensAProtectedArchive() throws {
         let app = launch()
-        file("Attachments.zip", in: app).tap()
+        open("Attachments.zip", in: app)
         XCTAssertTrue(file("회의록.txt", in: app).waitForExistence(timeout: patience))
         try savePicture("archive")
 
-        file("회의록.txt", in: app).tap()
+        open("회의록.txt", in: app)
         enterPassword("wrong", in: app)
         XCTAssertTrue(app.staticTexts["The password was wrong."].waitForExistence(timeout: patience))
         try savePicture("password")
         enterPassword("demo", in: app)
         XCTAssertTrue(app.navigationBars["Password"].waitForNonExistence(timeout: patience))
         XCTAssertTrue(waitUntil { !self.file("회의록.txt", in: app).isHittable }, "Nothing opened")
-        sleep(2) // The preview is still moving.
+        let isShown = waitUntil { self.shades().count > 8 }
         try savePicture("archive-preview")
+        XCTAssertTrue(isShown, "The preview is empty")
     }
 
     @MainActor
@@ -151,9 +155,9 @@ final class HubUITests: UITestCase {
     @MainActor
     func testOpensRarArchives() throws {
         let app = launch()
-        file("회의 자료", in: app).tap()
-        file("Материалы.rar", in: app).tap()
-        file("Приложения", in: app).tap()
+        open("회의 자료", in: app)
+        open("Материалы.rar", in: app)
+        open("Приложения", in: app)
         XCTAssertTrue(file("Таблица.csv", in: app).waitForExistence(timeout: patience))
         try savePicture("rar")
         app.navigationBars["Приложения"].buttons.firstMatch.tap()
@@ -161,7 +165,7 @@ final class HubUITests: UITestCase {
         app.navigationBars["Материалы.rar"].buttons.firstMatch.tap()
         XCTAssertTrue(file("Материалы.rar", in: app).waitForExistence(timeout: patience))
 
-        file("Scans.part1.rar", in: app).tap()
+        open("Scans.part1.rar", in: app)
         XCTAssertTrue(app.buttons["Choose the other parts"].waitForExistence(timeout: patience))
         try savePicture("rar-part")
     }
@@ -170,8 +174,8 @@ final class HubUITests: UITestCase {
     @MainActor
     func testShowsWhereTheFilesWent() throws {
         let app = launch()
-        file("회의 자료", in: app).tap()
-        file("Материалы.rar", in: app).tap()
+        open("회의 자료", in: app)
+        open("Материалы.rar", in: app)
         XCTAssertTrue(file("Приложения", in: app).waitForExistence(timeout: patience))
         app.navigationBars.buttons["Extract"].firstMatch.tap()
         app.buttons["Extract everything to a folder"].firstMatch.tap()

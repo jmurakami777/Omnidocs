@@ -1,6 +1,6 @@
-"""List the results in a test report of Xcode. Fails when a test group is missing or a test did not pass.
+"""List the results in test reports of Xcode. Fails when a test group is missing or a test did not pass.
 
-check_tests.py <report> [<name of a test that must have run> ...]
+check_tests.py <report.json> [<report of the second try.json>] [<name of a test that must have run> ...]
 """
 import json
 import sys
@@ -19,6 +19,9 @@ REQUIRED = [
     "readsOldEncodings",
     "protectsPDFWithAES256",
     "limitsNeedAPasswordOfTheirOwn",
+    "overlaysFitTurnedAndCroppedPages",
+    "testReadsAPDF",
+    "testBlacksOut",
 ]
 
 
@@ -30,10 +33,17 @@ def test_cases(node):
         yield from test_cases(child)
 
 
-def main(path, required):
+def results_of(path):
     with open(path, encoding="utf-8") as file:
         report = json.load(file)
-    results = [case for node in report.get("testNodes", []) for case in test_cases(node)]
+    return [case for node in report.get("testNodes", []) for case in test_cases(node)]
+
+
+def main(paths, required):
+    results = [case for path in paths for case in results_of(path)]
+    if len(paths) > 1:
+        # Apple's tool did not start the first time. That is why there is a second report.
+        results = [case for case in results if "-Runner" not in case[0] or "encountered an error" not in case[0]]
     for name, result in results:
         print(f"{result}: {name}")
 
@@ -46,4 +56,6 @@ def main(path, required):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1], sys.argv[2:] or REQUIRED))
+    arguments = sys.argv[1:]
+    reports = [argument for argument in arguments if argument.endswith(".json")]
+    sys.exit(main(reports, [name for name in arguments if name not in reports] or REQUIRED))

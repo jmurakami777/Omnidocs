@@ -5,6 +5,8 @@ import TextCore
 public protocol PDFTools: Sendable {
     /// Throws `PDFError.passwordRequired` or `.wrongPassword` for a protected file.
     func open(_ file: URL, password: String?) async throws -> any PDFFile
+    /// In which languages text can be recognized in a picture, such as "ko-KR". The best ones come first.
+    var recognitionLanguages: [String] { get }
 }
 
 /// One open PDF file. Pages are counted from 0.
@@ -12,6 +14,12 @@ public protocol PDFFile: Sendable {
     func info() async -> PDFInfo
     /// Where the phrase stands on these pages, from the top of the first to the end of the last one.
     func hits(of phrase: SearchableText.Phrase, on pages: Range<Int>, limit: Int) async -> [PDFHit]
+    /// What can be copied from a page. Nothing for a scanned one.
+    func text(of page: Int) async -> String
+    /// The page as a picture in which these areas are black, and the words beside them.
+    func covering(_ areas: [PDFArea], on page: Int) async throws -> PDFCoveredPage
+    /// What stands in the picture of a page, in the languages with these names, or in any if there are none.
+    func recognizedWords(on page: Int, languages: [String]) async throws -> [PDFWord]
 }
 
 /// What the screen shows around the pages.

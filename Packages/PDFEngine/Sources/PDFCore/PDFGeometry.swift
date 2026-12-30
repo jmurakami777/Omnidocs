@@ -23,6 +23,15 @@ public struct PDFPoint: Hashable, Codable, Sendable {
     }
 }
 
+public struct PDFSize: Hashable, Sendable {
+    public let width, height: Double
+
+    public init(width: Double, height: Double) {
+        self.width = width
+        self.height = height
+    }
+}
+
 public struct PDFArea: Hashable, Codable, Sendable {
     public let x, y, width, height: Double
 
@@ -60,8 +69,10 @@ public struct PDFArea: Hashable, Codable, Sendable {
     }
 
     /// Larger on every side, or smaller with a negative number. Never less than nothing.
-    public func grown(by distance: Double) -> PDFArea {
-        let horizontal = max(distance, -width / 2), vertical = max(distance, -height / 2)
+    public func grown(by distance: Double) -> PDFArea { grown(x: distance, y: distance) }
+
+    public func grown(x distanceX: Double, y distanceY: Double) -> PDFArea {
+        let horizontal = max(distanceX, -width / 2), vertical = max(distanceY, -height / 2)
         return PDFArea(
             x: x - horizontal, y: y - vertical, width: width + 2 * horizontal, height: height + 2 * vertical
         )
@@ -100,6 +111,94 @@ public struct PDFArea: Hashable, Codable, Sendable {
     /// The opposite: where a place lies as a part of the width and of the height.
     public func part(of point: PDFPoint) -> PDFPoint {
         PDFPoint(x: width > 0 ? (point.x - x) / width : 0, y: height > 0 ? (point.y - y) / height : 0)
+    }
+}
+
+// MARK: Turned pages
+
+/// A page can be turned clockwise by 90, 180 or 270 degrees when it is shown. Something that shall stand upright on
+/// the screen is then turned the other way on the page.
+extension PDFArea {
+    /// The area of something with this size whose upper left corner is here, as people see it.
+    public init(upperLeft corner: PDFPoint, width: Double, height: Double, turn: Int) {
+        switch turn {
+        case 90: self.init(x: corner.x, y: corner.y, width: height, height: width)
+        case 180: self.init(x: corner.x - width, y: corner.y, width: width, height: height)
+        case 270: self.init(x: corner.x - height, y: corner.y - width, width: height, height: width)
+        default: self.init(x: corner.x, y: corner.y - height, width: width, height: height)
+        }
+    }
+
+    public func upperLeft(turn: Int) -> PDFPoint {
+        switch turn {
+        case 90: PDFPoint(x: x, y: y)
+        case 180: PDFPoint(x: right, y: y)
+        case 270: PDFPoint(x: right, y: top)
+        default: PDFPoint(x: x, y: top)
+        }
+    }
+
+    /// Lower left, lower right, upper right and upper left, as people see them.
+    public func corners(turn: Int) -> [PDFPoint] {
+        let corner = upperLeft(turn: turn), size = size(turn: turn)
+        return [(0, size.height), (size.width, size.height), (size.width, 0), (0, 0)].map {
+            corner.moved(right: $0, down: $1, turn: turn)
+        }
+    }
+
+    /// The place at a part of the width and of the height, counted from the lower left corner as people see it.
+    public func point(at part: PDFPoint, turn: Int) -> PDFPoint {
+        let size = size(turn: turn)
+        return upperLeft(turn: turn).moved(right: part.x * size.width, down: (1 - part.y) * size.height, turn: turn)
+    }
+
+    /// Width and height as people see them.
+    public func size(turn: Int) -> PDFSize {
+        turn % 180 == 0 ? PDFSize(width: width, height: height) : PDFSize(width: height, height: width)
+    }
+
+    /// The other corners follow from the center and the size.
+    public init(center: PDFPoint, width: Double, height: Double, turn: Int = 0) {
+        // Lying on its side, the width is the height.
+        let size = PDFArea(x: 0, y: 0, width: width, height: height).size(turn: turn)
+        self.init(x: center.x - size.width / 2, y: center.y - size.height / 2, width: size.width, height: size.height)
+    }
+}
+
+extension PDFPoint {
+    /// Some way to the right and down, as people see it on a turned page.
+    public func moved(right: Double, down: Double = 0, turn: Int) -> PDFPoint {
+        switch turn {
+        case 90: PDFPoint(x: x + down, y: y + right)
+        case 180: PDFPoint(x: x - right, y: y + down)
+        case 270: PDFPoint(x: x - down, y: y - right)
+        default: PDFPoint(x: x + right, y: y - down)
+        }
+    }
+
+    /// How far this point lies to the right of another one, as people see it.
+    public func distance(rightOf other: PDFPoint, turn: Int) -> Double {
+        switch turn {
+        case 90: y - other.y
+        case 180: other.x - x
+        case 270: other.y - y
+        default: x - other.x
+        }
+    }
+
+    /// How far this point lies below another one, as people see it.
+    public func distance(below other: PDFPoint, turn: Int) -> Double {
+        switch turn {
+        case 90: x - other.x
+        case 180: y - other.y
+        case 270: other.x - x
+        default: other.y - y
+        }
+    }
+
+    /// The nearest place inside an area.
+    public func moved(inside area: PDFArea) -> PDFPoint {
+        PDFPoint(x: min(max(x, area.x), area.right), y: min(max(y, area.y), area.top))
     }
 }
 

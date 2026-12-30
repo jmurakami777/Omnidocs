@@ -113,9 +113,9 @@ extension WordWriter {
             let parts = Self.cells(of: element)
             // The same cells in the same places. This is what nearly all rows are.
             if isFirst, !grid.isChanged, Self.places(of: parts) == Self.places(of: slots) {
-                above = Dictionary(uniqueKeysWithValues: zip(slots.filter { $0.cell?.isGap != true }, parts).compactMap {
-                    slot, part in part.first("w:tcPr").map { (slot.columns.lowerBound, $0) }
-                })
+                above = zip(slots.filter { $0.cell?.isGap != true }, parts).reduce(into: [:]) { looks, next in
+                    looks[next.0.columns.lowerBound] = next.1.first("w:tcPr")
+                }
                 return element
             }
             original = element

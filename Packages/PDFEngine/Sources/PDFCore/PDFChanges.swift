@@ -7,7 +7,7 @@ public struct PDFPlacedPage: Identifiable, Hashable, Sendable {
         case original(Int)
         /// Of another file that the user has added.
         case file(PDFSourceID, page: Int)
-        case blank
+        case blank(width: Double, height: Double)
     }
 
     public let id: PDFPageID
@@ -91,6 +91,16 @@ extension PDFChanges {
     public func deleting(_ mark: PDFMark) -> PDFChanges {
         with(marks: marks.filter { $0.id != mark.id }, removed: mark.origin.map { removed.union([$0]) })
     }
+
+    /// What is going to be blacked out, by page.
+    public var covers: [PDFPageID: [PDFArea]] {
+        marks.reduce(into: [:]) { covers, mark in
+            if case .cover(let areas) = mark.content { covers[mark.page, default: []] += areas }
+        }
+    }
+
+    /// What can be written to a file.
+    public var withoutCovers: PDFChanges { with(marks: marks.filter { !$0.isCover }) }
 
     public func setting(_ value: PDFFieldValue, for field: String) -> PDFChanges {
         with(values: values.merging([field: value]) { $1 })

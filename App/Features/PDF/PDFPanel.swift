@@ -2,49 +2,88 @@ import PDFCore
 import PDFEngine
 import SwiftUI
 
-/// Small pictures of all pages, the table of contents, the user's bookmarks and what the search has found.
-/// A column on the iPad, a sheet on the iPhone.
+/// Small pictures of all pages, the table of contents, the user's bookmarks, what the search has found, and the
+/// fields of a form. A column on the iPad, a sheet on the iPhone.
 struct PDFPanel: View {
     enum Tab: String, Identifiable {
-        case pages, contents, bookmarks, results
+        case pages, contents, bookmarks, results, form
 
         var id: Self { self }
         var title: String { rawValue.capitalized }
     }
 
-    @Environment(\.horizontalSizeClass) private var width
     let model: PDFModel
-    @Binding var tab: Tab
-    let isSearching: Bool
-    let close: () -> Void
+    @Binding var display: PDFScreen.Display
+    /// On the iPhone, where it covers the page that the user wants to see.
+    let isSheet: Bool
 
     var body: some View {
         VStack(spacing: 0) {
-            Picker("Show", selection: $tab) {
-                ForEach(tabs) { Text($0.title).tag($0) }
+            // Filling in a form is work of its own.
+            if display.panel == .form {
+                formTitle
+            } else {
+                Picker("Show", selection: $display.panel) {
+                    ForEach(tabs) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .padding()
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .padding()
-            switch tab {
+            switch display.panel {
             case .pages: PDFThumbnails(model: model, go: go)
             case .contents: contents
             case .bookmarks: PDFBookmarks(model: model, go: go)
             case .results: results
+            case .form: form
             }
         }
         .background(Theme.desk)
-        .onChange(of: isSearching) { _, isSearching in
-            if !isSearching, tab == .results { tab = .pages }
+        .onChange(of: display.isSearching) { _, isSearching in
+            if !isSearching, display.panel == .results { display.panel = .pages }
         }
     }
 
-    private var tabs: [Tab] { [.pages, .contents, .bookmarks] + (isSearching ? [.results] : []) }
+    private var tabs: [Tab] { [.pages, .contents, .bookmarks] + (display.isSearching ? [.results] : []) }
 
-    /// On the iPhone the panel covers the page that the user wants to see.
     private func go(_ page: Int) {
         model.go(to: page)
-        if width == .compact { close() }
+        if isSheet { display.showsPanel = false }
+    }
+
+    // MARK: Form
+
+    private var formTitle: some View {
+        HStack {
+            Text("Form").font(.headline)
+            Spacer()
+            Button("Done") { display.showsPanel = false }.fontWeight(.semibold)
+        }
+        .padding()
+    }
+
+    private var form: some View {
+        PDFFormView(model: model, field: $display.field) {
+            go($0)
+        } sign: { place in
+            leave { display.sheet = .signatures(place) }
+        } makePermanent: {
+            leave {
+                await model.attempt {
+                    try await model.confirm(.flatten(.fields))
+                    try await model.flatten(.fields)
+                }
+            }
+        }
+    }
+
+    /// Two sheets cannot be on the screen, so this one has to go first.
+    private func leave(_ next: @escaping @MainActor () async -> Void) {
+        if isSheet { display.showsPanel = false }
+        Task {
+            if isSheet { try? await Task.sleep(for: .leaving) }
+            await next()
+        }
     }
 
     // MARK: Contents
@@ -56,19 +95,21 @@ struct PDFPanel: View {
                 description: Text("The author has not added one. You can add bookmarks of your own.")
             )
         } else {
-            List(model.info.contents, children: \.children) { entry in
-                Button {
-                    if let page = entry.page { go(page) }
-                } label: {
-                    LabeledContent(entry.title, value: entry.page.map(model.info.title) ?? "")
-                        .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .disabled(entry.page == nil)
-            }
-            .listStyle(.plain)
-            .scrollContentBackground(.hidden)
+            List(model.info.contents, children: \.children) { entry in line(entry) }
+                .listStyle(.plain)
+                .scrollContentBackground(.hidden)
         }
+    }
+
+    private func line(_ entry: PDFEntry) -> some View {
+        let page = entry.page.map { model.info.title(of: $0) } ?? ""
+        return Button {
+            if let page = entry.page { go(page) }
+        } label: {
+            LabeledContent(entry.title, value: page).contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .disabled(entry.page == nil)
     }
 
     // MARK: Results
@@ -85,20 +126,7 @@ struct PDFPanel: View {
             }
         } else {
             List {
-                ForEach(search.hits) { hit in
-                    Button {
-                        search.show(hit)
-                        if width == .compact { close() }
-                    } label: {
-                        VStack(alignment: .leading, spacing: 4) {
-                            hit.excerpt.styled.font(.footnote).lineLimit(3)
-                            Text("Page \(model.info.title(of: hit.page))").font(.caption).foregroundStyle(Theme.quiet)
-                        }
-                        .contentShape(.rect)
-                    }
-                    .buttonStyle(.plain)
-                    .listRowBackground(hit.id == search.current?.id ? Color.accentColor.opacity(0.14) : .clear)
-                }
+                ForEach(search.hits) { hit in line(hit, isCurrent: hit.id == search.current?.id) }
                 if search.hasMore {
                     Text("Only the first \(search.hits.count) places are shown. One more word makes the list shorter.")
                         .font(.footnote)
@@ -109,6 +137,21 @@ struct PDFPanel: View {
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
         }
+    }
+
+    private func line(_ hit: PDFHit, isCurrent: Bool) -> some View {
+        Button {
+            model.search.show(hit)
+            if isSheet { display.showsPanel = false }
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(hit.excerpt.styled).font(.footnote).lineLimit(3)
+                Text("Page \(model.info.title(of: hit.page))").font(.caption).foregroundStyle(Theme.quiet)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .listRowBackground(isCurrent ? Color.accentColor.opacity(0.14) : .clear)
     }
 }
 
@@ -139,6 +182,11 @@ private struct PDFThumbnails: View {
 }
 
 private struct PDFThumbnail: View {
+    private struct Source: Equatable {
+        let stage: PDFStage.ID?
+        let page: Int
+    }
+
     private static let size = CGSize(width: 220, height: 300)
 
     @State private var image: UIImage?
@@ -167,8 +215,8 @@ private struct PDFThumbnail: View {
                 .foregroundStyle(isCurrent ? Color.accentColor : Theme.quiet)
         }
         .contentShape(.rect)
-        .task(id: page) {
-            image = await (model.file as? any PDFDrawing)?.thumbnail(of: page, size: Self.size)
+        .task(id: Source(stage: model.stage?.id, page: page)) {
+            image = await (model.stage?.file as? any PDFDrawing)?.thumbnail(of: page, size: Self.size)
         }
     }
 }

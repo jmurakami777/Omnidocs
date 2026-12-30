@@ -40,7 +40,8 @@ struct HubView: View {
         }
         .archiveQuestions(hub.archives.questions)
         .quickLookPreview($hub.preview)
-        .fullScreenCover(item: $hub.document) { PDFScreen(model: $0, preferences: services.reading) }
+        .pdfQuestions(hub.pdfQuestions)
+        .fullScreenCover(item: $hub.document) { PDFScreen(model: $0, preferences: services.pdf.preferences) }
         .alert(hub.problem?.title ?? "", isPresented: showsProblem, presenting: hub.problem) { _ in
             Button("OK", role: .cancel) {}
         } message: { problem in
