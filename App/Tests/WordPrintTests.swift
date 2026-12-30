@@ -19,7 +19,8 @@ struct WordPrintTests {
         if let folder = ProcessInfo.processInfo.environment["SAMPLE_DIR"].map({ URL(filePath: $0) }) {
             try? FileManager.default.copyItem(at: target, to: folder.appending(path: "word-\(name).pdf"))
             for index in 0..<min(document.pageCount, 4) {
-                let picture = document.page(at: index)?.thumbnail(of: CGSize(width: 1_000, height: 1_000), for: .mediaBox)
+                let size = CGSize(width: 1_000, height: 1_000)
+                let picture = document.page(at: index)?.thumbnail(of: size, for: .mediaBox)
                 try picture?.pngData()?.write(to: folder.appending(path: "screen-word-\(name)-\(index + 1).png"))
             }
         }

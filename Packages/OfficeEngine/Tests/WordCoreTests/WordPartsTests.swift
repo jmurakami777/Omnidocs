@@ -160,7 +160,9 @@ struct WordPartsTests {
     }
 
     @Test func recognizesPageNumbers() throws {
-        func field(_ code: String) -> String { #"<w:fldSimple w:instr="\#(code)"><w:r><w:t>1</w:t></w:r></w:fldSimple>"# }
+        func field(_ code: String) -> String {
+            #"<w:fldSimple w:instr="\#(code)"><w:r><w:t>1</w:t></w:r></w:fldSimple>"#
+        }
         let long = """
         <w:r><w:fldChar w:fldCharType="begin"/><w:instrText> numpages \\* MERGEFORMAT </w:instrText>\
         <w:fldChar w:fldCharType="separate"/><w:t>1</w:t><w:fldChar w:fldCharType="end"/></w:r>

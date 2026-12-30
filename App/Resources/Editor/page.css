@@ -80,8 +80,7 @@ body {
 }
 
 .printed .elsewhere,
-.printed .end-of-section::after,
-.printed .break + .ProseMirror-trailingBreak {
+.printed .end-of-section::after {
   display: none;
 }
 

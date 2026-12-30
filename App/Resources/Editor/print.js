@@ -32,6 +32,13 @@ function endIn(node) {
 export function printable(text, parts) {
   const copy = text.cloneNode(true);
   copy.removeAttribute("contenteditable");
+  // These only help the cursor.
+  for (const helper of copy.querySelectorAll(".ProseMirror-separator")) helper.remove();
+  // After a break at its end, a paragraph would begin the next page with an empty line.
+  for (const line of copy.querySelectorAll(".ProseMirror-trailingBreak")) {
+    const last = line.previousElementSibling;
+    if (last?.matches(".break") || last?.querySelector(".break:last-child")) line.remove();
+  }
   parts.forEach(({ from, to }, index) => {
     for (const block of [...copy.children].slice(from, to)) block.dataset.part = index;
     // The first block is at the top of a page anyway.
