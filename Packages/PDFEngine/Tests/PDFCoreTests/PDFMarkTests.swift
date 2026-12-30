@@ -49,9 +49,9 @@ struct PDFMarkTests {
         let points = [PDFPoint(x: 100, y: 100), PDFPoint(x: 150, y: 180), PDFPoint(x: 200, y: 100)]
         let mark = try #require(PDFMark.drawing([points], on: page, color: .blue, lineWidth: 4))
         #expect(mark.area == PDFArea(x: 97, y: 97, width: 106, height: 86))
-        let larger = mark.with(area: PDFArea(x: 0, y: 0, width: 212, height: 400))
-        // The shape stays, the upper left corner too.
-        #expect(larger.area == PDFArea(x: 0, y: 228, width: 212, height: 172))
+        let larger = mark.dragging(.corner(isRight: true, isTop: false), to: PDFPoint(x: 309, y: 183))
+        // The shape stays, the opposite corner too.
+        #expect(larger.area == PDFArea(x: 97, y: 11, width: 212, height: 172))
         #expect(larger.lineWidth == 8)
         #expect(larger.isHit(at: larger.area.point(at: mark.area.part(of: points[1])), tolerance: 1))
         #expect(PDFMark.drawing([[]], on: page, color: .blue, lineWidth: 4) == nil)

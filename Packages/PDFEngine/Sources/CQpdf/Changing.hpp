@@ -51,6 +51,9 @@ void setFields(Change &change);
 /// pages, and the forms and layers of added files. Returns them.
 std::vector<QPDFPageObjectHelper> arrangePages(Change &change);
 
+/// The table that describes the pages for screen readers. It repeats their texts.
+void removeTags(Change &change);
+
 /// Marks, direction, crop, invisible text, and for a redaction a picture in the place of everything.
 void changePage(Change &change, QPDFPageObjectHelper page, const Object &entry);
 

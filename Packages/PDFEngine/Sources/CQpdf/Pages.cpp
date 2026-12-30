@@ -80,11 +80,8 @@ void removeOthers(Change &change, const std::vector<QPDFPageObjectHelper> &old, 
         if (kept.count(index) != 0) continue;
         change.pdf->replaceObject(old[index].getObjectHandle().getObjGen(), Object::newNull());
     }
+    removeTags(change);
     auto root = change.pdf->getRoot();
-    // It repeats texts of the pages.
-    if (root.getKey("/StructTreeRoot").isDictionary()) change.losses.insert("tags");
-    root.removeKey("/StructTreeRoot");
-    root.removeKey("/MarkInfo");
     root.removeKey("/Threads");
     // What readers show first can be gone, too.
     const auto opening = root.getKey("/OpenAction");

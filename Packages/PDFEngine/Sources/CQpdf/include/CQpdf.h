@@ -81,6 +81,10 @@ QpdfResult cqpdf_unprotected(const char *source, const char *password, QpdfRecei
 /// every field of a form that has a place on a page. `PDFDescription.swift` knows their entries.
 QpdfResult cqpdf_describe(const char *path, const char *password, QpdfReceiver receiver, void *context);
 
+/// Sends every text that is not a part of what a page shows, such as titles, comments, answers and names of files:
+/// one object {"key": …, "text": …} for each. The key is that of the dictionary in which the text stands.
+QpdfResult cqpdf_texts(const char *path, const char *password, QpdfReceiver receiver, void *context);
+
 /// Writes a changed copy with the same protection. The recipe is a dictionary in the syntax of a PDF file. The
 /// pictures for it are the pages of a PDF file in memory. The receiver gets the names of everything that the copy
 /// does not have any more. `PDFRecipe.swift` and `PDFLoss.swift` explain both.

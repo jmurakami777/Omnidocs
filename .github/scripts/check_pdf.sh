@@ -21,7 +21,7 @@ for WRONG in "" wrong; do
 done
 
 # Changes. The pictures are for people.
-for NAME in filled flat merged shorter; do
+for NAME in filled flat merged shorter covered answers; do
   qpdf --check "$NAME.pdf"
   pdftoppm -r 60 -png "$NAME.pdf" "$NAME"
 done
@@ -34,3 +34,18 @@ if pdftotext shorter.pdf - | grep -q "Second page"; then
   echo "::error::A deleted page can still be read"
   exit 1
 fi
+# Answers that only a reader of forms draws have to be on the page, too.
+pdftotext answers.pdf - | tee answers.txt
+grep -q "Aman Amanow" answers.txt
+grep -q "Korea" answers.txt
+
+# Redaction. Unpacked, the file must not contain the word anywhere.
+pdftotext covered.pdf - | tee covered.txt
+grep -q "Rest" covered.txt
+grep -q "On both pages" covered.txt
+qpdf --qdf --object-streams=disable covered.pdf covered.txt
+if grep -aq "Secret" covered.txt; then
+  echo "::error::A covered word is still in the file"
+  exit 1
+fi
+rm covered.txt

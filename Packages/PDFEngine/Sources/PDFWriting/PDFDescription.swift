@@ -107,7 +107,7 @@ extension PDFDescription.Mark {
         guard isReply != true, flags & Flag.untouchable == 0 else { return nil }
         let text = PDFTextStyle(operators: look ?? "")
         let color = kind == "FreeText" ? text.color : PDFColor(components: self.color ?? [])
-        let page = PDFPageID(page), turn = Int(exactly: (turn ?? 0).rounded()) ?? 0
+        let page = PDFPageID(page), turn = turn.map { Int(exactly: $0.rounded()) ?? 0 } ?? textTurn
         // A line is exactly between its ends. Its area in the file has some room around it.
         let ends = kind == "Line" ? PDFArea(around: Self.points(line ?? [])) : nil
         let area = ends ?? PDFArea(corners: area)
@@ -140,6 +140,15 @@ extension PDFDescription.Mark {
         case "Stamp" where subject == PDFMark.stampSubject: return .stamp(text ?? "")
         default: return .other(kind)
         }
+    }
+
+    /// The first two corners of a line of text lie next to each other in the direction in which it is read.
+    private var textTurn: Int {
+        let corners = Self.points(quads ?? [])
+        guard corners.count >= 4 else { return 0 }
+        let right = corners[1].x - corners[0].x, up = corners[1].y - corners[0].y
+        if abs(right) >= abs(up) { return right < 0 ? 180 : 0 }
+        return up < 0 ? 270 : 90
     }
 
     /// Four corners for every line of the text.

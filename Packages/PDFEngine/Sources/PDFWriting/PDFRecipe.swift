@@ -16,6 +16,7 @@ struct PDFRecipe {
     /// - `Places`: the `Object` of a place in the form, its `State` and its `Look`.
     /// - `Complete`: every field has a picture now.
     /// - `Flatten`: `Fields` or `All`.
+    /// - `Clean`: title, author and the other details go.
     let value: PDFValue
     /// Every picture that the recipe names by its number.
     let looks: [PDFLook]
@@ -43,6 +44,7 @@ struct PDFRecipe {
         case .fields: entries["Flatten"] = .name("Fields")
         case .everything: entries["Flatten"] = .name("All")
         }
+        if version.removesDetails { entries["Clean"] = .bool(true) }
         value = .dictionary(entries)
         looks = pictures.looks
     }

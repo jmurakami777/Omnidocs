@@ -4,6 +4,7 @@ import PDFCore
 import PDFKit
 import TextCore
 import UIKit
+import Vision
 
 /// PDF files as iOS reads them.
 public struct PDFKitTools: PDFTools {
@@ -11,6 +12,10 @@ public struct PDFKitTools: PDFTools {
 
     public init(protector: any PDFProtecting) {
         self.protector = protector
+    }
+
+    public var recognitionLanguages: [String] {
+        (try? VNRecognizeTextRequest().supportedRecognitionLanguages()) ?? []
     }
 
     public func open(_ file: URL, password: String?) async throws -> any PDFFile {
@@ -90,7 +95,7 @@ actor PDFWorker: PDFDrawing {
         for page in pages {
             if Task.isCancelled || hits.count >= limit { break }
             autoreleasepool {
-                let text = text(of: page)
+                let text = pageText(page)
                 hits += PDFHit.hits(
                     of: phrase, in: text.searchable, original: text.original, page: page, limit: limit - hits.count
                 )
@@ -99,7 +104,9 @@ actor PDFWorker: PDFDrawing {
         return hits
     }
 
-    private func text(of page: Int) -> PageText {
+    func text(of page: Int) -> String { autoreleasepool { pageText(page).original } }
+
+    private func pageText(_ page: Int) -> PageText {
         if let text = texts[page] { return text }
         let original = pages.page(at: page)?.string ?? ""
         let text = PageText(original: original, searchable: SearchableText(original))
@@ -110,6 +117,18 @@ actor PDFWorker: PDFDrawing {
 
     func thumbnail(of page: Int, size: CGSize) -> UIImage? {
         pages.page(at: page)?.thumbnail(of: size, for: .cropBox)
+    }
+
+    // MARK: Pages as pictures
+
+    func covering(_ areas: [PDFArea], on page: Int) throws -> PDFCoveredPage {
+        guard let page = pages.page(at: page) else { throw PDFError.damaged }
+        return try autoreleasepool { try page.covering(areas) }
+    }
+
+    func recognizedWords(on page: Int, languages: [String]) throws -> [PDFWord] {
+        guard let page = pages.page(at: page) else { throw PDFError.damaged }
+        return try autoreleasepool { try page.recognizedWords(languages: languages) }
     }
 }
 

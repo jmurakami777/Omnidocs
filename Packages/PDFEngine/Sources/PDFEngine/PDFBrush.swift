@@ -56,7 +56,19 @@ struct PDFBrush {
             drawLine(from: mark.area.point(at: start), to: mark.area.point(at: end), head: head)
         case .drawing(let strokes): for stroke in strokes { draw(stroke, in: mark.area) }
         case .stamp(let text): drawStamp(text, in: stand(in: mark.area, turn: mark.turn), color: mark.color)
+        case .cover(let areas): drawCovers(areas)
         case .other: break
+        }
+    }
+
+    /// The words are still there, so they stay readable until they are removed.
+    private func drawCovers(_ areas: [PDFArea]) {
+        context.setFillColor(PDFColor.black.with(opacity: 0.35).cgColor)
+        context.setStrokeColor(PDFColor.red.cgColor)
+        context.setLineWidth(1)
+        for area in areas {
+            context.fill(area.rect)
+            context.stroke(area.grown(by: -0.5).rect)
         }
     }
 

@@ -15,6 +15,25 @@ public struct PDFChanger: PDFChanging {
         }
     }
 
+    public func sideTexts(of file: URL, password: String?) async throws -> [PDFSideText] {
+        try await QpdfWorker().run {
+            let password = try QpdfCall.open(file, password).password
+            let objects = try QpdfCall.receive(password) { receiver, context in
+                cqpdf_texts(file.path, password, receiver, context)
+            }
+            let decoder = JSONDecoder()
+            return try objects.map { object in
+                let line = try decoder.decode(SideText.self, from: Data(String(decoding: object, as: UTF8.self).utf8))
+                return PDFSideText(key: line.key, text: line.text)
+            }
+        }
+    }
+
+    /// In the words of `Texts.cpp`.
+    private struct SideText: Decodable {
+        let key, text: String
+    }
+
     public func write(
         _ version: PDFVersion, to target: URL, progress: @escaping PDFProgress
     ) async throws -> Set<PDFLoss> {

@@ -38,6 +38,8 @@ public struct PDFMark: Identifiable, Hashable, Sendable {
         case line(from: PDFPoint, to: PDFPoint, hasArrow: Bool)
         case drawing([PDFStroke])
         case stamp(String)
+        /// What is going to be removed for good, with everything under it. Until then only the app knows of it.
+        case cover([PDFArea])
         /// Of a kind that OmniDocs cannot change. It can only be deleted.
         case other(String)
     }
@@ -93,13 +95,9 @@ extension PDFMark {
     /// Text cannot take its highlight along.
     public var canMove: Bool {
         switch content {
-        case .highlight, .underline, .strikeout, .other: false
+        case .highlight, .underline, .strikeout, .cover, .other: false
         default: true
         }
-    }
-
-    public var canResize: Bool {
-        if case .note = content { false } else { canMove }
     }
 
     /// Whether width and height belong together.
@@ -111,7 +109,10 @@ extension PDFMark {
     }
 
     public var hasColor: Bool {
-        if case .other = content { false } else { true }
+        switch content {
+        case .cover, .other: false
+        default: true
+        }
     }
 
     /// The words of a note, a text or a stamp.
@@ -148,24 +149,20 @@ extension PDFMark {
         return copy(content: .text(text, size: textSize))
     }
 
+    /// The lines of a drawing become thicker when it grows.
     public func with(area: PDFArea) -> PDFMark {
-        guard keepsItsShape, self.area.width > 0, self.area.height > 0 else { return copy(area: area) }
-        // As large as possible, from the upper left corner on.
-        let factor = max(0.05, min(area.width / self.area.width, area.height / self.area.height))
-        let width = self.area.width * factor, height = self.area.height * factor
-        return copy(
-            area: PDFArea(x: area.x, y: area.top - height, width: width, height: height),
-            lineWidth: lineWidth * factor
-        )
+        guard case .drawing = content, self.area.width > 0 else { return copy(area: area) }
+        return copy(area: area, lineWidth: lineWidth * area.width / self.area.width)
     }
 
     /// The same thing a little further down, as a new one.
     public func duplicate(inside page: PDFArea) -> PDFMark {
-        PDFMark(
-            page: self.page, content: content, area: area.moved(x: 14, y: -14).moved(inside: page), color: color,
-            lineWidth: lineWidth, turn: turn
-        )
+        let corner = area.upperLeft(turn: turn), next = corner.moved(right: 14, down: 14, turn: turn)
+        let moved = area.moved(x: next.x - corner.x, y: next.y - corner.y).moved(inside: page)
+        return PDFMark(page: self.page, content: content, area: moved, color: color, lineWidth: lineWidth, turn: turn)
     }
+
+    func with(content: Content, area: PDFArea) -> PDFMark { copy(content: content, area: area) }
 
     private func copy(
         content: Content? = nil, area: PDFArea? = nil, color: PDFColor? = nil, lineWidth: Double? = nil
@@ -236,7 +233,7 @@ extension PDFMark {
     public func isHit(at point: PDFPoint, tolerance: Double) -> Bool {
         guard area.grown(by: tolerance).contains(point) else { return false }
         switch content {
-        case .highlight(let areas), .underline(let areas), .strikeout(let areas):
+        case .highlight(let areas), .underline(let areas), .strikeout(let areas), .cover(let areas):
             return areas.contains { $0.grown(by: tolerance / 2).contains(point) }
         case .line(let start, let end, _):
             let distance = point.distance(toLineFrom: area.point(at: start), to: area.point(at: end))

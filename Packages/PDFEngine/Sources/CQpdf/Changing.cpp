@@ -1,5 +1,6 @@
 #include "Changing.hpp"
 
+#include <algorithm>
 #include <qpdf/Buffer.hh>
 #include <qpdf/QPDFAcroFormDocumentHelper.hh>
 #include <qpdf/QPDFPageDocumentHelper.hh>
@@ -44,6 +45,8 @@ void flatten(Change &change) {
     const auto kind = change.recipe.getKey("/Flatten");
     if (!kind.isName()) return;
     const auto isField = [](const Object &mark) { return lookup(mark, "/Subtype").isNameAndEquals("/Widget"); };
+    // Some files list the head of a group of buttons, too. It shows nothing.
+    const auto isMark = [](const Object &mark) { return lookup(mark, "/Subtype").isName(); };
     QPDFPageDocumentHelper document(*change.pdf);
     const auto pages = document.getAllPages();
     // qpdf flattens everything, so the rest is put aside in the meantime.
@@ -52,7 +55,7 @@ void flatten(Change &change) {
         auto page = item.getObjectHandle();
         std::vector<Object> fields, rest;
         for (const auto &mark : items(page.getKey("/Annots"))) {
-            (kind.isNameAndEquals("/All") || isField(mark) ? fields : rest).push_back(mark);
+            if (isMark(mark)) (kind.isNameAndEquals("/All") || isField(mark) ? fields : rest).push_back(mark);
         }
         page.replaceKey("/Annots", Object::newArray(fields));
         others.push_back(rest);
@@ -77,6 +80,13 @@ void flatten(Change &change) {
     change.pdf->getRoot().removeKey("/AcroForm");
 }
 
+void removeTags(Change &change) {
+    auto root = change.pdf->getRoot();
+    if (root.getKey("/StructTreeRoot").isDictionary()) change.losses.insert("tags");
+    root.removeKey("/StructTreeRoot");
+    root.removeKey("/MarkInfo");
+}
+
 namespace {
 
 void openPictures(Change &change, QpdfBytes pictures) {
@@ -96,10 +106,41 @@ void openFiles(Change &change) {
     }
 }
 
+/// What could still tell something about a covered page: lists that all pages share, the second version of a form,
+/// and what other apps keep for themselves.
+void removeHiddenCopies(Change &change) {
+    change.pdf->pushInheritedAttributesToPage();
+    removeTags(change);
+    auto root = change.pdf->getRoot(), form = root.getKey("/AcroForm");
+    root.removeKey("/PieceInfo");
+    if (form.isDictionary() && form.hasKey("/XFA")) {
+        form.removeKey("/XFA");
+        change.losses.insert("xfa");
+    }
+    for (auto &page : QPDFPageDocumentHelper(*change.pdf).getAllPages()) {
+        page.getObjectHandle().removeKey("/PieceInfo");
+    }
+}
+
 void changePages(Change &change) {
     const auto entries = items(change.recipe.getKey("/Pages"));
+    const bool isCovering = std::any_of(entries.begin(), entries.end(), [](const Object &entry) {
+        return !lookup(entry, "/Picture").isNull();
+    });
+    if (isCovering) removeHiddenCopies(change);
     const auto pages = arrangePages(change);
     for (size_t index = 0; index < pages.size(); ++index) changePage(change, pages[index], entries[index]);
+    if (!isCovering) return;
+    // Now that every page has a list of its own, only what the page really shows stays in it.
+    for (auto page : pages) page.removeUnreferencedResources();
+}
+
+/// Title, author and the rest of what the file tells about itself.
+void removeDetails(Change &change) {
+    bool isWanted = false;
+    if (!change.recipe.getKey("/Clean").getValueAsBool(isWanted) || !isWanted) return;
+    change.pdf->getTrailer().removeKey("/Info");
+    change.pdf->getRoot().removeKey("/Metadata");
 }
 
 void setDate(Change &change) {
@@ -128,6 +169,7 @@ QpdfResult cqpdf_change(
         setFields(change);
         changePages(change);
         flatten(change);
+        removeDetails(change);
         setDate(change);
         write(*change.pdf, target, progress, context, [](QPDFWriter &writer) {
             // Packs only what is not packed yet: the new parts.

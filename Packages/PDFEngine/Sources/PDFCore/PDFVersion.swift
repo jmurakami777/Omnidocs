@@ -32,11 +32,13 @@ public struct PDFVersion: Sendable {
     public let images: [PDFPageID: Data]
     /// Text for pages that are pictures.
     public let words: [PDFPageID: [PDFWord]]
+    /// Title, author and the other details about the document go.
+    public let removesDetails: Bool
 
     public init(
         file: URL, password: String? = nil, changes: PDFChanges, files: [PDFSourceID: AddedFile] = [:],
         title: String? = nil, flattening: Flattening = .nothing, images: [PDFPageID: Data] = [:],
-        words: [PDFPageID: [PDFWord]] = [:]
+        words: [PDFPageID: [PDFWord]] = [:], removesDetails: Bool = false
     ) {
         self.file = file
         self.password = password
@@ -46,6 +48,7 @@ public struct PDFVersion: Sendable {
         self.flattening = flattening
         self.images = images
         self.words = words
+        self.removesDetails = removesDetails
     }
 }
 
@@ -75,6 +78,9 @@ public enum PDFLoss: String, CaseIterable, Sendable {
 public protocol PDFChanging: Sendable {
     /// What can be changed in a file.
     func contents(of file: URL, password: String?) async throws -> PDFContents
+
+    /// Every text that is not drawn on a page.
+    func sideTexts(of file: URL, password: String?) async throws -> [PDFSideText]
 
     /// Writes a new file and proves that it contains what it should. `target` must not exist yet, and it is gone
     /// again when something fails. Passwords and rights stay as they were.

@@ -120,8 +120,9 @@ extension PDFPoint {
 
 /// How much room a text of a mark needs on the page.
 public enum PDFTextMeasure {
-    public static func size(of text: String, size: Double, width: Double) -> CGSize {
-        PDFLetters(text, font: .helvetica(size: size), color: .black).size(width: width)
+    public static func size(of text: String, size: Double, width: Double) -> PDFSize {
+        let size = PDFLetters(text, font: .helvetica(size: size), color: .black).size(width: width)
+        return PDFSize(width: size.width, height: size.height)
     }
 }
 #endif

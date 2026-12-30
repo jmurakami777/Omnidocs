@@ -21,9 +21,9 @@ extension PDFMark {
 
     private var ownEntries: [String: PDFValue]? {
         switch content {
-        case .highlight(let areas): Self.overText("Highlight", areas)
-        case .underline(let areas): Self.overText("Underline", areas)
-        case .strikeout(let areas): Self.overText("StrikeOut", areas)
+        case .highlight(let areas): overText("Highlight", areas)
+        case .underline(let areas): overText("Underline", areas)
+        case .strikeout(let areas): overText("StrikeOut", areas)
         case .note(let text):
             // It keeps its size and stays upright.
             ["Subtype": .name("Text"), "Contents": .text(text), "Name": .name("Note"), "F": .integer(28)]
@@ -49,16 +49,17 @@ extension PDFMark {
                 "Subtype": .name("Stamp"), "Subj": .text(Self.stampSubject), "Contents": .text(text),
                 "Rotate": .integer(turn),
             ]
-        case .other: nil
+        case .cover, .other: nil
         }
     }
 
     /// The corners in the order that Acrobat uses: both upper ones, then both lower ones.
-    private static func overText(_ kind: String, _ areas: [PDFArea]) -> [String: PDFValue] {
-        let corners = areas.flatMap { area in
-            [area.x, area.top, area.right, area.top, area.x, area.y, area.right, area.y]
+    private func overText(_ kind: String, _ areas: [PDFArea]) -> [String: PDFValue] {
+        let points = areas.flatMap { area in
+            let corners = area.corners(turn: turn)
+            return [corners[3], corners[2], corners[0], corners[1]]
         }
-        return ["Subtype": .name(kind), "QuadPoints": .numbers(corners)]
+        return ["Subtype": .name(kind), "QuadPoints": .points(points)]
     }
 
     private static func border(_ width: Double) -> PDFValue {

@@ -186,6 +186,18 @@ struct PDFPagesTests {
         }
     }
 
+    /// Some apps fill in a form and leave it to the reader to draw the answers.
+    private static let withoutLooks = SamplePDF.file([
+        "<< /Type /Catalog /Pages 2 0 R /AcroForm << /NeedAppearances true /Fields [4 0 R 5 0 R] "
+            + "/DR << /Font << /Helv 6 0 R >> >> /DA (/Helv 12 Tf 0 g) >> >>",
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] /Annots [4 0 R 5 0 R] >>",
+        "<< /Type /Annot /Subtype /Widget /F 4 /FT /Tx /T (name) /V (Aman Amanow) /Rect [20 200 280 220] >>",
+        "<< /Type /Annot /Subtype /Widget /F 4 /FT /Ch /T (country) /Ff 131072 /Opt [(Korea) (Russia)] /V (Korea) "
+            + "/Rect [20 100 280 120] >>",
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    ])
+
     /// The build job opens these files with other tools and publishes pictures of them.
     @Test(.enabled(if: ProcessInfo.processInfo.environment["SAMPLE_DIR"] != nil))
     func writesSamplesForOtherTools() async throws {
@@ -199,6 +211,11 @@ struct PDFPagesTests {
             "flat": PDFVersion(file: rich, changes: filled, flattening: .fields),
             "merged": adding([(rich, "Ikinji", [0, 1, 2])], title: "Birinji"),
             "shorter": PDFVersion(file: rich, changes: start.deleting([PDFPageID(1)])),
+            "covered": PDFTextsTests.covering(try self.folder.write(PDFTextsTests.secret, to: "secret.pdf")),
+            "answers": PDFVersion(
+                file: try self.folder.write(Self.withoutLooks, to: "answers.pdf"), changes: PDFChanges(pageCount: 1),
+                flattening: .fields
+            ),
         ]
         for (name, version) in versions {
             let file = folder.appendingPathComponent("\(name).pdf")

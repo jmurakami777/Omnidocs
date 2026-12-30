@@ -36,8 +36,15 @@ struct PDFProof {
                     && mark.origin.map { !version.changes.removed.contains($0) } ?? true
             }
             let changed = version.changes.marks.filter { $0.page == page.id && $0.hasColor }
-            return found[index, default: 0] == old.count + changed.count
+            // The picture of a signature that is no longer valid stays as a mark.
+            let signatures = contents.isSigned ? places(of: .signature, on: page.id).count : 0
+            let expected = old.count + changed.count
+            return (expected...expected + signatures).contains(found[index, default: 0])
         }
+    }
+
+    private func places(of kind: PDFField.Kind, on page: PDFPageID) -> [PDFField.Place] {
+        contents.form.fields.filter { $0.kind == kind }.flatMap(\.places).filter { $0.page == page.value }
     }
 
     private func hasValues(_ new: PDFContents) -> Bool {

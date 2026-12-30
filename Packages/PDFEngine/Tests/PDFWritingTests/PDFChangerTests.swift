@@ -64,11 +64,18 @@ struct PDFChangerTests {
         #expect(found.map(\.area) == Self.marks.map(\.area))
         for mark in found {
             #expect(mark.color == Self.red && mark.hasLook)
-            #expect(mark.turn == (mark.text == nil || mark.content == Self.marks[3].content ? 0 : 90))
+            #expect(mark.turn == (Self.hasDirection(mark) ? 90 : 0))
         }
         #expect(new.form.fields.count == 7 && new.attachmentCount == 1)
         // The other page is untouched.
         #expect(new.marks.count == Self.marks.count + 1)
+    }
+
+    private static func hasDirection(_ mark: PDFMark) -> Bool {
+        switch mark.content {
+        case .highlight, .underline, .strikeout, .text, .stamp: true
+        default: false
+        }
     }
 
     @Test func changesAMarkOfAnotherApp() async throws {

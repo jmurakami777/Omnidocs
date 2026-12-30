@@ -104,7 +104,8 @@ struct PDFSavingTests {
         let changes = Self.marks.reduce(PDFChanges(pageCount: 3)) { $0.setting($1) }
         let document = try await write(PDFVersion(file: rich, changes: changes), named: "marks")
         let page = try #require(document.page(at: 0))
-        #expect(page.annotations.count == 9 + Self.marks.count)
+        let old = try #require(PDFDocument(url: rich)?.page(at: 0)?.annotations.count)
+        #expect(page.annotations.count == old + Self.marks.count)
 
         let picture = try picture(of: document, named: "marks")
         #expect(picture.color(x: 331.5, y: 630).isRed && picture.color(x: 380, y: 630).isWhite)
@@ -187,6 +188,79 @@ struct PDFSavingTests {
         let found = try #require(document.findString("Şertnama", withOptions: .caseInsensitive).first)
         let place = found.bounds(for: try #require(document.page(at: 0)))
         #expect(place.insetBy(dx: -4, dy: -6).contains(CGRect(x: 100, y: 500, width: 100, height: 20)))
+    }
+
+    // MARK: Redaction
+
+    /// A page that is turned and does not begin at 0, 0.
+    private func secret() throws -> URL {
+        func stream(_ text: String) -> String { "<< /Length \(text.utf8.count) >>\nstream\n\(text)\nendstream" }
+        let objects = [
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [100 50 700 450] /Rotate 90 "
+                + "/Resources << /Font << /F1 5 0 R >> >> >>",
+            "<< /Type /Page /Parent 2 0 R /Contents 4 0 R >>",
+            stream("BT /F1 20 Tf 0 1 -1 0 200 100 Tm (Public words) Tj 0 -40 Td (Secret 12345 name) Tj ET"),
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+        ]
+        var file = "%PDF-1.4\n", places = ""
+        for (index, object) in objects.enumerated() {
+            places += String(format: "%010d 00000 n \n", file.utf8.count)
+            file += "\(index + 1) 0 obj\n\(object)\nendobj\n"
+        }
+        file += "xref\n0 6\n0000000000 65535 f \n\(places)trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n"
+            + "\(file.utf8.count)\n%%EOF\n"
+        let url = folder.appendingPathComponent("secret.pdf")
+        try Data(file.utf8).write(to: url)
+        return url
+    }
+
+    @Test func coveredWordsAreGone() async throws {
+        let file = try secret(), old = try #require(PDFDocument(url: file)?.page(at: 0))
+        let range = ((old.string ?? "") as NSString).range(of: "12345")
+        let place = PDFArea(try #require(old.selection(for: range)).bounds(for: old))
+        let opened = try await PDFKitTools(protector: PDFProtector()).open(file, password: nil)
+        #expect(await opened.text(of: 0).contains("12345"))
+        let covered = try await opened.covering([place.grown(by: 1)], on: 0), page = PDFPageID(0)
+        #expect(covered.covered == ["12345"] && covered.words.map(\.text) == ["Public", "words", "Secret", "name"])
+
+        let version = PDFVersion(
+            file: file, changes: PDFChanges(pageCount: 1), images: [page: covered.image], words: [page: covered.words]
+        )
+        let document = try await write(version, named: "redacted"), new = try #require(document.page(at: 0))
+        let text = try #require(new.string)
+        for word in ["Public", "words", "Secret", "name"] { #expect(text.contains(word), "\(word)") }
+        #expect(!text.contains("12345") && new.rotation == 90 && new.bounds(for: .cropBox).minX == 100)
+
+        // The picture looks as before, except for the black area.
+        let before = try Picture(old), after = try picture(of: document, named: "redacted")
+        let expected = before.difference(from: after)
+        #expect(expected > 0.001 && expected < 0.03, "\(expected)")
+        let found = try #require(document.findString("Public", withOptions: []).first).bounds(for: new)
+        #expect(PDFArea(found).grown(by: 6).contains(PDFPoint(x: 190, y: 130)), "\(found)")
+    }
+
+    /// In the simulator this needs some seconds.
+    @Test func recognizesTextInAPicture() async throws {
+        let tools = PDFKitTools(protector: PDFProtector())
+        for language in ["ru-RU", "ko-KR", "en-US"] { #expect(tools.recognitionLanguages.contains(language)) }
+        let words = [("Agreement", 700.0), ("between", 660), ("ministries", 620)].map { text, y in
+            PDFMark(
+                page: PDFPageID(0), content: .text(text, size: 28), area: PDFArea(x: 80, y: y, width: 300, height: 34),
+                color: .black
+            )
+        }
+        let changes = words.reduce(PDFChanges(pageCount: 3)) { $0.setting($1) }
+        let shown = try await write(PDFVersion(file: rich, changes: changes), named: "text")
+        let paper = try #require(shown.page(at: 0)).thumbnail(of: CGSize(width: 1190, height: 1684), for: .cropBox)
+        let page = PDFPageID(0), image = try #require(paper.jpegData(compressionQuality: 0.9))
+        let photoOnly = PDFVersion(file: rich, changes: PDFChanges(pageCount: 3), images: [page: image])
+        _ = try await write(photoOnly, named: "photo")
+        let photo = try await tools.open(folder.appendingPathComponent("photo.pdf"), password: nil)
+        #expect(await photo.text(of: 0).isEmpty)
+        let found = try await photo.recognizedWords(on: 0, languages: ["en-US"])
+        let word = try #require(found.first { $0.text == "Agreement" }, "\(found.map(\.text))")
+        #expect(PDFArea(x: 70, y: 690, width: 200, height: 50).contains(word.corners[0]), "\(word.corners)")
     }
 
     // MARK: Passwords
