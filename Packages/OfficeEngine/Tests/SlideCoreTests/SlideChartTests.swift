@@ -89,15 +89,15 @@ struct SlideChartTests {
         let point = """
             <c:dPt><c:idx val="1"/><c:spPr><a:solidFill><a:srgbClr val="00FF00"/></a:solidFill></c:spPr></c:dPt>
             """
-        let ring = try #require(chart(
+        let ring = try #require(try chart(
             "<c:doughnutChart>\(series("Paý", [1, 2, 3], points: point))<c:holeSize val=\"60\"/></c:doughnutChart>",
             more: "<c:title/>"
         ))
         #expect(ring.kind == .pie && ring.hole == 0.6 && ring.sliceColors.count == 3 && ring.title == "Paý")
         #expect(Set(ring.sliceColors).count == 3 && !ring.hasLegend)
         let look = "<c:spPr><a:ln w=\"12700\"><a:solidFill><a:srgbClr val=\"FF0000\"/></a:solidFill></a:ln></c:spPr>"
-        let line = try #require(chart("<c:lineChart>\(series("A", [0, 0, 0], look: look))</c:lineChart>"))
-        let area = try #require(chart("<c:areaChart>\(series("A", [0, 0, 0]))</c:areaChart>"))
+        let line = try #require(try chart("<c:lineChart>\(series("A", [0, 0, 0], look: look))</c:lineChart>"))
+        let area = try #require(try chart("<c:areaChart>\(series("A", [0, 0, 0]))</c:areaChart>"))
         #expect(line.kind == .line && area.kind == .area && line.series[0].color != area.series[0].color)
         #expect(line.range == 0...1 && line.title == nil)
     }

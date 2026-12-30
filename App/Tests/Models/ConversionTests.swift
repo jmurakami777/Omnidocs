@@ -52,7 +52,7 @@ struct ConversionTests {
         #expect(hub.notice?.message == "\"Býujet.xlsx\" is ready")
         let url = storage.url("x/Býujet.xlsx"), book = try Workbook(url)
         #expect(book.sheets.map(\.name) == ["Býujet"])
-        #expect(book.sheets[0].grid[CellPosition(row: 1, column: 1)]?.value == .text("007"), "No zero is lost")
+        #expect(book.sheets[0].grid[cell("B2")]?.value == .text("007"), "No zero is lost")
 
         try await convert("x/Býujet.xlsx", to: .csv)
         #expect(try await storage.names("x") == ["Býujet 2.csv", "Býujet.csv", "Býujet.xlsx"])
