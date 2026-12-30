@@ -61,7 +61,7 @@ extension WordStory {
             }
             if let blocks = cell.blocks {
                 guard let blocks = checked(blocks) else { return nil }
-                cell.blocks = blocks
+                cell.blocks = blocks.map(\.withoutSection)
             }
             cell.columns = min(cell.columns, 63)
             new.append(cell)
@@ -97,11 +97,19 @@ extension WordStory {
 }
 
 extension WordBlock {
+    /// Only text between tables has pages of its own.
+    fileprivate var withoutSection: WordBlock {
+        guard case .paragraph(var paragraph) = self else { return self }
+        paragraph.section = nil
+        return .paragraph(paragraph)
+    }
+
     /// For a text that has no originals yet.
     var withoutSources: WordBlock {
         switch self {
         case .paragraph(var paragraph):
             paragraph.source = nil
+            paragraph.section = nil
             paragraph.layout.text?.look = nil
             paragraph.inlines = paragraph.inlines.map { inline in
                 var inline = inline

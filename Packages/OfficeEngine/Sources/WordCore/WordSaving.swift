@@ -119,8 +119,9 @@ extension WordFile {
         guard let body = document.first("w:body") else { return }
         // The first section has it, and all others that do not say anything else.
         var isDone = false
-        var new = body.changingSetup(&isDone) { setup in
-            XMLElement(setup.name, setup.attributes, [.element(reference)] + setup.children)
+        var new = body.changingSetups { setup in
+            defer { isDone = true }
+            return isDone ? setup : XMLElement(setup.name, setup.attributes, [.element(reference)] + setup.children)
         }
         if !isDone { new.children.append(.element(XMLElement("w:sectPr", [:], [reference]))) }
         document = document.setting(new)
@@ -194,23 +195,6 @@ extension WordFile {
             xml["xmlns:" + prefix] = name
         }
         package.set(xml, for: part)
-    }
-}
-
-extension XMLElement {
-    /// Changes the first page setup in the order of the text.
-    fileprivate func changingSetup(_ isDone: inout Bool, _ change: (XMLElement) -> XMLElement) -> XMLElement {
-        var copy = self
-        for index in children.indices where !isDone {
-            guard case .element(let child) = children[index] else { continue }
-            if child.name == "w:sectPr" {
-                copy.children[index] = .element(change(child))
-                isDone = true
-            } else if ["w:p", "w:pPr", "w:sdt", "w:sdtContent"].contains(child.name) {
-                copy.children[index] = .element(child.changingSetup(&isDone, change))
-            }
-        }
-        return copy
     }
 }
 

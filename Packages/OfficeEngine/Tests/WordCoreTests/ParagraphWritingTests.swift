@@ -105,6 +105,7 @@ struct ParagraphWritingTests {
         let body = try TestWord.body(file) { blocks in
             guard case .paragraph(var first) = file.body.blocks[0] else { return }
             var second = first
+            first.section = nil
             first.inlines = [text("on")]
             second.inlines = [text("e two three")]
             blocks = [.paragraph(first), .paragraph(second)]

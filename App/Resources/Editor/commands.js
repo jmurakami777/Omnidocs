@@ -245,18 +245,10 @@ const goingOn = (all) => all.filter((mark) => !isNoLook(mark));
 export function newParagraph(state, dispatch) {
   const { $from, empty } = state.selection;
   if (!$from.parent.isTextblock) return false;
-  const section = $from.parent.attrs.section;
   // Return in an empty point ends the list.
   if (empty && !$from.parent.content.size && listPlace($from.parent)) return leaveList(state, dispatch);
   const marksHere = cursorMarks(state);
   return splitParagraph(state, dispatch && ((transaction) => {
-    if (section != null) {
-      // The end of the section stays at the end.
-      const place = transaction.selection.$from.before();
-      const first = transaction.doc.resolve(place).nodeBefore;
-      transaction.setNodeMarkup(place - first.nodeSize, null, { ...first.attrs, section: null });
-      transaction.setNodeMarkup(place, null, { ...transaction.doc.nodeAt(place).attrs, section });
-    }
     const $new = transaction.selection.$from, isSameStyle = $new.parent.attrs.style === $from.parent.attrs.style;
     if (isSameStyle && !$new.parent.content.size) {
       const look = goingOn(marksHere), text = look.length ? look.map((mark) => mark.toJSON()) : null;

@@ -6,6 +6,7 @@ struct WordWriter {
     var inline: InlineWriter
     var numbering: WordNumbering
     private var plan: CommentPlan
+    private var sections: SectionPlan
     private let removed: Set<Int>
     private var used: Set<Int> = []
     let sources: WordSources
@@ -15,12 +16,14 @@ struct WordWriter {
     /// - Parameters:
     ///   - comments: those that may begin and end somewhere else now.
     ///   - removed: comments that the user has deleted.
+    ///   - setup: the pages of the last section.
     init(
         _ blocks: [WordBlock], shared: InlineWriter.Shared, numbering: WordNumbering, comments: Set<Int>,
-        removed: Set<Int>, textWidth: Double
+        removed: Set<Int>, textWidth: Double, setup: XMLElement?
     ) {
         inline = InlineWriter(shared: shared)
         plan = CommentPlan(blocks, comments: comments, sources: shared.sources)
+        sections = SectionPlan(blocks, sources: shared.sources, last: setup)
         sources = shared.sources
         self.numbering = numbering
         self.removed = removed
@@ -31,7 +34,7 @@ struct WordWriter {
     mutating func write(_ blocks: [WordBlock], into parent: XMLElement) -> XMLElement {
         let isBody = parent.name == "w:body"
         let elements = isBody ? elements(for: blocks) : ending(elements(for: blocks))
-        let setup = isBody ? parent.all("w:sectPr") : []
+        let setup = sections.last.map { [$0] } ?? []
         return XMLElement(
             parent.name, parent.attributes,
             (elements + sources.trailing.filter { !isRemoved($0) } + setup).map(XMLNode.element)
@@ -58,13 +61,15 @@ struct WordWriter {
             switch block {
             case .same(let source):
                 elements += leading(source)
-                elements.append(takes(source) ? unchanged(source) : Self.copy(of: unchanged(source)))
+                let element = takes(source) ? unchanged(source) : Self.copy(of: unchanged(source))
+                elements.append(sections.applied(to: element, from: source))
             case .kept(let kept):
                 _ = plan.step()
                 guard let source = kept.source else { continue }
                 elements += leading(source)
-                let element = strip(sources.blocks[source].element)
-                elements.append(takes(source) ? element : Self.copy(of: element))
+                let original = strip(sources.blocks[source].element)
+                let element = takes(source) ? original : Self.copy(of: original)
+                elements.append(sections.applied(to: element, from: source))
             case .paragraph(let paragraph):
                 var parts = [paragraph]
                 // One paragraph that has become several.
@@ -100,15 +105,13 @@ struct WordWriter {
         guard let source = parts[0].source else { return parts.map { paragraph($0, original: nil, anchors: []) } }
         let block = sources.blocks[source], front = leading(source)
         guard takes(source) else {
-            let original = Self.copy(of: block.element.removingSection)
+            let original = Self.copy(of: block.element)
             return parts.map { paragraph($0, original: original, anchors: []) }
         }
         let anchors = block.anchors.filter { !isRemoved($0.element) }
         let places = anchors.isEmpty ? nil : AnchorMap.places(of: anchors, in: block.units, for: parts)
         return front + parts.enumerated().map { index, part in
-            // Pressing Return at the end of a section leaves the end of the section where it is.
-            var original = index == parts.count - 1 ? block.element : block.element.removingSection
-            if index > 0 { original = Self.copy(of: original) }
+            let original = index == 0 ? block.element : Self.copy(of: block.element)
             return paragraph(part, original: original, anchors: places?[index] ?? [])
         }
     }
@@ -116,11 +119,12 @@ struct WordWriter {
     private mutating func paragraph(
         _ paragraph: WordParagraph, original: XMLElement?, anchors: [WordSources.Anchor]
     ) -> XMLElement {
-        let step = plan.step()
-        let properties = setting(
+        let step = plan.step(), setup = sections.take(paragraph.section)
+        var properties = setting(
             lookOfEmpty: paragraph.layout.text,
             in: paragraph.layout.applied(to: original?.first("w:pPr")) { numbering.number(of: $0) }
-        )
+        ).removing("w:sectPr")
+        if let setup { properties = properties.setting(setup, order: WordLayout.order) }
         let content = inline.write(paragraph.inlines, anchors: anchors, starts: step.starts, ends: step.ends)
         return XMLElement(
             "w:p", original?.attributes ?? [],
@@ -195,12 +199,6 @@ struct WordWriter {
 }
 
 extension XMLElement {
-    /// A paragraph without the page setup that it can carry for the section in front of it.
-    fileprivate var removingSection: XMLElement {
-        guard let properties = first("w:pPr"), properties.first("w:sectPr") != nil else { return self }
-        return setting(properties.removing("w:sectPr"))
-    }
-
     /// Without the beginnings and ends of these comments, on all levels.
     fileprivate func removing(starts: Set<Int>, ends: Set<Int>) -> XMLElement {
         if starts.isEmpty, ends.isEmpty { return self }

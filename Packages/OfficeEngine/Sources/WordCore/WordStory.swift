@@ -53,15 +53,15 @@ struct WordStory: Sendable {
     }
 
     func rewritten(_ blocks: [WordBlock], _ surroundings: Surroundings) -> Result {
+        let old = Self.parent(in: root)
         let shared = InlineWriter.Shared(
             sources: sources, styles: surroundings.styles, media: surroundings.media, relationships: relationships,
             pictures: surroundings.pictures, isStrict: surroundings.isStrict
         )
         var writer = WordWriter(
             blocks, shared: shared, numbering: surroundings.numbering, comments: surroundings.comments,
-            removed: surroundings.removed, textWidth: surroundings.textWidth
+            removed: surroundings.removed, textWidth: surroundings.textWidth, setup: old.first("w:sectPr")
         )
-        let old = Self.parent(in: root)
         let new = PairCleaner.cleaned(writer.write(blocks, into: old), original: old)
         var root = root.name == "w:document" ? root.setting(new) : new
         if root["xmlns:r"] == nil {

@@ -143,6 +143,7 @@ export class TableLook {
     this.node = node;
     const widths = columnWidths(node), count = TableMap.get(node).width;
     const total = widths?.reduce((sum, width) => sum + width, 0);
+    this.table.className = node.attrs.source == null ? "new" : "";
     this.table.style.cssText = node.attrs.css ?? "";
     this.table.style.width = total ? `${total}pt` : "100%";
     this.table.style.setProperty("--columns", count);

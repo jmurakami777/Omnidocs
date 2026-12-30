@@ -6,7 +6,7 @@
   "scripts": {
     "libraries": "node libraries.mjs",
     "check": "node libraries.mjs --check",
-    "test": "node --import ./resolve.mjs --test tests/*.test.mjs"
+    "test": "node --import ./resolve.mjs --test --experimental-test-coverage --test-coverage-lines=80 --test-coverage-exclude=**/lib/** --test-coverage-exclude=**/tests/** --test-coverage-exclude=**/resolve.mjs tests/*.test.mjs"
   },
   "dependencies": {
     "prosemirror-commands": "1.7.3",

@@ -17,11 +17,16 @@ public struct WordParagraph: Equatable, Sendable {
     public var source: Int?
     public var layout: WordLayout
     public var inlines: [WordInline]
+    /// The number of the section that ends with this paragraph.
+    public var section: Int?
 
-    public init(source: Int? = nil, layout: WordLayout = WordLayout(), inlines: [WordInline] = []) {
+    public init(
+        source: Int? = nil, layout: WordLayout = WordLayout(), inlines: [WordInline] = [], section: Int? = nil
+    ) {
         self.source = source
         self.layout = layout
         self.inlines = inlines
+        self.section = section
     }
 }
 

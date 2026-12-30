@@ -44,19 +44,20 @@ function readLines(text, $context) {
   return new Slice(Fragment.from(parts), 1, 1);
 }
 
-/** A comment belongs to one place. Only text that was cut out may bring it along. */
-export function withoutKnownComments(slice, doc) {
-  const known = new Set();
+/** A comment and the end of a section belong to one place. Only text that was cut out may bring them along. */
+export function withoutKnownPlaces(slice, doc) {
+  const comments = new Set(), sections = new Set();
   doc.descendants((node) => {
-    for (const mark of node.marks) if (mark.type === schema.marks.comment) known.add(mark.attrs.id);
+    for (const mark of node.marks) if (mark.type === schema.marks.comment) comments.add(mark.attrs.id);
+    if (node.attrs.section != null) sections.add(node.attrs.section);
   });
-  if (!known.size) return slice;
+  if (!comments.size && !sections.size) return slice;
   const clean = (fragment) => {
     const children = [];
     fragment.forEach((node) => {
-      const kept = node.marks.filter((mark) => mark.type !== schema.marks.comment || !known.has(mark.attrs.id));
-      const child = kept.length === node.marks.length ? node : node.mark(kept);
-      children.push(child.content.size ? child.copy(clean(child.content)) : child);
+      const attrs = sections.has(node.attrs.section) ? { ...node.attrs, section: null } : node.attrs;
+      const kept = node.marks.filter((mark) => mark.type !== schema.marks.comment || !comments.has(mark.attrs.id));
+      children.push(node.isText ? node.mark(kept) : node.type.create(attrs, clean(node.content), kept));
     });
     return Fragment.from(children);
   };
@@ -80,7 +81,7 @@ export const clipboard = new Plugin({
       const own = comesBack ? copied.slice : slice;
       comesBack = false;
       // Text that is being dragged to another place is still in the old one.
-      return view.dragging?.move ? own : withoutKnownComments(own, view.state.doc);
+      return view.dragging?.move ? own : withoutKnownPlaces(own, view.state.doc);
     },
   },
 });

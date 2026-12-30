@@ -45,8 +45,8 @@ struct WordSources: Sendable {
     var blocks: [Block] = []
     /// What stands behind the last block of the body.
     var trailing: [XMLElement] = []
-    /// The paragraphs that end a section, with its number.
-    var sections: [Int: Int] = [:]
+    /// The page setups of all sections but the last one, and the blocks at whose end they stand.
+    var setups: [(block: Int, element: XMLElement)] = []
     /// Properties of text that say more than the editor can show.
     private(set) var looks: [XMLElement] = []
     private var numbers: [XMLElement: Int] = [:]

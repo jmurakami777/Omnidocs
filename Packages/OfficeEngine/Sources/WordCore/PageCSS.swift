@@ -163,7 +163,7 @@ struct PageCSS: Equatable, Sendable {
         case "double", "triple": "double"
         default: "solid"
         }
-        let color = color(border["w:color"]) ?? "currentColor"
+        let color = color(border["w:color"]) ?? "#000000"
         return "\(number(kind == "double" ? max(width, 2) : width))pt \(line) \(color)"
     }
 }

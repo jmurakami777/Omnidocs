@@ -272,24 +272,94 @@ a {
   overflow-x: auto;
 }
 
-/* Never wider than the page. But a finger needs some room in every column. */
+/*
+ * Never wider than the page. But a finger needs some room in every column.
+ * The file says which lines and colors there are. A table inside of another one does not take over anything.
+ */
 .table > table {
+  --top: none;
+  --bottom: none;
+  --left: none;
+  --right: none;
+  --inner-h: none;
+  --inner-v: none;
+  --head-fill: initial;
+  --head-color: initial;
+  --head-weight: initial;
+  --side-fill: initial;
+  --side-color: initial;
+  --side-weight: initial;
+  --band-fill: initial;
+  --band-color: initial;
+  --band-weight: initial;
+  --odd-fill: initial;
+  --odd-color: initial;
+  --odd-weight: initial;
   max-width: max(100%, calc(var(--columns) * 44px));
   overflow: visible;
 }
 
-.ProseMirror td {
-  min-width: 0;
-  padding: 0 5.4pt;
+/* A table that has been made here. */
+.table > table.new {
+  --top: 0.5pt solid var(--ink);
+  --bottom: 0.5pt solid var(--ink);
+  --left: 0.5pt solid var(--ink);
+  --right: 0.5pt solid var(--ink);
+  --inner-h: 0.5pt solid var(--ink);
+  --inner-v: 0.5pt solid var(--ink);
 }
 
-/* A table that has been made here. */
-.table > table:not([style*="--known"]) > tbody > tr > td {
-  border: 0.5pt solid var(--ink);
+.table > table > tbody > tr:nth-child(odd) {
+  --fill: var(--odd-fill);
+  --tone: var(--odd-color);
+  --weight: var(--odd-weight);
+}
+
+.table > table > tbody > tr:nth-child(even) {
+  --fill: var(--band-fill);
+  --tone: var(--band-color);
+  --weight: var(--band-weight);
+}
+
+.table > table > tbody > tr:first-child {
+  --fill: var(--head-fill, var(--odd-fill));
+  --tone: var(--head-color, var(--odd-color));
+  --weight: var(--head-weight, var(--odd-weight));
+}
+
+.table > table > tbody > tr > td {
+  min-width: 0;
+  padding: 0 5.4pt;
+  border-top: var(--inner-h);
+  border-right: var(--inner-v);
+  border-bottom: var(--inner-h);
+  border-left: var(--inner-v);
+  background-color: var(--fill);
+  color: var(--tone);
+  font-weight: var(--weight);
+}
+
+.table > table > tbody > tr:first-child > td {
+  border-top: var(--top);
+}
+
+.table > table > tbody > tr:last-child > td {
+  border-bottom: var(--bottom);
+}
+
+.table > table > tbody > tr > td:last-child {
+  border-right: var(--right);
+}
+
+.table > table > tbody > tr > td:first-child {
+  border-left: var(--left);
+  background-color: var(--side-fill, var(--fill));
+  color: var(--side-color, var(--tone));
+  font-weight: var(--side-weight, var(--weight));
 }
 
 /* A place where a row has no cell. */
-.ProseMirror td.gap {
+.table > table > tbody > tr > td.gap {
   border: none;
   background: repeating-linear-gradient(-45deg, var(--shade) 0 2px, transparent 2px 6px);
 }

@@ -24,7 +24,7 @@ struct PageNode: Codable, Equatable, Sendable {
         var page: Bool?
         /// The look of text that somebody writes into it when it is empty.
         var text: [Mark]?
-        /// The number of the section that ends here. Only for the screen.
+        /// The number of the section that ends here.
         var section: Int?
         // Cells
         var colspan: Int?
@@ -70,7 +70,6 @@ extension PageNode {
         case .paragraph(let paragraph):
             self.init(type: "paragraph", attrs: Attributes(paragraph), content: paragraph.inlines.map(PageNode.init))
             attrs?.css = paragraph.source.flatMap { sources.blocks[$0].css }
-            attrs?.section = paragraph.source.flatMap { sources.sections[$0] }
         case .table(let table):
             self.init(
                 type: "table",
@@ -146,7 +145,7 @@ extension PageNode.Attributes {
             source: paragraph.source, style: layout.style, align: layout.alignment, line: layout.lineHeight,
             before: layout.before, after: layout.after, indent: layout.indent, first: layout.firstLine,
             list: layout.list, level: layout.level, page: layout.startsPage,
-            text: layout.text.map { PageNode.marks(of: $0) ?? [] }
+            text: layout.text.map { PageNode.marks(of: $0) ?? [] }, section: paragraph.section
         )
     }
 
@@ -169,7 +168,8 @@ extension WordBlock {
         case "paragraph":
             self = .paragraph(WordParagraph(
                 source: attributes.source, layout: WordLayout(attributes),
-                inlines: WordInline.joined((node.content ?? []).compactMap(WordInline.init))
+                inlines: WordInline.joined((node.content ?? []).compactMap(WordInline.init)),
+                section: attributes.section
             ))
         case "table":
             self = .table(WordTable(source: attributes.source, rows: (node.content ?? []).map(WordRow.init)))

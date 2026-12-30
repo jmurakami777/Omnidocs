@@ -54,17 +54,7 @@ public struct WordFile: Sendable {
     /// The page setup of each section, from top to bottom. That of the last one belongs to the body.
     private static func setups(in root: XMLElement) -> [XMLElement?] {
         guard let body = root.first("w:body") else { return [nil] }
-        return setups(inside: body) + [body.first("w:sectPr")]
-    }
-
-    private static func setups(inside parent: XMLElement) -> [XMLElement] {
-        parent.elements.flatMap { element -> [XMLElement] in
-            switch element.name {
-            case "w:p": element.at("w:pPr", "w:sectPr").map { [$0] } ?? []
-            case "w:sdt": element.first("w:sdtContent").map(setups) ?? []
-            default: []
-            }
-        }
+        return body.elements.flatMap(\.setups) + [body.first("w:sectPr")]
     }
 
     // MARK: Pictures

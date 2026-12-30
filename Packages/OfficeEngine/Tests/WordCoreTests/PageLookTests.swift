@@ -30,7 +30,7 @@ struct PageLookTests {
         #expect(PageCSS.color("red;x:y") == nil && PageCSS.color("auto") == nil && PageCSS.color("A1b2C3") == "#A1b2C3")
         #expect(PageCSS.background("#zzzzzz") == "transparent" && PageCSS.background("blink") == "transparent")
         let border = try xml(#"<w:top w:val="single;x" w:sz="99999" w:color="url(x)"/>"#)
-        #expect(PageCSS.border(border) == "12pt solid currentColor")
+        #expect(PageCSS.border(border) == "12pt solid #000000")
         #expect(PageCSS.points(1e99) == "2000pt" && PageCSS.points(-0.125) == "-0.13pt")
     }
 
@@ -80,7 +80,21 @@ struct PageLookTests {
         #expect(look.css(ofCell: try xml("""
         <w:tcPr><w:tcBorders><w:bottom w:val="double" w:sz="4"/></w:tcBorders><w:shd w:fill="EEEEEE"/>\
         <w:vAlign w:val="center"/></w:tcPr>
-        """)) == "background-color:#EEEEEE;border-bottom:2pt double currentColor;vertical-align:middle")
+        """)) == "background-color:#EEEEEE;border-bottom:2pt double #000000;vertical-align:middle")
+    }
+
+    static let bands: [(String, String?)] = [
+        ("04A0", "--side-weight:bold;--band-fill:#D9E2F3"), ("0000", "--odd-fill:#D9E2F3"), ("0200", nil),
+    ]
+
+    @Test(arguments: bands) func knowsWhichRowsHaveAColor(look: String, css: String?) throws {
+        let styles = WordStyles(try xml("""
+        <w:styles><w:style w:type="table" w:styleId="g"><w:name w:val="Grid"/>\
+        <w:tblStylePr w:type="firstCol"><w:rPr><w:b/></w:rPr></w:tblStylePr>\
+        <w:tblStylePr w:type="band1Horz"><w:tcPr><w:shd w:fill="D9E2F3"/></w:tcPr></w:tblStylePr></w:style></w:styles>
+        """), theme: nil)
+        let table = try xml(#"<w:tblPr><w:tblStyle w:val="g"/><w:tblLook w:val="\#(look)"/></w:tblPr>"#)
+        #expect(styles.look(ofTable: table).css == css)
     }
 
     @Test func knowsThemeFontsAndSymbols() throws {

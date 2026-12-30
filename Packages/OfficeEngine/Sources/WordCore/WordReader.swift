@@ -7,6 +7,7 @@ struct WordReader {
     private(set) var sources = WordSources()
     private var open: [Int] = []
     private var notes = 0
+    private var isInTable = false
 
     init(context: WordContext, styles: WordStyles) {
         self.context = context
@@ -63,13 +64,14 @@ struct WordReader {
             // A table of contents is made by Word. Changing it by hand has no use.
             let gallery = element.at("w:sdtPr", "w:docPartObj", "w:docPartGallery")?["w:val"]
             if let content = element.first("w:sdtContent"), gallery != "Table of Contents" {
-                let source = sources.add(element), first = sources.blocks.count
+                let source = sources.add(element), first = sources.blocks.count, setups = sources.setups
                 let (blocks, trailing) = blocks(in: content)
                 if !blocks.isEmpty, trailing.isEmpty {
                     sources.blocks[source].comments = comments(from: first)
                     sources.close(source)
                     return .group(source: source, blocks: blocks)
                 }
+                sources.setups = setups
             }
             return kept(element, gallery == "Table of Contents" ? .contents : .control)
         default: return kept(element, .other)
@@ -77,7 +79,16 @@ struct WordReader {
     }
 
     private mutating func kept(_ element: XMLElement, _ kind: WordKept.Kind) -> WordBlock {
-        .kept(WordKept(source: sources.add(element), kind: kind, label: element.visibleText))
+        let source = sources.add(element)
+        _ = sections(in: element, source)
+        return .kept(WordKept(source: source, kind: kind, label: element.visibleText))
+    }
+
+    /// Remembers the page setups in a block. Gives the number of the last one.
+    private mutating func sections(in element: XMLElement, _ source: Int) -> Int? {
+        let setups = isInTable ? [] : element.setups
+        sources.setups += setups.map { (block: source, element: $0) }
+        return setups.isEmpty ? nil : sources.setups.count - 1
     }
 
     private mutating func paragraph(_ element: XMLElement) -> WordParagraph {
@@ -91,14 +102,15 @@ struct WordReader {
         sources.close(source)
         open = reader.open
         notes = reader.notes
-        if properties?.first("w:sectPr") != nil { sources.sections[source] = sources.sections.count }
         sources.blocks[source].comments = reader.comments
         sources.blocks[source].css = styles.css(ofDirect: properties)
         if !reader.anchors.isEmpty {
             sources.blocks[source].anchors = reader.anchors
             sources.blocks[source].units = reader.inlines.flatMap(\.units)
         }
-        return WordParagraph(source: source, layout: layout, inlines: reader.inlines)
+        return WordParagraph(
+            source: source, layout: layout, inlines: reader.inlines, section: sections(in: element, source)
+        )
     }
 
     /// Of all blocks with this number or a higher one.
@@ -109,7 +121,9 @@ struct WordReader {
     // MARK: Tables
 
     private mutating func table(_ element: XMLElement) -> WordTable {
-        let source = sources.add(element), first = sources.blocks.count
+        let source = sources.add(element), first = sources.blocks.count, isInner = isInTable
+        isInTable = true
+        defer { isInTable = isInner }
         let widths = element.first("w:tblGrid")?.all("w:gridCol").map { Self.points($0["w:w"]) } ?? []
         let look = styles.look(ofTable: element.first("w:tblPr"))
         var rows: [WordRow] = [], grid = TableGrid()

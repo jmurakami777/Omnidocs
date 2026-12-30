@@ -201,7 +201,8 @@ struct TableLook: Sendable {
         var parts: [String: String] = [:]
         if isOn("w:firstRow", 0x20) { parts["firstRow"] = "head" }
         if isOn("w:firstColumn", 0x80) { parts["firstCol"] = "side" }
-        if !isOn("w:noHBand", 0x200) { parts["band1Horz"] = "band" }
+        // Every second row. The row with the headings does not count.
+        if !isOn("w:noHBand", 0x200) { parts["band1Horz"] = parts["firstRow"] == nil ? "odd" : "band" }
         return parts
     }
 

@@ -88,6 +88,34 @@ jobs:
           name: linux-${{ matrix.name }}
           path: results
 
+  # The editor for Word files is a web page inside of the app. Its tests use the very files that the app has.
+  page:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      LOG: ${{ github.workspace }}/Page.log
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: The libraries in the app are those of the lock file
+        working-directory: Web
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run --silent check
+      - name: Test the editor page
+        working-directory: Web
+        run: npm test 2>&1 | tee "$LOG"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: linux-Page
+          path: Page.log
+          if-no-files-found: ignore
+
   # The compiler in the oldest Xcode we use refuses some code that the newest one accepts. Finding that out
   # on a Mac takes half an hour.
   core-older:
@@ -129,7 +157,7 @@ jobs:
 
   # Trial builds publish their complete output, so that it can be read without signing in.
   trial-logs:
-    needs: [core, core-older]
+    needs: [core, core-older, page]
     if: ${{ !cancelled() && github.ref_type == 'branch' && github.ref != 'refs/heads/main' }}
     runs-on: ubuntu-latest
     permissions:
@@ -147,7 +175,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TITLE: Linux tests of ${{ github.ref_name }} (${{ needs.core.result }}, ${{ needs.core-older.result }})
-          RESULT: "${{ needs.core.result }}, with Swift 6.2: ${{ needs.core-older.result }}"
+          RESULT: >-
+            ${{ needs.core.result }}, with Swift 6.2: ${{ needs.core-older.result }}, page: ${{ needs.page.result }}
         run: |
           TAG="linux-${GITHUB_REF_NAME//\//-}"
           echo "$RESULT" > out/summary.txt
