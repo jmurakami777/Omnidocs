@@ -39,11 +39,16 @@ public struct CSVWriter: Sendable {
         case .empty: return ""
         case .number(let number): return Self.text(of: number)
         case .date(let date): return quoted(date.formatted(clock))
-        case .text(let written):
-            let text = Self.readable(written)
-            return quoted(guardsAgainstFormulas && Self.looksLikeFormula(text) ? "'" + text : text)
+        case .text(let text): return quoted(text: text)
         }
     }
+
+    func quoted(text written: String) -> String {
+        let text = Self.readable(written)
+        return quoted(guardsAgainstFormulas && Self.looksLikeFormula(text) ? "'" + text : text)
+    }
+
+    func quoted(number: String) -> String { quoted(number) }
 
     /// A single sign that no text may have, and Excel does not recognise UTF-8 any more: all letters of the file
     /// are wrong, and all columns become one.

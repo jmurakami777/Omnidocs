@@ -251,7 +251,7 @@ extension Workbook {
             }
             for (side, edge) in sides {
                 try change(looksIn: [side], of: id) { cell, _ in
-                    before.hasLine(cell, edge, id) ? .lines([edge: .some(nil)]) : nil
+                    before.hasLine(cell, edge, id) ? .lines([edge: nil]) : nil
                 }
             }
         }

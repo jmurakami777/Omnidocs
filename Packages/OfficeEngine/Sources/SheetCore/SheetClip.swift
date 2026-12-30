@@ -132,7 +132,7 @@ extension Workbook {
     private mutating func move(_ clip: SheetClip, to area: CellRange, sheet index: Int) throws {
         guard let source = self.index(of: clip.sheet) else { return }
         let old = sheets[source].name, new = sheets[index].name
-        try move(by: .moved(clip.range, sheet: old, to: area.start, inSheet: new))
+        try moveNames(by: .moved(clip.range, sheet: old, to: area.start, inSheet: new))
         let rows = area.start.row - clip.range.start.row, columns = area.start.column - clip.range.start.column
         var moved: [CellPosition: Cell] = [:]
         for position in clip.cells.keys {

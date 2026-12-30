@@ -23,7 +23,8 @@ struct XMLNames {
         attributes = attributes.map { attribute in
             guard let colon = attribute.name.firstIndex(of: ":"), !attribute.name.hasPrefix("xmlns"),
                   let usual = renamed[String(attribute.name[..<colon])] else { return attribute }
-            return XMLAttribute(Self.join(usual, attribute.name[attribute.name.index(after: colon)...]), attribute.value)
+            let name = attribute.name[attribute.name.index(after: colon)...]
+            return XMLAttribute(Self.join(usual, name), attribute.value)
         }
     }
 

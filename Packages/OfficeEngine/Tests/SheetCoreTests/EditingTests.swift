@@ -51,7 +51,8 @@ struct EditingTests {
     @Test func drawsLines() throws {
         var book = Workbook()
         try book.setLines(.outline, in: [range("B2:C3")], of: 1)
-        #expect(Set(book.look("B2").lines.keys) == [.left, .top] && Set(book.look("C3").lines.keys) == [.right, .bottom])
+        #expect(Set(book.look("B2").lines.keys) == [.left, .top])
+        #expect(Set(book.look("C3").lines.keys) == [.right, .bottom])
         try book.setLines(.all, in: [range("B2:C3")], of: 1)
         #expect(book.look("B3").lines.count == 4)
         try book.setLines(.none, in: [range("C2:C3")], of: 1)
@@ -74,7 +75,8 @@ struct EditingTests {
         try book.setWidth(50, ofColumns: 2...2, of: 1)
         try book.setWidth(0, ofColumns: 3...4, of: 1)
         let runs = book.sheets[0].columnRuns
-        #expect(runs.map(\.columns) == [1...1, 2...2, 3...3, 4...4] && runs.map(\.isHidden) == [false, false, true, true])
+        #expect(runs.map(\.columns) == [1...1, 2...2, 3...3, 4...4])
+        #expect(runs.map(\.isHidden) == [false, false, true, true])
         #expect(abs(runs[0].width - 100) < 1 && abs(runs[1].width - 50) < 1)
         try book.show(columns: 0...9, of: 1)
         #expect(book.sheets[0].columnRuns.allSatisfy { !$0.isHidden })
@@ -103,7 +105,9 @@ struct EditingTests {
     }
 
     @Test func filters() throws {
-        var book = try Workbook.with(["A1": "Ýurt", "A2": "Koreýa", "A3": "Ýaponiýa", "A4": "Koreýa", "B4": "5", "B2": "1"])
+        var book = try Workbook.with([
+            "A1": "Ýurt", "A2": "Koreýa", "A3": "Ýaponiýa", "A4": "Koreýa", "B4": "5", "B2": "1",
+        ])
         try book.startFilter(range("A1:B5"), in: 1)
         var filter = try #require(book.sheets[0].filters.first)
         let texts = book.filterTexts(column: 0, of: filter, in: 1)

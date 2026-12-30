@@ -50,7 +50,8 @@ public struct XMLScanner {
         let isUTF16 = start.starts(with: [0xFF, 0xFE]) || start.starts(with: [0xFE, 0xFF])
             || start.elementsEqual([0x3C, 0, 0x3F, 0]) || start.elementsEqual([0, 0x3C, 0, 0x3F])
         guard isUTF16 else { return [UInt8](data) }
-        let encoding: String.Encoding = start.first == 0x3C ? .utf16LittleEndian : start.first == 0 ? .utf16BigEndian : .utf16
+        let encoding: String.Encoding = start.first == 0x3C ? .utf16LittleEndian
+                : start.first == 0 ? .utf16BigEndian : .utf16
         return String(data: data, encoding: encoding).map { Array($0.utf8) } ?? [UInt8](data)
     }
 
@@ -108,7 +109,8 @@ public struct XMLScanner {
         guard position < bytes.count, bytes[position] == UInt8(ascii: "=") else { throw .damaged(at: position) }
         position += 1
         skipSpace()
-        guard position < bytes.count, bytes[position] == UInt8(ascii: "\"") || bytes[position] == UInt8(ascii: "'") else {
+        guard position < bytes.count else { throw .damaged(at: position) }
+        guard bytes[position] == UInt8(ascii: "\"") || bytes[position] == UInt8(ascii: "'") else {
             throw .damaged(at: position)
         }
         let quote = bytes[position], start = position + 1

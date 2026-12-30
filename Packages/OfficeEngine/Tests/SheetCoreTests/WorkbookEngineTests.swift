@@ -85,7 +85,8 @@ struct WorkbookEngineTests {
     /// Many cells, as in the files of an office.
     @Test func isQuickWithManyCells() async throws {
         var book = Workbook()
-        try book.paste(texts: (0..<20_000).map { row in ["\(row)", "Setir \(row)", "\(row * 2)"] }, at: cell("A1"), of: 1)
+        let texts = (0..<20_000).map { row in ["\(row)", "Setir \(row)", "\(row * 2)"] }
+        try book.paste(texts: texts, at: cell("A1"), of: 1)
         try book.type("=SUM(A:A)", into: cell("E1"), of: 1)
         try book.type("=A1*2", into: cell("D1"), of: 1)
         try book.fill(from: range("D1"), to: range("D1:D20000"), of: 1)

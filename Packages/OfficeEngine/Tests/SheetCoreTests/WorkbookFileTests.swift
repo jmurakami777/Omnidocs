@@ -16,19 +16,23 @@ struct WorkbookFileTests {
         <row r="2"><c r="A2"><v>1.5</v></c><c r="B2"><f t="shared" ref="B2:B4" si="0">A2*$A$2</f><v>2.25</v></c>\
         <c r="C2" t="str"><f>A1&amp;"!"</f><v>Baha!</v></c><c r="D2" t="inlineStr"><is><t>Ösüş</t></is></c></row>
         <row r="3"><c r="A3"><v>2</v></c><c r="B3"><f t="shared" si="0"/><v>3</v></c></row>
-        <row r="4" hidden="1"><c r="A4"><v>3</v></c><c r="B4" cm="7"><f t="shared" si="0"/><v>4.5</v></c></row></sheetData>
+        <row r="4" hidden="1"><c r="A4"><v>3</v></c><c r="B4" cm="7"><f t="shared" si="0"/><v>4.5</v></c></row>\
+        </sheetData>
         <mergeCells count="1"><mergeCell ref="C3:D4"/></mergeCells>
-        <conditionalFormatting sqref="A2:A4"><cfRule type="expression" priority="1"><formula>A2&gt;$A$2</formula></cfRule>\
+        <conditionalFormatting sqref="A2:A4"><cfRule type="expression" priority="1">\
+        <formula>A2&gt;$A$2</formula></cfRule>\
         </conditionalFormatting>
         <extLst><ext uri="{1}"><new:thing xmlns:new="urn:new" value="1"/></ext></extLst>
         """
     private static let texts = """
-        <si><t>Baha</t></si><si><r><rPr><b/></rPr><t>Ulgam </t></r><r><t>한국어</t></r><rPh sb="0" eb="1"><t>x</t></rPh></si>
+        <si><t>Baha</t></si><si><r><rPr><b/></rPr><t>Ulgam </t></r><r><t>한국어</t></r><rPh sb="0" eb="1"><t>x</t>\
+        </rPh></si>
         """
     private static let styles = """
         <fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="14"/><color theme="4" \
         tint="-0.25"/><name val="Arial"/></font></fonts>
-        <fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>\
+        <fills count="3"><fill><patternFill patternType="none"/></fill><fill>\
+        <patternFill patternType="gray125"/></fill>\
         <fill><patternFill patternType="solid"><fgColor rgb="FFFFFF00"/></patternFill></fill></fills>
         <borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
         <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
@@ -38,7 +42,9 @@ struct WorkbookFileTests {
         """
 
     private func open(_ files: TestBook) throws -> Workbook {
-        try Workbook(files.file([("Satuw", Self.sheet), ("Two", "<sheetData/>")], texts: Self.texts, styles: Self.styles))
+        try Workbook(files.file(
+            [("Satuw", Self.sheet), ("Two", "<sheetData/>")], texts: Self.texts, styles: Self.styles
+        ))
     }
 
     @Test func readsCells() throws {
@@ -72,7 +78,9 @@ struct WorkbookFileTests {
     @Test func leavesUnchangedPartsAlone() throws {
         let files = try TestBook()
         defer { files.remove() }
-        let file = try files.file([("Satuw", Self.sheet), ("Two", "<sheetData/>")], texts: Self.texts, styles: Self.styles)
+        let file = try files.file(
+            [("Satuw", Self.sheet), ("Two", "<sheetData/>")], texts: Self.texts, styles: Self.styles
+        )
         var book = try Workbook(file)
         try book.type("7", into: cell("A1"), of: 2)
         let old = try OfficePackage(file), new = try files.again(book).package

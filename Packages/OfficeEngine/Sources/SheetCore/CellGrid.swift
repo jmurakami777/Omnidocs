@@ -98,6 +98,19 @@ public struct Row: Hashable, Sendable {
     }
 
     var isEmpty: Bool { cells.isEmpty && attributes.isEmpty }
+
+    /// The columns whose value or formula is not the same.
+    fileprivate func columnsOfOtherContent(in other: Row) -> [Int] {
+        if cells == other.cells { return [] }
+        var columns = Set<Int>()
+        for cell in cells { columns.insert(cell.column) }
+        for cell in other.cells { columns.insert(cell.column) }
+        return columns.filter { column in
+            let left = self[column], right = other[column]
+            let leftValue = left?.value ?? .empty, rightValue = right?.value ?? .empty
+            return leftValue != rightValue || left?.formula != right?.formula
+        }
+    }
 }
 
 /// All cells of a sheet.
@@ -159,21 +172,14 @@ public struct CellGrid: Sendable {
     func differences(to other: CellGrid) -> (cells: [CellPosition], hasOtherRows: Bool) {
         var different: [CellPosition] = [], hasOtherRows = false
         for index in 0..<max(blocks.count, other.blocks.count) {
-            let one = index < blocks.count ? blocks[index] : nil
-            let two = index < other.blocks.count ? other.blocks[index] : nil
+            let one: Block? = index < blocks.count ? blocks[index] : nil
+            let two: Block? = index < other.blocks.count ? other.blocks[index] : nil
             if one?.stamp == two?.stamp { continue }
             for place in 0..<Self.blockSize {
-                let row = index << Self.blockBits + place
-                let before = one?.rows[place], after = two?.rows[place]
-                if before??[attribute: "hidden"] != after??[attribute: "hidden"] { hasOtherRows = true }
-                let old = before??.cells ?? [], new = after??.cells ?? []
-                if old == new { continue }
-                let columns = Set(old.map(\.column) + new.map(\.column))
-                for column in columns {
-                    let left = before??[column], right = after??[column]
-                    guard left?.value ?? .empty != right?.value ?? .empty || left?.formula != right?.formula else {
-                        continue
-                    }
+                let before: Row = one?.rows[place] ?? Row(), after: Row = two?.rows[place] ?? Row()
+                if before[attribute: "hidden"] != after[attribute: "hidden"] { hasOtherRows = true }
+                let row = (index << Self.blockBits) + place
+                for column in before.columnsOfOtherContent(in: after) {
                     different.append(CellPosition(row: row, column: column))
                 }
             }

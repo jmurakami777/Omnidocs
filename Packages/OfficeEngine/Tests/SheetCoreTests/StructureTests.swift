@@ -8,7 +8,8 @@ import Testing
 struct StructureTests {
     private static let drawing = """
         <xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing"><xdr:twoCellAnchor>\
-        <xdr:from><xdr:col>4</xdr:col><xdr:colOff>5</xdr:colOff><xdr:row>4</xdr:row><xdr:rowOff>6</xdr:rowOff></xdr:from>\
+        <xdr:from><xdr:col>4</xdr:col><xdr:colOff>5</xdr:colOff><xdr:row>4</xdr:row><xdr:rowOff>6</xdr:rowOff>\
+        </xdr:from>\
         <xdr:to><xdr:col>8</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>9</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>\
         </xdr:twoCellAnchor></xdr:wsDr>
         """
@@ -24,14 +25,16 @@ struct StructureTests {
         </sheetData><mergeCells count="2"><mergeCell ref="D1:E1"/><mergeCell ref="D3:E4"/></mergeCells>
         <conditionalFormatting sqref="A1:A3 C3"><cfRule type="expression" priority="1"><formula>$A3&gt;1</formula>\
         </cfRule></conditionalFormatting>
-        <dataValidations count="1"><dataValidation type="list" sqref="A2"><formula1>$C$1:$C$9</formula1></dataValidation>\
+        <dataValidations count="1"><dataValidation type="list" sqref="A2"><formula1>$C$1:$C$9</formula1>\
+        </dataValidation>\
         </dataValidations><hyperlinks><hyperlink ref="A3" location="One!A3"/></hyperlinks>
         """
 
     private func open(_ files: TestBook) throws -> Workbook {
         let names = "<definedNames><definedName name=\"baha\">One!$A$3</definedName></definedNames>"
         return try Workbook(files.file(
-            [("One", Self.sheet), ("Iki sany", "<sheetData><row r=\"1\"><c r=\"A1\"><f>One!A3+baha</f></c></row></sheetData>")],
+            [("One", Self.sheet),
+             ("Iki sany", "<sheetData><row r=\"1\"><c r=\"A1\"><f>One!A3+baha</f></c></row></sheetData>")],
             names: names, parts: [
                 ("/xl/drawings/drawing1.xml", "drawing+xml", "drawing", 0, Self.drawing),
                 ("/xl/comments1.xml", "spreadsheetml.comments+xml", "comments", 0, Self.comments),
@@ -107,8 +110,10 @@ struct StructureTests {
         try book.delete(sheet: 1)
         #expect(book.formula("A1", sheet: 2) == "#REF!+baha")
         let (again, package) = try files.again(book)
-        #expect(again.sheets.map(\.name) == ["Sheet1", "Täze ýyl (2)", "Iki sany"] && again["A2", sheet: 1] == .number(2))
-        #expect(!package.contains(PartName("/xl/comments1.xml")) && !package.contains(PartName("/xl/drawings/drawing1.xml")))
+        #expect(again.sheets.map(\.name) == ["Sheet1", "Täze ýyl (2)", "Iki sany"])
+        #expect(again["A2", sheet: 1] == .number(2))
+        #expect(!package.contains(PartName("/xl/comments1.xml")))
+        #expect(!package.contains(PartName("/xl/drawings/drawing1.xml")))
         try book.delete(sheet: 2)
         try book.delete(sheet: copy)
         #expect(throws: SheetProblem.lastSheet) { try book.delete(sheet: new) }
@@ -118,8 +123,10 @@ struct StructureTests {
         let files = try TestBook()
         defer { files.remove() }
         let table = """
-            <table xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" id="1" name="T" displayName="Satuw" \
-            ref="A1:B4" totalsRowCount="1"><autoFilter ref="A1:B3"/><tableColumns count="2"><tableColumn id="1" name="At"/>\
+            <table xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" \
+            id="1" name="T" displayName="Satuw" \
+            ref="A1:B4" totalsRowCount="1"><autoFilter ref="A1:B3"/>\
+            <tableColumns count="2"><tableColumn id="1" name="At"/>\
             <tableColumn id="2" name="Jemi"/></tableColumns></table>
             """
         var book = try Workbook(files.file(
@@ -127,7 +134,8 @@ struct StructureTests {
         ))
         let old = try #require(book.sheets[0].tables.first)
         #expect(old.area("Jemi", row: 1) == range("B2:B3") && old.area("#All", row: 1) == range("A1:B4"))
-        #expect(old.area("[#This Row],[At]", row: 2) == range("A3") && old.area("[#Totals],[Jemi]", row: 0) == range("B4"))
+        #expect(old.area("[#This Row],[At]", row: 2) == range("A3"))
+        #expect(old.area("[#Totals],[Jemi]", row: 0) == range("B4"))
         #expect(old.area("[At]:[Jemi]", row: 0) == range("A2:B3") && old.area("Başga", row: 0) == nil)
         #expect(throws: SheetProblem.tableInTheWay) { try book.insert(.columns, at: 1, count: 1, in: 1) }
         #expect(throws: SheetProblem.tableInTheWay) { try book.delete(.rows, at: 0, count: 1, in: 1) }

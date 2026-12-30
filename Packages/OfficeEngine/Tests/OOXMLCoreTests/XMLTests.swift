@@ -15,7 +15,8 @@ struct XMLTests {
 
     @Test func keepsEverythingInItsOrder() throws {
         let text = """
-        <w:p xmlns:w="\(Self.word)" w:rsidR="00A1" a="1"><!-- Bellik --><w:r><w:t xml:space="preserve"> Türkmen ň </w:t>\
+        <w:p xmlns:w="\(Self.word)" w:rsidR="00A1" a="1"><!-- Bellik --><w:r>\
+        <w:t xml:space="preserve"> Türkmen ň </w:t>\
         </w:r>
           <?go on?><w:unknown z="2" b="3"/><w:r><w:t>한국어 &amp; Русский &lt;3</w:t></w:r></w:p>
         """
@@ -35,7 +36,9 @@ struct XMLTests {
     }
 
     @Test func writesOnlyWhatOfficeAccepts() throws {
-        let element = XMLElement("a", ["b": "1\n2\t\"<&>", "c": nil], [XMLElement("d", [], [.text("x\u{0}\u{1F}\ry\tz")])])
+        let element = XMLElement(
+            "a", ["b": "1\n2\t\"<&>", "c": nil], [XMLElement("d", [], [.text("x\u{0}\u{1F}\ry\tz")])]
+        )
         #expect(write(element) == "<a b=\"1&#10;2&#9;&quot;&lt;&amp;&gt;\"><d>x&#13;y\tz</d></a>")
         #expect(try XMLElement(element.data)["b"] == "1\n2\t\"<&>")
     }
@@ -50,7 +53,8 @@ struct XMLTests {
         #expect(sheet.first("y:ext")?.first("y:a") != nil)
 
         let strict = try parse("""
-        <document xmlns="http://purl.oclc.org/ooxml/wordprocessingml/main" xmlns:n="http://purl.oclc.org/ooxml/wordprocessingml/main">\
+        <document xmlns="http://purl.oclc.org/ooxml/wordprocessingml/main" \
+        xmlns:n="http://purl.oclc.org/ooxml/wordprocessingml/main">\
         <body><p n:id="1"/></body></document>
         """)
         #expect(strict.name == "w:document")
@@ -72,7 +76,8 @@ struct XMLTests {
 
     @Test(arguments: [
         "", " ", "<", "<a", "<a>", "<a></b>", "</a>", "<a/><b/>", "<a b/>", "<a b=c/>", "<a b=\"c/>", "a<a/>", "<a/>b",
-        "<a>&nbsp;</a>", "<a>&#xD800;</a>", "<a>&", "<a>&amp</a>", "<a><!-- </a>", "<a><![CDATA[</a>", "<a /b>", "<?xml",
+        "<a>&nbsp;</a>", "<a>&#xD800;</a>", "<a>&", "<a>&amp</a>", "<a><!-- </a>", "<a><![CDATA[</a>", "<a /b>",
+        "<?xml",
         "<!DOCTYPE a [<!ENTITY b SYSTEM \"file:///etc/passwd\">]><a>&b;</a>", "<a><!ELEMENT b></a>",
     ])
     func refusesWhatIsNoXML(text: String) {
@@ -88,8 +93,12 @@ struct XMLTests {
 
     @Test func readsOtherEncodings() throws {
         let text = "<?xml version=\"1.0\" encoding=\"UTF-16\"?><a>Öňki 가</a>"
-        let bigEndian = try #require(text.data(using: .utf16BigEndian)), little = try #require(text.data(using: .utf16LittleEndian))
-        for data in [bigEndian, little, Data([0xFF, 0xFE]) + little, Data([0xFE, 0xFF]) + bigEndian, Data([0xEF, 0xBB, 0xBF]) + Data(text.utf8)] {
+        let bigEndian = try #require(text.data(using: .utf16BigEndian))
+        let little = try #require(text.data(using: .utf16LittleEndian))
+        let marked = [
+            Data([0xFF, 0xFE]) + little, Data([0xFE, 0xFF]) + bigEndian, Data([0xEF, 0xBB, 0xBF]) + Data(text.utf8),
+        ]
+        for data in [bigEndian, little] + marked {
             #expect(try XMLElement(data).text == "Öňki 가")
         }
     }

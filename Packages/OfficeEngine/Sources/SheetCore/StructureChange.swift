@@ -23,7 +23,7 @@ extension Workbook {
             sheets[index].moveColumns(at: place, by: count)
         }
         if place > 0 { takeLooks(axis, from: place - 1, to: place..<place + count, sheet: index) }
-        try move(by: .inserted(axis, at: place, count: count, sheet: name))
+        try moveNames(by: .inserted(axis, at: place, count: count, sheet: name))
     }
 
     public mutating func delete(_ axis: ReferenceChange.Axis, at place: Int, count: Int, in id: Int) throws {
@@ -36,7 +36,7 @@ extension Workbook {
             sheets[index].grid.shiftColumns(at: place, by: -count)
             sheets[index].moveColumns(at: place, by: -count)
         }
-        try move(by: .deleted(axis, at: place, count: count, sheet: name))
+        try moveNames(by: .deleted(axis, at: place, count: count, sheet: name))
     }
 
     private func demandMovable(
@@ -95,7 +95,7 @@ extension Workbook {
         try demandFree(name, except: id)
         let old = sheets[index].name
         sheets[index].name = name
-        try move(by: .renamed(sheet: old, to: name))
+        try moveNames(by: .renamed(sheet: old, to: name))
     }
 
     private func demandFree(_ name: String, except id: Int?) throws(SheetProblem) {
@@ -131,7 +131,7 @@ extension Workbook {
         let name = sheets.remove(at: index).name
         names.removeAll { $0.sheet == id }
         if active == id { active = nil }
-        try move(by: .removed(sheet: name))
+        try moveNames(by: .removed(sheet: name))
     }
 
     public mutating func setVisible(_ isVisible: Bool, sheet id: Int) throws {
@@ -171,7 +171,7 @@ extension Workbook {
 
     // MARK: Everything that names cells
 
-    private mutating func move(by change: ReferenceChange) throws {
+    mutating func moveNames(by change: ReferenceChange) throws {
         let changed: String? = switch change {
         case .inserted(_, _, _, let sheet), .deleted(_, _, _, let sheet): sheet
         default: nil

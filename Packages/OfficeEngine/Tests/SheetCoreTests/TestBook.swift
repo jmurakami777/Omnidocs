@@ -55,7 +55,8 @@ struct TestBook {
             let xml = "<styleSheet xmlns=\"\(Self.main)\">\(styles)</styleSheet>"
             package.set(Data(xml.utf8), for: part, type: Self.types + "spreadsheetml.styles+xml")
         }
-        let xml = "<workbook xmlns=\"\(Self.main)\" xmlns:r=\"\(Self.links)\"><sheets>\(list)</sheets>\(names)</workbook>"
+        let start = "<workbook xmlns=\"\(Self.main)\" xmlns:r=\"\(Self.links)\">"
+        let xml = "\(start)<sheets>\(list)</sheets>\(names)</workbook>"
         package.set(Data(xml.utf8), for: book, type: Self.types + "spreadsheetml.sheet.main+xml")
         package.set(relationships, of: book)
         let file = folder.appending(path: UUID().uuidString + ".xlsx")
@@ -63,10 +64,16 @@ struct TestBook {
         return file
     }
 
-    /// Writes a workbook, and opens the file again.
-    func again(_ book: Workbook, isStale: Bool = false) throws -> (book: Workbook, package: OfficePackage) {
+    /// Writes a workbook, and opens the file again. The build keeps the file, so that Excel can open it too.
+    func again(
+        _ book: Workbook, isStale: Bool = false, _ test: String = #function, _ line: Int = #line
+    ) throws -> (book: Workbook, package: OfficePackage) {
         let file = folder.appending(path: UUID().uuidString + ".xlsx")
         try book.write(to: file, isStale: isStale)
+        if let place = ProcessInfo.processInfo.environment["SAMPLE_DIR"] {
+            let sample = "book-\(test.prefix { $0 != "(" })-\(line).xlsx"
+            try Data(contentsOf: file).write(to: URL(filePath: place).appending(path: sample))
+        }
         return (try Workbook(file), try OfficePackage(file))
     }
 }
