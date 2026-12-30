@@ -196,7 +196,7 @@ struct WordModelTests {
         #expect(model.size(of: WordSelection.Picture(), part: 0.5) == nil)
     }
 
-    private static let links: [(String, String?)] = [
+    private nonisolated static let links: [(String, String?)] = [
         ("example.com", "https://example.com"), (" https://intranet/a ", "https://intranet/a"),
         ("example.com:8080/a", "https://example.com:8080/a"), ("info@example.com", "mailto:info@example.com"),
         ("https://example.com/@user", "https://example.com/@user"), ("tel:+99312", "tel:+99312"),
