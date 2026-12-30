@@ -41,6 +41,7 @@ final class PDFPageOverlay: UIView {
         self.id = id
         everyTouch = drag.allowedTouchTypes
         super.init(frame: .zero)
+        accessibilityIdentifier = "paper \(id.value + 1)"
         backgroundColor = .clear
         for sign in [words, outline, dots] {
             // Above the views, which are added later.

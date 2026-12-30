@@ -27,6 +27,8 @@ struct PDFScreen: View {
                 .navigationTitle(model.name)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { PDFToolbar(model: model, preferences: preferences, display: $display, close: close) }
+                // Otherwise the text of a dark page shows through.
+                .toolbarBackground(.visible, for: .bottomBar)
         }
         .webLinks()
         .pdfSheets(model, $display)

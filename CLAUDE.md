@@ -33,6 +33,7 @@ The development PC runs Windows: no Xcode and no Swift toolchain. `xcodebuild` r
   | `try/<name>`             | the Linux tests                                                           |
   | `mac/<name>`             | the Linux tests and all tests on one Mac, without an app for the phone    |
   | `unit/<name>`            | all tests on a Mac except the screen tests                                |
+  | `unit/<target>`          | the tests of one target, such as `unit/PDFEngineTests`                    |
   | `unit/<target>/<group>`  | one group of tests, such as `unit/ArchiveEngineTests/ZipTests`            |
   | `ui/<class>`             | the screen tests of one class, on an iPhone and an iPad                   |
   | `ui/<class>/<test>`      | one screen test, four times on each device, for something that rarely fails |

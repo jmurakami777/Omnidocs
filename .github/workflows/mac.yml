@@ -10,8 +10,8 @@ on:
       # false: only the tests, no app for the phone.
       full: {type: boolean, default: true}
       # Which tests run. "unit/...": without those that walk through the screens, which take most of the time.
-      # "unit/<package>Tests/<group>": only this group. "ui/<name>": only this group of screen tests.
-      # "ui/<name>/<test>": only this one, four times. Anything else: all.
+      # "unit/<target>Tests" or "unit/<target>Tests/<group>": only these. "ui/<name>": only this group of screen
+      # tests. "ui/<name>/<test>": only this one, four times. Anything else: all.
       tests: {type: string, default: ""}
     outputs:
       app:
@@ -46,6 +46,8 @@ jobs:
           export DEVELOPER_DIR="$XCODE/Contents/Developer"
           echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
           (uname -m; xcodebuild -version) | tee "$OUT/xcode.txt"
+          # One run shows the mistakes of all files.
+          defaults write com.apple.dt.Xcode IDEBuildingContinueBuildingAfterErrors -bool YES
           DEVICE=$(python3 .github/scripts/simulator.py "$IOS" "$MODEL")
           IPAD=$(python3 .github/scripts/simulator.py "$IOS" "iPad Pro 11")
           echo "DEVICE=$DEVICE" >> "$GITHUB_ENV"

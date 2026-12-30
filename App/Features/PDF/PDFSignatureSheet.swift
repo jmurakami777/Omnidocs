@@ -1,4 +1,5 @@
 import PDFCore
+import PDFEngine
 import PencilKit
 import SwiftUI
 
