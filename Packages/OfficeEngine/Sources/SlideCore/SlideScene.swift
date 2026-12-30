@@ -1,3 +1,6 @@
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 import Foundation
 import OOXMLCore
 
@@ -57,8 +60,8 @@ public struct SlidePlaceholder: Hashable, Sendable {
 }
 
 /// One thing on a slide with its final look.
-public struct SlideItem: Identifiable, Hashable, Sendable {
-    public enum Content: Hashable, Sendable {
+public struct SlideItem: Identifiable, Equatable, Sendable {
+    public enum Content: Equatable, Sendable {
         case shape
         case picture(SlideFill.Picture)
         case table(SlideTable)
@@ -93,8 +96,8 @@ public struct SlideItem: Identifiable, Hashable, Sendable {
     public var children: [SlideItem] { if case .group(let children) = content { children } else { [] } }
 }
 
-public struct SlideTable: Hashable, Sendable {
-    public struct Cell: Hashable, Sendable {
+public struct SlideTable: Equatable, Sendable {
+    public struct Cell: Equatable, Sendable {
         public internal(set) var text: SlideText
         public internal(set) var fill: SlideFill
         public internal(set) var left, top, right, bottom: SlideLine?
@@ -111,7 +114,7 @@ public struct SlideTable: Hashable, Sendable {
 }
 
 /// Everything on a slide, from back to front.
-public struct SlideScene: Hashable, Sendable {
+public struct SlideScene: Equatable, Sendable {
     public let size: CGSize
     public let background: SlideFill
     /// From the layout and the master. They are the same on many slides and cannot be changed there.

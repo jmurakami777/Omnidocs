@@ -1,8 +1,11 @@
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 import Foundation
 
 /// One outline of a shape, in points from its upper left corner.
-public struct SlidePath: Hashable, Sendable {
-    public enum Step: Hashable, Sendable {
+public struct SlidePath: Equatable, Sendable {
+    public enum Step: Equatable, Sendable {
         case move(CGPoint)
         case line(CGPoint)
         case curve(CGPoint, CGPoint, to: CGPoint)

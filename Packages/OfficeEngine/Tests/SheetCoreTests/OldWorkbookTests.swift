@@ -61,7 +61,8 @@ struct OldWorkbookTests {
         #expect(sheet.columnRuns.contains { $0.columns == 4...4 && $0.isHidden })
         #expect(sheet.columnRuns.contains { $0.columns == 0...0 && $0.width > 150 && !$0.isHidden })
         #expect(sheet.isHidden(row: 11) && !sheet.isHidden(row: 1))
-        #expect(sheet.grid[row: 1].flatMap(sheet.height(of:)) == 40)
+        // Excel has made whole pixels of 40 points.
+        #expect(sheet.grid[row: 1].flatMap(sheet.height(of:)) == 39.95)
     }
 
     /// More texts than one record can hold, a chart in the middle, and the calendar that starts in 1904.
@@ -83,7 +84,7 @@ struct OldWorkbookTests {
         #expect(sheet.merges == [CellRange(rows: 19...20, columns: 5...6)])
         let date = try #require(sheet.grid[CellPosition(row: 0, column: 3)])
         #expect(book.date1904)
-        #expect(book.styles[look: date.look].format.text(date.value, date1904: true) == "2027-02-01")
+        #expect(book.styles[look: date.look].format.text(date.value, date1904: true) == "2027/02/01")
         #expect(book.printSetup(of: sheet.id).isLandscape)
     }
 

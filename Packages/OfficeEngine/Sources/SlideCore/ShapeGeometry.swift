@@ -1,8 +1,11 @@
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 import Foundation
 import OOXMLCore
 
 /// The outlines of a shape, and where its text belongs.
-struct ShapeGeometry: Hashable, Sendable {
+struct ShapeGeometry: Equatable, Sendable {
     var paths: [SlidePath]
     /// In points from the upper left corner of the shape.
     var text: CGRect

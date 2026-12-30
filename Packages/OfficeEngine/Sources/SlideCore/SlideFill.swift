@@ -1,15 +1,18 @@
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 import Foundation
 import OOXMLCore
 
 /// How an area is painted.
-public enum SlideFill: Hashable, Sendable {
+public enum SlideFill: Equatable, Sendable {
     public struct Stop: Hashable, Sendable {
         /// From 0 to 1.
         public let place: Double
         public let color: SlideColor
     }
 
-    public struct Gradient: Hashable, Sendable {
+    public struct Gradient: Equatable, Sendable {
         public let stops: [Stop]
         /// Clockwise in degrees, 0 is from left to right. Nil: from the middle to the edges.
         public let angle: Double?
@@ -17,7 +20,7 @@ public enum SlideFill: Hashable, Sendable {
         public let center: CGPoint
     }
 
-    public struct Picture: Hashable, Sendable {
+    public struct Picture: Equatable, Sendable {
         public let part: PartName
         /// What is cut off, as parts of the width and height. Less than 0 leaves an empty edge.
         public let crop: Edges
@@ -51,7 +54,7 @@ public struct Edges: Hashable, Sendable {
     }
 }
 
-public struct SlideLine: Hashable, Sendable {
+public struct SlideLine: Equatable, Sendable {
     public enum Dash: String, Hashable, Sendable {
         case solid, dot, dash, lgDash, dashDot, lgDashDot, lgDashDotDot, sysDot, sysDash, sysDashDot, sysDashDotDot
     }
@@ -79,7 +82,7 @@ public struct SlideLine: Hashable, Sendable {
     }
 }
 
-public struct SlideShadow: Hashable, Sendable {
+public struct SlideShadow: Equatable, Sendable {
     public let color: SlideColor
     public let blur: Double
     public let offset: CGSize

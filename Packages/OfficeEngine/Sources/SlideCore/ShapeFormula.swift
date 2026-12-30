@@ -1,3 +1,6 @@
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 import Foundation
 
 /// Calculates the points of a shape. A shape has numbers that the user can move, and formulas with names.

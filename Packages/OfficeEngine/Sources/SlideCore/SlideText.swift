@@ -2,7 +2,7 @@ import Foundation
 import OOXMLCore
 
 /// The look of some letters.
-public struct SlideRunLook: Hashable, Sendable {
+public struct SlideRunLook: Equatable, Sendable {
     public enum Capitals: String, Hashable, Sendable { case none, all, small }
 
     public var font = "Calibri"
@@ -23,7 +23,7 @@ public struct SlideRunLook: Hashable, Sendable {
     public var link: String?
 }
 
-public struct SlideRun: Hashable, Sendable {
+public struct SlideRun: Equatable, Sendable {
     public enum Kind: Hashable, Sendable {
         case text
         /// A new line in the same paragraph.
@@ -37,7 +37,7 @@ public struct SlideRun: Hashable, Sendable {
     public var kind = Kind.text
 }
 
-public struct SlideParagraph: Hashable, Sendable {
+public struct SlideParagraph: Equatable, Sendable {
     public enum Alignment: String, Hashable, Sendable, CaseIterable {
         case left = "l", center = "ctr", right = "r", justified = "just"
     }
@@ -70,7 +70,7 @@ public struct SlideParagraph: Hashable, Sendable {
     public var text: String { runs.map { $0.kind == .line ? "\n" : $0.text }.joined() }
 }
 
-public struct SlideText: Hashable, Sendable {
+public struct SlideText: Equatable, Sendable {
     public enum Anchor: String, Hashable, Sendable, CaseIterable { case top = "t", middle = "ctr", bottom = "b" }
 
     public enum Fit: Hashable, Sendable {
