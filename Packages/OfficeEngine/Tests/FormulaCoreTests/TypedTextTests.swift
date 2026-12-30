@@ -5,17 +5,18 @@ import Testing
 struct TypedTextTests {
     @Test(arguments: [
         ("12", 12, nil), ("-1.5", -1.5, nil), ("1,234.5", 1234.5, "#,##0.00"), ("50%", 0.5, "0%"), ("(3)", -3, nil),
-        ("$5", 5, "$#,##0.00"), ("1e3", 1000, "0.00E+00"), ("1 1/2", 1.5, "# ?/?"), ("05.02.2027", 46_423, "dd.mm.yyyy"),
-        ("2027-02-05", 46_423, "yyyy-mm-dd"), ("5 Feb 2027", 46_423, "d-mmm-yy"), ("12:00", 0.5, "h:mm"),
-        ("6:30 PM", 0.770833333333333, "h:mm AM/PM"), ("30:00:00", 1.25, "[h]:mm:ss"),
+        ("$5", 5, "$#,##0.00"), ("1e3", 1000, "0.00E+00"), ("1 1/2", 1.5, "# ?/?"),
+        ("05.02.2027", 46_423, "dd.mm.yyyy"), ("2027-02-05", 46_423, "yyyy-mm-dd"), ("5 Feb 2027", 46_423, "d-mmm-yy"),
+        ("12:00", 0.5, "h:mm"), ("6:30 PM", 0.770833333333333, "h:mm AM/PM"), ("30:00:00", 1.25, "[h]:mm:ss"),
     ] as [(String, Double, String?)]) func readsNumbers(_ text: String, _ number: Double, _ format: String?) throws {
         let reading = try #require(NumberText.read(text))
         #expect(abs(reading.number - number) < 1e-9)
         #expect(reading.format == format)
     }
 
-    @Test(arguments: ["", "abc", "1,23", "1.2.3.4", "31.02.2027", "25:61", "+", "1a", "12-", "0x10", "nan", "inf", "Öwezow", "٣"])
-    func leavesTextsAlone(_ text: String) {
+    @Test(arguments: [
+        "", "abc", "1,23", "1.2.3.4", "31.02.2027", "25:61", "+", "1a", "12-", "0x10", "nan", "inf", "Öwezow", "٣",
+    ]) func leavesTextsAlone(_ text: String) {
         #expect(NumberText.read(text) == nil)
     }
 
@@ -34,9 +35,12 @@ struct TypedTextTests {
     }
 
     @Test(arguments: [
-        (".00", 5.25, "5.25"), ("0.00", 1.005, "1.01"), ("#,##0", 999_999.5, "1,000,000"), ("0", 1e20, "100000000000000000000"),
-        ("0.0E+0", 9.99, "1.0E+1"), ("0,000", 5, "0,005"), ("??0", 5, "  5"), ("# ?/?", 0.99, "1    "), ("?/?", 1.5, "3/2"),
-        ("0.00 \"TMT\"", 3.5, "3.50 TMT"), ("[h]:mm:ss", 1.5, "36:00:00"), ("0.000", -0.0001, "0.000"), ("General\" kg\"", 2.5, "2.5 kg"),
+        (".00", 5.25, "5.25"), ("0.00", 1.005, "1.01"), ("#,##0", 999_999.5, "1,000,000"),
+        ("0", 1e20, "100000000000000000000"),
+        ("0.0E+0", 9.99, "1.0E+1"), ("0,000", 5, "0,005"), ("??0", 5, "  5"), ("# ?/?", 0.99, "1    "),
+        ("?/?", 1.5, "3/2"),
+        ("0.00 \"TMT\"", 3.5, "3.50 TMT"), ("[h]:mm:ss", 1.5, "36:00:00"), ("0.000", -0.0001, "0.000"),
+        ("General\" kg\"", 2.5, "2.5 kg"),
     ]) func showsNumbers(_ format: String, _ number: Double, _ text: String) {
         #expect(NumberFormat(format).text(.number(number)) == text)
     }

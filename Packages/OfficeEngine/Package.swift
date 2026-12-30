@@ -20,14 +20,14 @@ let package = Package(
         .target(name: "OOXMLCore", dependencies: [.product(name: "ZIPFoundation", package: "ZIPFoundation")]),
         .target(name: "WordCore", dependencies: ["OOXMLCore"]),
         .target(name: "FormulaCore"),
-        .target(name: "SheetCore", dependencies: ["OOXMLCore"]),
+        .target(name: "SheetCore", dependencies: ["FormulaCore", "OOXMLCore"]),
         .testTarget(
             name: "OOXMLCoreTests",
             dependencies: ["OOXMLCore", .product(name: "ZIPFoundation", package: "ZIPFoundation")]
         ),
         .testTarget(name: "WordCoreTests", dependencies: ["WordCore"], resources: [.copy("Files")]),
         .testTarget(name: "FormulaCoreTests", dependencies: ["FormulaCore"], resources: [.copy("Files")]),
-        .testTarget(name: "SheetCoreTests", dependencies: ["SheetCore", "OOXMLCore"]),
+        .testTarget(name: "SheetCoreTests", dependencies: ["SheetCore", "FormulaCore", "OOXMLCore"]),
     ],
     swiftLanguageModes: [.v6]
 )

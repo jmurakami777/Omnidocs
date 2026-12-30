@@ -51,7 +51,9 @@ final class TestStore: CellStore {
     // MARK: CellStore
 
     func sheet(named name: String) -> Int? { sheets.firstIndex { $0.isSheet(name) } }
-    func value(_ sheet: Int, _ cell: CellPosition) -> CellValue { cells[CellAddress(sheet: sheet, cell: cell)] ?? .empty }
+    func value(_ sheet: Int, _ cell: CellPosition) -> CellValue {
+        cells[CellAddress(sheet: sheet, cell: cell)] ?? .empty
+    }
 
     func setResult(_ value: CellValue, _ sheet: Int, _ cell: CellPosition) {
         cells[CellAddress(sheet: sheet, cell: cell)] = value == .empty ? nil : value

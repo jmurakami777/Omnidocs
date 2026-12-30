@@ -27,7 +27,8 @@ struct ExcelAnswersTests {
                 if expected.hasPrefix("####") { expected = "nothing" }
                 // The width of the cell decides how many signs fill it.
                 if look?.fill != nil { (text, expected) = (Self.squeezed(text), Self.squeezed(expected)) }
-                if text != expected { wrong.append("\(format.format) shows \(value) as \"\(text)\", not \"\(expected)\"") }
+                guard text != expected else { continue }
+                wrong.append("\(format.format) shows \(value) as \"\(text)\", not \"\(expected)\"")
             }
         }
         #expect(wrong.isEmpty, "\(wrong.count):\n\(wrong.joined(separator: "\n"))")

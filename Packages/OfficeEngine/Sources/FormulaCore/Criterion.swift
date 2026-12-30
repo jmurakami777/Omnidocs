@@ -13,12 +13,17 @@ struct Criterion {
 
     init(_ value: CellValue) {
         switch value {
-        case .empty: (test, sign) = (.number(0), "=")
-        case .number(let number): (test, sign) = (.number(number), "=")
-        case .bool(let bool): (test, sign) = (.bool(bool), "=")
-        case .error(let error): (test, sign) = (.error(error), "=")
+        case .empty: self.init(.number(0), "=")
+        case .number(let number): self.init(.number(number), "=")
+        case .bool(let bool): self.init(.bool(bool), "=")
+        case .error(let error): self.init(.error(error), "=")
         case .text(let text): self.init(text)
         }
+    }
+
+    private init(_ test: Test, _ sign: String) {
+        self.test = test
+        self.sign = sign
     }
 
     private init(_ text: String) {

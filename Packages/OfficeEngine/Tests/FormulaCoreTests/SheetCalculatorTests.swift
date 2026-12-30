@@ -96,12 +96,11 @@ struct SheetCalculatorTests {
     }
 
     @Test func findsEveryAreaAndNoOther() {
-        var index = InputIndex(), generator = SystemRandomNumberGenerator()
+        func anyCell() -> CellPosition { CellPosition(row: .random(in: 0..<90), column: .random(in: 0..<30)) }
+        var index = InputIndex()
         var areas: [CellArea] = []
         for number in 0..<300 {
-            let first = CellPosition(row: .random(in: 0..<90, using: &generator), column: .random(in: 0..<30, using: &generator))
-            let last = CellPosition(row: .random(in: 0..<90, using: &generator), column: .random(in: 0..<30, using: &generator))
-            areas.append(CellArea(sheet: number % 2, range: CellRange(first, last)))
+            areas.append(CellArea(sheet: number % 2, range: CellRange(anyCell(), anyCell())))
             index.add(Int32(number), [areas[number]])
         }
         for number in 0..<100 { index.remove(Int32(number), [areas[number]]) }
