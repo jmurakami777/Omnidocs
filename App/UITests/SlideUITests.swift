@@ -38,18 +38,6 @@ final class SlideUITests: UITestCase {
         button.tap()
     }
 
-    /// The first touch chooses the shape, the button opens the keyboard.
-    @MainActor
-    private func write(_ text: String, into words: String, in app: XCUIApplication) {
-        tap(item(words, in: app))
-        tap(app.buttons["slides.write"].firstMatch)
-        let field = app.textViews["slide-text"].firstMatch
-        XCTAssertTrue(waitUntil { self.hasKeyboard(field) }, "The text cannot be changed")
-        app.typeText(text)
-        tap(app.buttons["slides.done"].firstMatch)
-        XCTAssertTrue(field.waitForNonExistence(timeout: patience))
-    }
-
     @MainActor
     func testWritesOnASlide() throws {
         let app = openPlan()

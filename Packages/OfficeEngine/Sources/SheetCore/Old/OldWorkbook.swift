@@ -22,6 +22,7 @@ extension Workbook {
         self.init(shortDate: shortDate)
         var new: [Sheet] = [], room = SheetReader.mostCells
         for entry in globals.sheets where entry.isTable {
+            try Task.checkCancellation()
             var old = OldSheet(globals.book, room: room), records = OldRecords(bytes, from: entry.place)
             try old.read(&records)
             room -= old.count
@@ -65,7 +66,7 @@ struct OldGlobals {
         // Since Excel 97 all letters of the world have a place.
         let isOld = start.data.number16(0) < 0x600
         if isOld { encoding = .windowsCP1252 }
-        var first = 0
+        var first = 0, places: Set<Int> = []
         while let record = records.next() {
             let data = record.data
             let encoding = encoding
@@ -83,10 +84,12 @@ struct OldGlobals {
             case .look: styles.addLook(data, isOld: isOld)
             case .palette: styles.setPalette(data)
             case .sheet:
-                guard data.count > 6 else { throw OfficeError.damaged }
+                let place = Int(data.number32(0))
+                // One sheet under many names could fill the memory.
+                guard data.count > 6, places.insert(place).inserted else { throw OfficeError.damaged }
                 let states: [UInt8: Sheet.Visibility] = [1: .hidden, 2: .veryHidden]
                 sheets.append(Entry(
-                    place: Int(data.number32(0)), name: try text(from: 6, isLong: false),
+                    place: place, name: try text(from: 6, isLong: false),
                     visibility: states[data[4] & 3] ?? .visible, isTable: data[5] == 0, isFirst: sheets.count == first
                 ))
             case .texts: texts = try Self.texts([data] + records.rest())

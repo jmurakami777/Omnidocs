@@ -84,7 +84,7 @@ struct OldWorkbookTests {
         let date = try #require(sheet.grid[CellPosition(row: 0, column: 3)])
         #expect(book.date1904)
         #expect(book.styles[look: date.look].format.text(date.value, date1904: true) == "2027-02-01")
-        #expect(book.printSetup(of: sheet.id)?.isLandscape == true)
+        #expect(book.printSetup(of: sheet.id).isLandscape)
     }
 
     @Test func readsFilesOf1995() throws {
@@ -133,6 +133,35 @@ struct OldWorkbookTests {
         try? FileManager.default.removeItem(at: file)
         try Workbook(sheetName: "Täze").write(to: file)
         #expect(try Workbook(old: file).sheets.map(\.name) == ["Täze"])
+    }
+
+    /// A small part that follows itself and claims four gigabytes, and many names for the same sheet.
+    @Test(.timeLimit(.minutes(1))) func refusesFilesThatWantToFillTheMemory() throws {
+        let files = try TestBook()
+        defer { files.remove() }
+        let file = files.folder.appending(path: "a.xls"), whole = try [UInt8](Data(contentsOf: url("old")))
+        func put(_ number: UInt32, at place: Int, in bytes: inout [UInt8]) {
+            for index in 0..<4 { bytes[place + index] = UInt8(truncatingIfNeeded: number >> (8 * index)) }
+        }
+        var bytes = whole
+        let names = (Int(whole.number32(48)) + 1) * 512, summary = whole.number32(names + 2 * 128 + 116)
+        put(0xFFFF_FFF0, at: 56, in: &bytes)
+        put(0xFFFF_FF00, at: names + 128 + 120, in: &bytes)
+        put(summary, at: 60, in: &bytes)
+        put(summary, at: names + 116, in: &bytes)
+        for index in 0..<512 { bytes[(Int(summary) + 1) * 512 + index] = 0 }
+        #expect(try CompoundFile(bytes).stream("Workbook")?.count == 4_096)
+        try Data(bytes).write(to: file)
+        #expect(throws: OfficeError.self) { try Workbook(old: file) }
+
+        // The entries of the sheets stand near the start of the file.
+        let entries = (512..<whole.count - 4).filter { whole.number16($0) == 0x85 && whole.number16($0 + 2) < 40 }
+        let first = try #require(entries.first)
+        try #require(entries.count >= 3)
+        bytes = whole
+        put(whole.number32(first + 4), at: entries[1] + 4, in: &bytes)
+        try Data(bytes).write(to: file)
+        #expect(throws: OfficeError.damaged) { try Workbook(old: file) }
     }
 
     /// No damage may end the app, and nothing may go on forever.

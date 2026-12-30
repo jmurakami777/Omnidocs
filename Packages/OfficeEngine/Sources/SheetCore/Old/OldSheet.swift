@@ -28,6 +28,7 @@ struct OldSheet {
     var count: Int { cells.values.reduce(0) { $0 + $1.count } }
 
     mutating func read(_ records: inout OldRecords) throws {
+        guard records.next()?.kind == .start else { throw OfficeError.damaged }
         var number = 0
         while let record = records.next() {
             number += 1

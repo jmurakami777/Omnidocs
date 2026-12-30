@@ -65,7 +65,8 @@ struct CompoundFile {
         guard let root = entries.first(where: { $0.kind == 5 }) else { return nil }
         let all = chain(from: root.start)
         var content: [UInt8] = [], next = entry.start
-        while next < Self.lastSector, content.count < entry.size {
+        // The size is only a claim, and the chain can go in circles.
+        while next < Self.lastSector, content.count < min(entry.size, all.count) {
             let start = Int(next) * smallSectorSize
             guard start < all.count, Int(next) < smallTable.count else { break }
             content += all[start..<min(start + smallSectorSize, all.count)]
