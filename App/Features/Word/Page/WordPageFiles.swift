@@ -9,7 +9,7 @@ final class WordPageFiles: NSObject, WKURLSchemeHandler {
     // SAFETY: A fixed address without any special signs.
     static let start = URL(string: "\(scheme)://page/index.html")!
 
-    var pictures: WordPictures = { _ in nil }
+    var pictures: WordPictureSource = { _ in nil }
     private var tasks: [ObjectIdentifier: Task<Void, Never>] = [:]
 
     func webView(_ webView: WKWebView, start urlSchemeTask: any WKURLSchemeTask) {
@@ -32,7 +32,7 @@ final class WordPageFiles: NSObject, WKURLSchemeHandler {
         tasks.removeValue(forKey: ObjectIdentifier(urlSchemeTask))?.cancel()
     }
 
-    private nonisolated static func answer(to url: URL?, _ pictures: WordPictures) async -> WordPictureData? {
+    private nonisolated static func answer(to url: URL?, _ pictures: WordPictureSource) async -> WordPictureData? {
         guard let url else { return nil }
         if url.path() == "/media" {
             guard let name = url.query(percentEncoded: false) else { return nil }

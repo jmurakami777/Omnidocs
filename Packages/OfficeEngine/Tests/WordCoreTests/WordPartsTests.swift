@@ -76,6 +76,26 @@ struct WordPartsTests {
         #expect(none.body.blocks.count == file.body.blocks.count)
     }
 
+    /// Otherwise nobody would find out what a comment is about.
+    @Test func deletesCommentsWithTheirWords() throws {
+        let file = try TestWord.rich(), place = try file.index("footnote and a comment")
+        #expect(file.comments.count == 1)
+        let shorter = try TestWord.saved(file, sample: "comment-deleted") { $0.remove(at: place) }
+        #expect(shorter.comments.isEmpty)
+        // What is only written down, but belongs to no words.
+        var edits = WordEdits()
+        edits.comments = file.comments + [WordComment(id: 9, author: "", date: nil, text: "lost")]
+        #expect(try TestWord.saved(file, edits).comments == file.comments)
+    }
+
+    @Test func writesTheTimeOnTheWall() throws {
+        let seoul = try #require(TimeZone(identifier: "Asia/Seoul")), date = Date(timeIntervalSince1970: 1_798_640_100)
+        #expect(WordComment.written(date, in: seoul) == "2026-12-30T23:15:00Z")
+        #expect(WordComment.read("2026-12-30T23:15:00Z", in: seoul) == date)
+        #expect(WordComment.read("2026-12-30T23:15:00", in: seoul) == date)
+        #expect(WordComment.read("yesterday", in: seoul) == nil)
+    }
+
     /// One that begins between two paragraphs stays where it is.
     @Test func leavesOtherCommentsAlone() throws {
         let file = try TestWord.file("""

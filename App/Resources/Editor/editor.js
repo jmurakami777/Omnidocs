@@ -110,7 +110,8 @@ const harmless = new Set(["selectAll", "showComment"]);
 const page = {
   /**
    * @param text what `WordFile.page` has written.
-   * @param changed what this page has sent for the same file. Null: the text as it is in the file.
+   * @param changed what this page has sent for the same file. Empty: the text as it is in the file.
+   * @returns what `text` gives as long as everything is as in the file.
    */
   open(text, changed) {
     clearTimeout(timer);
@@ -135,6 +136,7 @@ const page = {
       dispatchTransaction,
     });
     tellState();
+    return encode({ blocks: writeBlocks(saved, original) });
   },
 
   /** @returns whether something has happened. */

@@ -6,13 +6,15 @@ import Foundation
 protocol WordEditing: AnyObject {
     /// What happens in the page by itself.
     var onEvent: (@MainActor (WordPageEvent) -> Void)? { get set }
-    /// The pictures of the text, by the names that it uses for them.
-    var pictures: WordPictures { get set }
+    /// Finds the pictures of the text by the names that it uses for them.
+    var pictures: WordPictureSource { get set }
 
     /// - Parameters:
     ///   - page: what `WordFile.page` has written.
     ///   - changed: what the page has sent for the same text. Nil: the text as it is in the file.
-    func open(_ page: Data, changed: Data?) async throws
+    /// - Returns: what it sends for the text as it is in the file.
+    @discardableResult
+    func open(_ page: Data, changed: Data?) async throws -> Data
     /// The text as it is now, also what was written a moment ago.
     func text() async throws -> Data
     /// Without its look, for other apps.
@@ -36,7 +38,7 @@ protocol WordEditing: AnyObject {
     func setPaper(_ isPaper: Bool) async throws
 }
 
-typealias WordPictures = @Sendable (String) async -> WordPictureData?
+typealias WordPictureSource = @Sendable (String) async -> WordPictureData?
 
 struct WordPictureData: Equatable, Sendable {
     let data: Data

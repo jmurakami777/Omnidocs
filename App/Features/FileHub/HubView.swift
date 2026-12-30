@@ -15,8 +15,8 @@ struct HubView: View {
     init(services: AppServices, start: FilePath, received: Binding<[URL]>) {
         _received = received
         _hub = State(initialValue: HubModel(
-            library: services.library, tools: services.archives, pdf: services.pdf, jobs: services.jobs,
-            start: start
+            library: services.library, tools: services.archives, pdf: services.pdf, word: services.word,
+            jobs: services.jobs, start: start
         ))
     }
 
@@ -41,7 +41,12 @@ struct HubView: View {
         .archiveQuestions(hub.archives.questions)
         .quickLookPreview($hub.preview)
         .pdfQuestions(hub.pdfQuestions)
-        .fullScreenCover(item: $hub.document) { PDFScreen(model: $0, preferences: services.pdf.preferences) }
+        .fullScreenCover(item: $hub.document) { document in
+            switch document {
+            case .pdf(let model): PDFScreen(model: model, preferences: services.pdf.preferences)
+            case .word(let model): WordScreen(model: model)
+            }
+        }
         .alert(hub.problem?.title ?? "", isPresented: showsProblem, presenting: hub.problem) { _ in
             Button("OK", role: .cancel) {}
         } message: { problem in

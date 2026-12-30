@@ -11,6 +11,7 @@ final class AppServices {
     let archives: any ArchiveTools
     /// Shared by all PDF files, whichever window shows them.
     let pdf: PDFContext
+    let word = WordPreferences()
     let jobs = JobCenter()
     let preferences = HubPreferences()
     let thumbnails: ThumbnailStore

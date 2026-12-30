@@ -6,7 +6,7 @@ import WebKit
 final class WordPage: NSObject, WordEditing {
     let view: WKWebView
     var onEvent: (@MainActor (WordPageEvent) -> Void)?
-    var pictures: WordPictures {
+    var pictures: WordPictureSource {
         get { files.pictures }
         set { files.pictures = newValue }
     }
@@ -91,11 +91,12 @@ final class WordPage: NSObject, WordEditing {
 
     // MARK: WordEditing
 
-    func open(_ page: Data, changed: Data?) async throws {
-        try await call("window.editor.open(page, changed)", [
+    func open(_ page: Data, changed: Data?) async throws -> Data {
+        let unchanged = try await call("return window.editor.open(page, changed)", [
             "page": String(decoding: page, as: UTF8.self),
             "changed": String(decoding: changed ?? Data(), as: UTF8.self),
         ])
+        return Data(unchanged.utf8)
     }
 
     func text() async throws -> Data { Data(try await call("return window.editor.text()").utf8) }

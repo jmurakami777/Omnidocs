@@ -4,6 +4,15 @@ import Testing
 @testable import WordCore
 
 struct PageLookTests {
+    @Test func namesStylesAndFonts() throws {
+        let file = try TestWord.rich(), styles = file.paragraphStyles
+        #expect(styles.contains { $0.heading == 1 && $0.look.size ?? 0 > 11 })
+        #expect(Set(styles.compactMap(\.heading)).isSuperset(of: 1...6))
+        #expect(styles.count { $0.heading == nil } > 0 && styles.allSatisfy { !$0.name.isEmpty })
+        #expect(file.fonts.contains("Times New Roman") && file.fonts == Array(Set(file.fonts)).sorted())
+        #expect(try WordFile().fonts.count >= WordFile.usualFonts.count)
+    }
+
     private func xml(_ text: String) throws -> XMLElement { try XMLElement(Data(text.utf8)) }
 
     @Test func describesText() throws {

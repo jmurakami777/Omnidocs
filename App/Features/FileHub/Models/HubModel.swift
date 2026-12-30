@@ -36,7 +36,7 @@ final class HubModel {
         didSet { if preview == nil { previewCopy = nil } }
     }
     /// The document that covers the window.
-    var document: PDFModel?
+    var document: OpenDocument?
     /// A file from an archive. It is deleted as soon as nobody looks at it any more.
     @ObservationIgnored private var previewCopy: TemporaryCopy?
     /// What the user has tapped and is still waiting for.
@@ -49,16 +49,18 @@ final class HubModel {
     let jobs: JobCenter
     let archives: ArchiveContext
     let pdf: PDFContext
+    let word: WordPreferences
     /// An open document has questions of its own.
     let pdfQuestions = Prompt<PDFQuestion, PDFAnswer>()
 
     init(
-        library: any FileLibrary, tools: any ArchiveTools, pdf: PDFContext, jobs: JobCenter,
+        library: any FileLibrary, tools: any ArchiveTools, pdf: PDFContext, word: WordPreferences, jobs: JobCenter,
         start: FilePath = FilePath()
     ) {
         self.library = library
         self.jobs = jobs
         self.pdf = pdf
+        self.word = word
         archives = ArchiveContext(library: library, tools: tools, jobs: jobs)
         show(start)
     }
@@ -148,16 +150,14 @@ final class HubModel {
         return true
     }
 
-    private func openFile(_ file: FilePath, isDownloaded: Bool) async {
+    func openFile(_ file: FilePath, isDownloaded: Bool) async {
         let library = library, jobs = jobs
         if ArchiveFormat.canOpen(fileExtension: FileName.split(file.name).fileExtension) {
             if case .archive(let open, nil) = path.last, open.file == file { return }
             path.append(.archive(archive(file), folder: nil))
-        } else if FileKind(fileExtension: FileName.split(file.name).fileExtension) == .pdf {
+        } else if let new = document(for: file) {
             opening?.task.cancel()
-            if document?.path != file {
-                document = PDFModel(path: file, folder: folder(around: file) ?? FilePath(), context: pdf)
-            }
+            if document?.path != file { document = new }
         } else {
             let isShown = await open(file) {
                 try await isDownloaded

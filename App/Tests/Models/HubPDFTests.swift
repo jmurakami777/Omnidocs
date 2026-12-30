@@ -74,27 +74,27 @@ struct HubPDFTests {
     @Test func savesTheOpenDocumentFirst() async throws {
         try storage.file("a.pdf", "a")
         await hub.open(try await storage.item("a.pdf"))
-        let first = try #require(hub.document)
+        let first = try #require(hub.document?.pdf)
         await first.open()
         try await first.note("x")
 
         await hub.receive(try storage.folder.file("Cloud/b.pdf", "b"))
-        let second = try #require(hub.document)
+        let second = try #require(hub.document?.pdf)
         #expect(second !== first && second.name == "b.pdf")
         #expect(try storage.text("a.pdf") == "a *x")
         await hub.receive(try storage.folder.file("Cloud/b.pdf", "b"))
-        #expect(hub.document === second)
+        #expect(hub.document?.pdf === second)
     }
 
     @Test func staysWhenTheUserWantsTo() async throws {
         try storage.file("a.pdf", "a")
         await hub.open(try await storage.item("a.pdf"))
-        let document = try #require(hub.document)
+        let document = try #require(hub.document?.pdf)
         await document.open()
         try await document.cover(0)
         let asked = document.questions.answer(with: [nil])
         await hub.receive(try storage.folder.file("Cloud/b.txt", "b"))
         #expect(await asked.value == [.covers(1)])
-        #expect(hub.document === document && hub.preview == nil)
+        #expect(hub.document?.pdf === document && hub.preview == nil)
     }
 }

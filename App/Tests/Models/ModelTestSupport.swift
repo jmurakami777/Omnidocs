@@ -46,7 +46,11 @@ struct TestLibrary {
 extension TestLibrary {
     func hub(start: FilePath = FilePath()) throws -> HubModel {
         let jobs = JobCenter()
-        return HubModel(library: library, tools: Archiver(), pdf: try pdf(jobs: jobs), jobs: jobs, start: start)
+        let store = try #require(UserDefaults(suiteName: "Tests-\(UUID().uuidString)"))
+        return HubModel(
+            library: library, tools: Archiver(), pdf: try pdf(jobs: jobs), word: WordPreferences(store: store),
+            jobs: jobs, start: start
+        )
     }
 
     /// - Parameter pause: how long it takes to write a file.
@@ -83,6 +87,11 @@ extension TestLibrary {
     }
 }
 
+extension OpenDocument {
+    var pdf: PDFModel? { if case .pdf(let model) = self { model } else { nil } }
+    var word: WordModel? { if case .word(let model) = self { model } else { nil } }
+}
+
 @MainActor
 extension PDFModel {
     /// The pages of the shown version, without the changes since.
@@ -106,11 +115,11 @@ extension PDFModel {
     }
 }
 
-extension Prompt where Question == PDFQuestion, Answer == PDFAnswer {
+extension Prompt {
     /// Answers the next questions, and returns them in the end. Nil closes a question.
-    func answer(with answers: [PDFAnswer?]) -> Task<[PDFQuestion], Never> {
+    func answer(with answers: [Answer?]) -> Task<[Question], Never> {
         Task {
-            var asked: [PDFQuestion] = []
+            var asked: [Question] = []
             for answer in answers {
                 guard await eventually({ question != nil }), let question else { break }
                 asked.append(question)

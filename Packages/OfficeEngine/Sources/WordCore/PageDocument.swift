@@ -52,6 +52,27 @@ struct PageText: Codable, Equatable, Sendable {
     var blocks: [PageNode]
 }
 
+/// The common look of paragraphs, such as headings.
+public struct WordParagraphStyle: Equatable, Identifiable, Sendable {
+    public let id: String
+    public let name: String
+    /// 1 to 9 for headings.
+    public let heading: Int?
+    public let look: WordTextStyle
+}
+
+extension WordStyles.Style {
+    var heading: Int? {
+        let level = element.at("w:pPr", "w:outlineLvl")?["w:val"].flatMap(Int.init)
+        return WordStyles.heading(name) ?? level.flatMap { $0 < 9 ? $0 + 1 : nil }
+    }
+
+    /// Whether people choose it from the list.
+    var isListed: Bool {
+        isDefault || isNew || heading != nil || (!isHidden && element.first("w:qFormat") != nil)
+    }
+}
+
 extension WordFile {
     /// The body, or a header or footer, in the language of the editor page.
     /// - Parameter margin: the number of a header or footer. Nil: the body.
@@ -92,17 +113,30 @@ extension WordFile {
         "Arial", "Calibri", "Cambria", "Courier New", "Georgia", "Times New Roman", "Verdana",
     ]
 
+    /// The usual ones, and those that something in the body asks for.
+    public var fonts: [String] {
+        let used = body.blocks.flatMap(\.paragraphs).flatMap(\.inlines).compactMap(\.style.font)
+        let ofStyles = paragraphStyles.compactMap(\.look.font)
+        return Set(used + ofStyles + Self.usualFonts).sorted()
+    }
+
+    /// The styles that people choose from, in the order of the file.
+    public var paragraphStyles: [WordParagraphStyle] {
+        styles.all.filter { $0.kind == "paragraph" && $0.isListed }.map { style in
+            WordParagraphStyle(
+                id: style.id, name: style.title, heading: style.heading, look: styles.look(ofText: style.id)
+            )
+        }
+    }
+
     private func style(_ style: WordStyles.Style) -> PageDocument.Style {
         let layout = styles.layout(ofParagraph: style.id)
         let paragraph = PageNode(.paragraph(WordParagraph(layout: layout)), WordSources())
-        let level = style.element.at("w:pPr", "w:outlineLvl")?["w:val"].flatMap(Int.init)
-        let heading = WordStyles.heading(style.name) ?? level.flatMap { $0 < 9 ? $0 + 1 : nil }
-        let isBasic = style.isDefault || style.isNew || heading != nil
         return PageDocument.Style(
             id: style.id, name: style.title, css: styles.css(ofParagraph: style.id).text,
-            next: styles[style.element.first("w:next")?["w:val"]]?.id, heading: heading,
-            isListed: isBasic || (!style.isHidden && style.element.first("w:qFormat") != nil),
-            layout: paragraph.attrs ?? PageNode.Attributes(), text: Self.marks(styles.look(ofText: style.id))
+            next: styles[style.element.first("w:next")?["w:val"]]?.id, heading: style.heading,
+            isListed: style.isListed, layout: paragraph.attrs ?? PageNode.Attributes(),
+            text: Self.marks(styles.look(ofText: style.id))
         )
     }
 

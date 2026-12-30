@@ -19,14 +19,23 @@ public struct WordComment: Equatable, Identifiable, Sendable {
 extension WordComment {
     static let type = "application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml"
 
-    /// Word writes the time of the place, but calls it Greenwich time.
     private static let format = Date.ISO8601FormatStyle(timeZone: .gmt)
+
+    /// Word writes the time that the clock on the wall shows, but calls it Greenwich time.
+    static func read(_ text: String, in zone: TimeZone = .current) -> Date? {
+        guard let time = try? format.parse(text.hasSuffix("Z") ? text : text + "Z") else { return nil }
+        return time.addingTimeInterval(-Double(zone.secondsFromGMT(for: time)))
+    }
+
+    static func written(_ date: Date, in zone: TimeZone = .current) -> String {
+        format.format(date.addingTimeInterval(Double(zone.secondsFromGMT(for: date))))
+    }
 
     init?(_ element: XMLElement) {
         guard let id = element["w:id"].flatMap(Int.init) else { return nil }
         self.init(
             id: id, author: element["w:author"] ?? "",
-            date: element["w:date"].flatMap { try? Self.format.parse($0.hasSuffix("Z") ? $0 : $0 + "Z") },
+            date: element["w:date"].flatMap { Self.read($0) },
             text: element.all("w:p").map { $0.visibleText.trimmingCharacters(in: .whitespaces) }
                 .joined(separator: "\n")
         )
@@ -45,7 +54,7 @@ extension WordComment {
             return XMLElement("w:p", [:], children + [XMLElement("w:r", [:], [words])])
         }
         return XMLElement("w:comment", [
-            "w:id": String(id), "w:author": author, "w:date": date.map(Self.format.format),
+            "w:id": String(id), "w:author": author, "w:date": date.map { Self.written($0) },
             "w:initials": String(letters),
         ], paragraphs)
     }

@@ -66,11 +66,11 @@ struct PDFModelTests {
         try storage.file("a.pdf", "page")
         let hub = try storage.hub()
         await hub.open(try await storage.item("a.pdf"))
-        let document = try #require(hub.document)
+        let document = try #require(hub.document?.pdf)
         #expect(document.path == FilePath(.workspace, string: "a.pdf"))
         #expect(try await storage.library.items(in: .recents).count == 1)
         await hub.open(try await storage.item("a.pdf"))
-        #expect(hub.document === document)
+        #expect(hub.document?.pdf === document)
         #expect(hub.preview == nil)
     }
 

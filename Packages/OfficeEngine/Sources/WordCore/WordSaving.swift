@@ -19,7 +19,7 @@ public struct WordEdits: Equatable, Sendable {
     public var body: [WordBlock]?
     /// By the number of the header or footer.
     public var margins: [Int: [WordBlock]] = [:]
-    /// All comments, also the old ones. Nil: nothing has changed.
+    /// All comments, also the old ones. Nil: nothing has changed. Those whose words are gone are not written.
     public var comments: [WordComment]?
     /// By the name that the editor uses.
     public var media: [String: Media] = [:]
@@ -62,9 +62,8 @@ extension WordFile {
                 try add(margins[id], blocks, &surroundings, to: &package, &root, &relationships)
             }
         }
-        if let comments = edits.comments {
-            try write(comments, to: &package, &relationships)
-        }
+        let remaining = remaining(of: edits.comments ?? comments, in: root)
+        if remaining != comments { try write(remaining, to: &package, &relationships) }
         if surroundings.numbering.isChanged {
             write(surroundings.numbering.xml, "numbering", WordNumbering.type, to: &package, &relationships)
         }
@@ -150,6 +149,17 @@ extension WordFile {
         if old == nil, comments.isEmpty { return }
         let new = WordComment.changing(old, to: comments, styles: styles, isStrict: isStrict)
         if new != old { write(new, "comments", WordComment.type, to: &package, &relationships) }
+    }
+
+    /// Who deletes some words also deletes what others have said about them. Comments of other texts, such as
+    /// footnotes, were never in the body.
+    private func remaining(of comments: [WordComment], in root: XMLElement) -> [WordComment] {
+        let known = Set(self.comments.map(\.id)), before = Self.comments(in: body.root), now = Self.comments(in: root)
+        return comments.filter { now.contains($0.id) || (known.contains($0.id) && !before.contains($0.id)) }
+    }
+
+    private static func comments(in root: XMLElement) -> Set<Int> {
+        Set(root.descendants("w:commentReference").compactMap { $0["w:id"].flatMap(Int.init) })
     }
 
     /// The styles that the file did not have until now.
