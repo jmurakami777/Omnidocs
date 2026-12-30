@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 /// The pages in their new order. Touching selects them, and holding one lets the user drag it somewhere else.
 struct PDFPageGrid<Actions: View>: View {
     /// Declared in project.yml. Other apps never see it.
-    private static var dragType: UTType { UTType(exportedAs: "com.omnidocs.pdf-pages") }
+    private nonisolated static var dragType: UTType { UTType(exportedAs: "com.omnidocs.pdf-pages") }
 
     /// What the finger holds, and the page over which it is.
     @State private var dragged: Set<PDFPageID> = []
