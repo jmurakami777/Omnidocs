@@ -109,6 +109,7 @@ struct TagPicker: View {
         }
         .accessibilityAddTraits(state == .all ? .isSelected : [])
         .accessibilityValue(state == .some ? "on some of the files" : "")
+        .accessibilityIdentifier("tag.\(tag.name)")
     }
 
     private func toggle(_ tag: Tag) {

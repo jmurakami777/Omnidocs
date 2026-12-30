@@ -46,7 +46,11 @@ final class HubUITests: UITestCase {
         XCTAssertTrue(file("Budget 2027.csv", in: app).waitForExistence(timeout: patience))
 
         chooseFromMenu("Tags", of: "Budget 2027.csv", in: app)
-        app.buttons["Möhüm"].firstMatch.tap()
+        // On an iPad the sidebar behind the sheet has a button with the same name.
+        let tag = app.buttons.matching(identifier: "tag.Möhüm").firstMatch
+        XCTAssertTrue(tag.waitForExistence(timeout: patience))
+        tap(tag)
+        XCTAssertTrue(waitUntil { tag.isSelected })
         try savePicture("tags")
         app.buttons["Done"].firstMatch.tap()
 
