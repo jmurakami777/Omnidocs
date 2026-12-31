@@ -17,33 +17,41 @@ struct SlideLowerBar: View {
                 }
                 Divider()
             }
-            ScrollView(.horizontal) {
-                HStack(spacing: 2) {
-                    if model.typing != nil {
-                        SlideTextButtons(model: model, palette: $display.palette)
-                        Button("Done") { Task { await model.endTyping() } }
-                            .font(.body.weight(.semibold))
-                            .labelStyle(.titleOnly)
-                            .padding(.horizontal, 8)
-                            .accessibilityIdentifier("slides.done")
-                    } else if let item = model.chosen {
-                        SlideItemButtons(model: model, item: item, display: $display)
-                    } else {
-                        SlideInsertButtons(model: model, display: $display)
-                    }
+            HStack(spacing: 0) {
+                buttons
+                // Always in sight, also where the other buttons need more room than an iPhone has.
+                if model.typing != nil {
+                    Button("Done") { Task { await model.endTyping() } }
+                        .font(.body.weight(.semibold))
+                        .padding(.horizontal, 12)
+                        .accessibilityIdentifier("slides.done")
                 }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 4)
             }
-            .scrollIndicators(.hidden)
-            .labelStyle(.iconOnly)
             .buttonStyle(PDFBarButtonStyle())
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel("Format")
         }
         .background(.bar)
         .animation(.snappy, value: display.palette)
         .onChange(of: model.item) { _, item in if item == nil { display.palette = nil } }
+    }
+
+    private var buttons: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 2) {
+                if model.typing != nil {
+                    SlideTextButtons(model: model, palette: $display.palette)
+                } else if let item = model.chosen {
+                    SlideItemButtons(model: model, item: item, display: $display)
+                } else {
+                    SlideInsertButtons(model: model, display: $display)
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 4)
+        }
+        .scrollIndicators(.hidden)
+        .labelStyle(.iconOnly)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Format")
     }
 
     private var hasFormat: Bool { model.typing != nil || model.chosen != nil }

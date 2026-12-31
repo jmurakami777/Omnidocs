@@ -19,6 +19,15 @@ struct SlideCanvasPlanTests {
         #expect(frame.pulled(.right, to: CGPoint(x: 0, y: 0), keepsShape: false).width == 6)
     }
 
+    /// On an iPhone this shape is 40 points high.
+    @Test func middleOfASmallShapeIsFree() {
+        let scale = 0.4, middle = frame.center
+        let below = Double(frame.place(0, -1).y - middle.y) * scale
+        #expect(abs(below) < 24 && frame.reach(ofHandlesAt: middle, usual: 24, scale) < abs(below))
+        #expect(frame.reach(ofHandlesAt: middle, usual: 24, 4) == 24)
+        #expect(frame.reach(ofHandlesAt: CGPoint(x: 200, y: 95), usual: 24, scale) == 24)
+    }
+
     @Test func turnedShapesKeepTheirAnchor() {
         var turned = frame
         turned.rotation = 90

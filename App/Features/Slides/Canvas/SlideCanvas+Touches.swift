@@ -67,13 +67,12 @@ extension SlideCanvas {
         guard let content, content.typing == nil else { return nil }
         if let item = content.item.flatMap({ content.scene.item($0) }) {
             let marks = SlideMarksView.Marks(frame: item.frame, isLine: item.isConnector)
+            let reach = item.isConnector ? Self.reach : item.frame.reach(ofHandlesAt: point, usual: Self.reach, scale)
             let near = SlideMarksView.places(of: marks, scale: scale)
                 .map { ($0.handle, hypot($0.place.x - point.x, $0.place.y - point.y) * scale) }
-                .filter { $0.1 < Self.reach }
+                .filter { $0.1 < reach }
                 .min { $0.1 < $1.1 }
-            // In a small shape the points must not cover its middle.
-            let isSmall = min(item.frame.width, item.frame.height) * scale < 40 && !item.isConnector
-            if let near, !(isSmall && item.frame.contains(point)) { return (item, near.0) }
+            if let near { return (item, near.0) }
             if item.frame.contains(point, margin: item.isThin ? Self.reach / scale : 0) { return (item, nil) }
         }
         return content.scene.item(at: point, reach: Self.reach / scale).map { ($0, nil) }

@@ -37,6 +37,12 @@ extension SlideFrame {
         (x * cos(angle) - y * sin(angle), x * sin(angle) + y * cos(angle))
     }
 
+    /// How near a finger has to be to a handle. In a small shape the handles must not cover its middle, because a pull
+    /// there moves the shape.
+    func reach(ofHandlesAt point: CGPoint, usual: Double, _ scale: Double) -> Double {
+        contains(point) ? min(usual, min(width, height) * scale / 4) : usual
+    }
+
     /// - Parameters:
     ///   - finger: where the handle should go.
     ///   - keepsShape: width and height change together.

@@ -7,6 +7,8 @@ extension PresenterModel: Identifiable {}
 /// next slide and the time.
 struct PresenterScreen: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityVoiceOverEnabled) private var hasVoiceOver
+    @Environment(\.accessibilitySwitchControlEnabled) private var hasSwitchControl
     @State private var showsButtons = true
     @State private var isDrawing = false
     @FocusState private var hasKeys: Bool
@@ -53,10 +55,18 @@ struct PresenterScreen: View {
         }
         .onChange(of: screen.isConnected) { _, isConnected in if isConnected { show.showsNotes = true } }
         .task(id: showsButtons) {
-            // They come back with a touch in the middle.
-            try? await Task.sleep(for: .seconds(4))
-            if !Task.isCancelled { showsButtons = false }
+            // They come back with a touch in the middle. Someone who cannot see or reach that keeps them.
+            try? await Task.sleep(for: Self.untilHidden)
+            if !Task.isCancelled, !hasVoiceOver, !hasSwitchControl { showsButtons = false }
         }
+    }
+
+    private static var untilHidden: Duration {
+        #if DEBUG
+        // The screen tests need seconds for each touch.
+        if DemoFiles.isWanted { return .seconds(20) }
+        #endif
+        return .seconds(4)
     }
 
     private func close() {

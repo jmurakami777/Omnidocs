@@ -17,7 +17,8 @@ final class ConversionUITests: UITestCase {
     @MainActor
     private func waitForFile(_ name: String, in app: XCUIApplication) {
         let ready = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
-        let isThere = ready.waitForExistence(timeout: patience)
+        // For a Word file, iOS first has to start its browser. A busy simulator needs more than a minute for that.
+        let isThere = ready.waitForExistence(timeout: patience * 3)
         if !isThere { print("AUDIT: no \(name) in \(app.debugDescription)") }
         XCTAssertTrue(isThere, "\(name) was not made")
     }
@@ -26,6 +27,7 @@ final class ConversionUITests: UITestCase {
     func testConvertsOfficeFiles() throws {
         let app = launch()
         open("Şertnamalar", in: app)
+        XCTAssertTrue(file("Budget.xlsx", in: app).waitForExistence(timeout: patience))
         for name in ["Budget", "Plan", "Report"] {
             let old = name == "Budget" ? "xlsx" : name == "Plan" ? "pptx" : "docx"
             try convert("\(name).\(old)", to: "PDF", in: app)

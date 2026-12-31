@@ -36,8 +36,24 @@ class UITestCase: XCTestCase {
     /// Waits for an element that is still on its way or not ready yet. A touch beside a sheet would close it.
     @MainActor
     func tap(_ element: XCUIElement) {
+        XCTAssertTrue(waitUntil { element.exists }, "\(element) is missing")
+        bring(element)
         XCTAssertTrue(waitUntil { element.isHittable && element.isEnabled }, "\(element) cannot be touched")
         element.tap()
+    }
+
+    /// On an iPhone, a row of buttons goes on beside the screen.
+    @MainActor
+    private func bring(_ element: XCUIElement) {
+        let app = XCUIApplication()
+        for _ in 0..<6 {
+            let screen = app.frame, place = element.frame
+            guard place.width > 0, place.maxX > screen.maxX || place.maxX < 0 else { return }
+            let isRight = place.maxX > screen.maxX, height = place.midY / screen.height
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: isRight ? 0.8 : 0.2, dy: height))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: isRight ? 0.3 : 0.7, dy: height))
+            start.press(forDuration: 0.05, thenDragTo: end)
+        }
     }
 
     /// For what can be there several times, such as in a menu and under it.
