@@ -1,11 +1,11 @@
 #!/bin/bash
-# Runs next to the screen tests. When the app does not come to rest, this writes down what it is busy with.
+# Runs next to the screen tests. When the app does not answer, this writes down what it is busy with.
 # watch_app.sh <log of the tests> <folder for the results> <suffix for the names of the results>
 quiet() { echo $(($(date +%s) - $(stat -f %m "$1"))); }
 COUNT=0
 while sleep 3 && [ "$COUNT" -lt 8 ]; do
   if [ ! -s "$1" ] || [ "$(quiet "$1")" -lt 12 ]; then continue; fi
-  if ! tail -n 1 "$1" | grep -q "to idle"; then continue; fi
+  if ! grep -q "Start Test at" "$1"; then continue; fi
   APP=$(pgrep -nx OmniDocs) || continue
   COUNT=$((COUNT + 1))
   {
