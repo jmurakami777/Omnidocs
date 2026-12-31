@@ -86,12 +86,15 @@ struct PageLookTests {
         </w:tblPr>
         """))
         #expect(look.css == """
-        --top:none;--inner-h:1pt dotted #FF0000;--after:0pt;--line:1.17;--head-weight:bold;--head-fill:#4472C4
+        --top:none;--inner-h:max(1pt, var(--hair, 0px)) dotted #FF0000;--after:0pt;--line:1.17;--head-weight:bold;\
+        --head-fill:#4472C4
         """)
         #expect(look.css(ofCell: try xml("""
         <w:tcPr><w:tcBorders><w:bottom w:val="double" w:sz="4"/></w:tcBorders><w:shd w:fill="EEEEEE"/>\
         <w:vAlign w:val="center"/></w:tcPr>
-        """)) == "background-color:#EEEEEE;border-bottom:2pt double #000000;vertical-align:middle")
+        """)) == """
+        background-color:#EEEEEE;border-bottom:max(2pt, var(--hair, 0px)) double #000000;vertical-align:middle
+        """)
     }
 
     static let bands: [(String, String?)] = [
