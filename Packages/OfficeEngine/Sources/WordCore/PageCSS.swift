@@ -164,6 +164,8 @@ struct PageCSS: Equatable, Sendable {
         default: "solid"
         }
         let color = color(border["w:color"]) ?? "#000000"
-        return "\(number(kind == "double" ? max(width, 2) : width))pt \(line) \(color)"
+        let size = "\(number(kind == "double" ? max(width, 2) : width))pt"
+        // WebKit loses very thin lines between cells. The page knows how thin they can be on its screen.
+        return "\(width < 3 ? "max(\(size), var(--hair, 0px))" : size) \(line) \(color)"
     }
 }

@@ -30,6 +30,9 @@ final class WordPage: NSObject, WordEditing {
         web = WordWebView(frame: .zero, configuration: configuration)
         web.allowsLinkPreview = false
         web.scrollView.keyboardDismissMode = .interactive
+        // Where WebKit has not drawn yet, there would be black.
+        web.isOpaque = false
+        web.backgroundColor = .white
         super.init()
         messages.page = self
         web.navigationDelegate = self
@@ -153,6 +156,7 @@ final class WordPage: NSObject, WordEditing {
         switch message["type"] {
         case "ready":
             isReady = true
+            web.keepThinLines()
             start(with: .success(()))
         case "state":
             guard let state = message["state"],
@@ -206,7 +210,16 @@ private final class WordWebView: WKWebView {
     private func fitPaper() {
         guard bounds.width > 0 else { return }
         let zoom = paperWidth.map { min(1, bounds.width / $0) } ?? 1
-        if abs(pageZoom - zoom) > 0.001 { pageZoom = zoom }
+        guard abs(pageZoom - zoom) > 0.001 else { return }
+        pageZoom = zoom
+        keepThinLines()
+    }
+
+    /// Between two cells, WebKit rounds the halves of a line down. With three points of the screen for each point of
+    /// the page, nothing is left of a line of half a point.
+    func keepThinLines() {
+        let least = traitCollection.displayScale > 2 ? 1.02 / pageZoom : 0
+        evaluateJavaScript("document.documentElement.style.setProperty('--hair', '\(least)px')")
     }
 }
 

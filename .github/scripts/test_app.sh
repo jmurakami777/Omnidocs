@@ -23,6 +23,8 @@ xcrun simctl bootstatus "$DEVICE" -b
 # One test types Korean letters.
 xcrun simctl spawn "$DEVICE" defaults write -g AppleKeyboards -array \
   "en_US@sw=QWERTY;hw=Automatic" "ko_KR@sw=Korean;hw=Automatic"
+# Without this, iOS makes a list of its own at the first start.
+xcrun simctl spawn "$DEVICE" defaults write -g AppleKeyboardsExpanded -int 1
 # Apple's introduction to its keyboard would cover half of the screen.
 xcrun simctl spawn "$DEVICE" defaults write com.apple.keyboard.preferences \
   DidShowContinuousPathIntroduction -bool true

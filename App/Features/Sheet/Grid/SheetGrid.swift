@@ -81,6 +81,20 @@ final class SheetGrid: UIView {
         return super.gestureRecognizerShouldBegin(recognizer)
     }
 
+    // The menu beside the finger asks the grid first, and the text field knows what to do.
+
+    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        switch action {
+        case #selector(cut(_:)), #selector(copy(_:)): content?.object == nil
+        case #selector(paste(_:)): UIPasteboard.general.hasStrings
+        default: super.canPerformAction(action, withSender: sender)
+        }
+    }
+
+    override func cut(_ sender: Any?) { Task { await keyboard.clipboard.copy(isCut: true) } }
+    override func copy(_ sender: Any?) { Task { await keyboard.clipboard.copy(isCut: false) } }
+    override func paste(_ sender: Any?) { Task { await keyboard.clipboard.paste() } }
+
     override var isAccessibilityElement: Bool {
         get { false }
         set {}
@@ -110,7 +124,6 @@ final class SheetGrid: UIView {
     func show(_ content: Content) {
         let old = self.content
         self.content = content
-        elements = nil
         let shown = content.shown, sheet = shown.sheet, isOther = old?.shown.sheet.id != sheet.id
         if isOther, let old { offsets[old.shown.sheet.id] = geometry.offset }
         geometry.columns = shown.columns
@@ -183,6 +196,8 @@ final class SheetGrid: UIView {
 
     /// Puts everything where it belongs. Called with every step of scrolling.
     func layoutCells() {
+        // VoiceOver can ask before the grid has a size, and must not keep that answer.
+        elements = nil
         guard let content, bounds.width > 0 else { return }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -312,7 +327,6 @@ extension SheetGrid: UIScrollViewDelegate {
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
         guard geometry.offset != scrollView.contentOffset else { return }
         geometry.offset = scrollView.contentOffset
-        elements = nil
         updateSize()
         layoutCells()
     }

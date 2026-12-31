@@ -11,6 +11,8 @@ final class SheetUITests: UITestCase {
     @MainActor
     private func waitFor(_ text: String, at name: String, in app: XCUIApplication) {
         let cell = cell(name, in: app)
+        // An iPhone does not show all columns at once.
+        if !["A", "B"].contains(name.prefix(1)), !cell.waitForExistence(timeout: 3) { goTo(name, in: app) }
         // An empty cell has no value for the test.
         let isThere = waitUntil { cell.exists && cell.value as? String ?? "" == text }
         if !isThere { print("AUDIT: \(name) is not \(text) in \(app.debugDescription)") }

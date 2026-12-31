@@ -66,6 +66,8 @@ body {
 /* MARK: Paper that is really printed. The app decides about the margins. */
 
 .printed {
+  /* Paper can show every line. */
+  --hair: 0px !important;
   background: transparent;
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
@@ -372,12 +374,12 @@ a {
 
 /* A table that has been made here. */
 .table > table.new {
-  --top: 0.5pt solid var(--ink);
-  --bottom: 0.5pt solid var(--ink);
-  --left: 0.5pt solid var(--ink);
-  --right: 0.5pt solid var(--ink);
-  --inner-h: 0.5pt solid var(--ink);
-  --inner-v: 0.5pt solid var(--ink);
+  --top: max(0.5pt, var(--hair, 0px)) solid var(--ink);
+  --bottom: max(0.5pt, var(--hair, 0px)) solid var(--ink);
+  --left: max(0.5pt, var(--hair, 0px)) solid var(--ink);
+  --right: max(0.5pt, var(--hair, 0px)) solid var(--ink);
+  --inner-h: max(0.5pt, var(--hair, 0px)) solid var(--ink);
+  --inner-v: max(0.5pt, var(--hair, 0px)) solid var(--ink);
 }
 
 .table > table > tbody > tr:nth-child(odd) {

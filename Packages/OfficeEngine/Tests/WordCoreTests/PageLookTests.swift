@@ -40,6 +40,8 @@ struct PageLookTests {
         #expect(PageCSS.background("#zzzzzz") == "transparent" && PageCSS.background("blink") == "transparent")
         let border = try xml(#"<w:top w:val="single;x" w:sz="99999" w:color="url(x)"/>"#)
         #expect(PageCSS.border(border) == "12pt solid #000000")
+        let thin = try xml(#"<w:top w:val="single" w:sz="4"/>"#)
+        #expect(PageCSS.border(thin) == "max(0.5pt, var(--hair, 0px)) solid #000000")
         #expect(PageCSS.points(1e99) == "2000pt" && PageCSS.points(-0.125) == "-0.13pt")
     }
 

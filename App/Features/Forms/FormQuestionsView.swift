@@ -4,6 +4,9 @@ import SwiftUI
 /// All questions, to add, change and move them.
 struct FormQuestionsView: View {
     @State private var edited: FormQuestion.ID?
+    @State private var isChoosing = false
+    /// The kind that was touched in the list of kinds.
+    @State private var chosen: FormQuestion.Kind?
     let model: FormModel
 
     var body: some View {
@@ -22,7 +25,7 @@ struct FormQuestionsView: View {
                 .onDelete { places in
                     for id in places.map({ model.form.questions[$0].id }) { model.remove(id) }
                 }
-                addMenu
+                addButton
             } header: {
                 Text("Questions")
             } footer: {
@@ -32,6 +35,7 @@ struct FormQuestionsView: View {
         }
         .scrollContentBackground(.hidden)
         .navigationDestination(item: $edited) { FormQuestionEditor(model: model, id: $0) }
+        .sheet(isPresented: $isChoosing, onDismiss: add) { FormKindList(chosen: $chosen) }
     }
 
     private func line(_ question: FormQuestion, number: Int) -> some View {
@@ -53,11 +57,10 @@ struct FormQuestionsView: View {
         .accessibilityHint("Opens the question")
     }
 
-    private var addMenu: some View {
-        Menu {
-            ForEach(FormQuestion.Kind.allCases, id: \.self) { kind in
-                Button(kind.title, systemImage: kind.symbol) { add(kind) }
-            }
+    private var addButton: some View {
+        Button {
+            chosen = nil
+            isChoosing = true
         } label: {
             Label("Add a question", systemImage: "plus")
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -67,7 +70,9 @@ struct FormQuestionsView: View {
         .accessibilityIdentifier("add question")
     }
 
-    private func add(_ kind: FormQuestion.Kind) {
+    private func add() {
+        guard let kind = chosen else { return }
+        chosen = nil
         let question = FormQuestion(kind, options: kind == .choice ? ["", ""] : [])
         model.edit { $0.add(question) }
         edited = question.id
@@ -92,6 +97,31 @@ struct FormQuestionsView: View {
 
     private func words(_ path: WritableKeyPath<FormsCore.Form, String> & Sendable) -> Binding<String> {
         Binding { model.form[keyPath: path] } set: { words in model.edit { $0[keyPath: path] = words } }
+    }
+}
+
+/// What a new question can ask for.
+private struct FormKindList: View {
+    @Environment(\.dismiss) private var dismiss
+    @Binding var chosen: FormQuestion.Kind?
+
+    var body: some View {
+        NavigationStack {
+            List(FormQuestion.Kind.allCases, id: \.self) { kind in
+                Button {
+                    chosen = kind
+                    dismiss()
+                } label: {
+                    Label(kind.title, systemImage: kind.symbol)
+                        .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
+                        .contentShape(.rect)
+                }
+            }
+            .navigationTitle("New question")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+        }
+        .presentationDetents([.medium, .large])
     }
 }
 

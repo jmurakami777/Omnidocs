@@ -23,7 +23,10 @@ final class FormUITests: UITestCase {
 
     @MainActor
     private func scroll(to element: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<8 where !element.isHittable { app.swipeUp() }
+        // Above the keyboard, which can cover the lower half.
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.42))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))
+        for _ in 0..<12 where !element.isHittable { start.press(forDuration: 0.05, thenDragTo: end) }
     }
 
     @MainActor

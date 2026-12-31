@@ -149,6 +149,51 @@ struct WordPageTests {
         try await stage.picture("word-paper-heading")
     }
 
+    /// On an iPhone, the lines of tables were missing.
+    @Test(arguments: [false, true]) func tablesHaveTheirLines(onPaper: Bool) async throws {
+        let stage = try Stage(), page = stage.page
+        defer { stage.close() }
+        _ = try await page.open(try WordFile().page(), changed: nil)
+        try await page.setPaper(onPaper)
+        #expect(try await page.run(.table(rows: 3, columns: 3)))
+        try await stage.picture("word-lines-\(onPaper ? "paper" : "flow")")
+        #expect(try await Self.lines(in: page) == 4)
+        // The file has its own lines.
+        let file = try saved(WordFile(), try await page.text())
+        _ = try await page.open(try file.page(), changed: nil)
+        try await page.setPaper(onPaper)
+        try await Task.sleep(for: .seconds(1))
+        #expect(try await Self.lines(in: page) == 4)
+    }
+
+    /// How many dark lines go across a good part of the page.
+    private static func lines(in page: WordPage) async throws -> Int {
+        let image = try #require(try await page.view.takeSnapshot(configuration: nil).cgImage)
+        let width = image.width, height = image.height
+        var points = [UInt8](repeating: 255, count: width * height)
+        let hasDrawn = points.withUnsafeMutableBytes { bytes in
+            let context = CGContext(
+                data: bytes.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
+                space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue
+            )
+            context?.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return context != nil
+        }
+        try #require(hasDrawn)
+        var count = 0, wasLine = false
+        for row in 0..<height {
+            var longest = 0, length = 0
+            for column in 0..<width {
+                length = points[row * width + column] < 160 ? length + 1 : 0
+                longest = max(longest, length)
+            }
+            let isLine = longest > width / 3
+            if isLine, !wasLine { count += 1 }
+            wasLine = isLine
+        }
+        return count
+    }
+
     /// iOS ends the process of a page when it needs the memory.
     @Test func comesBackWhenItsProcessHasEnded() async throws {
         let file = try WordFile(Self.rich), stage = try Stage(), page = stage.page

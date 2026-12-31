@@ -82,18 +82,24 @@ struct FormSignatureInput: View {
             if let file = model.draft[question.id].files.first, let data = model.content(of: file) {
                 FormPicture(data: data).accessibilityLabel("Signature")
                 HStack {
-                    Button("Sign again") { isSigning = true }
+                    Button("Sign again", action: sign)
                     Spacer()
                     Button("Remove", role: .destructive) { model.answer(question.id) { $0.files = [] } }
                 }
                 .frame(minHeight: 44)
             } else {
-                Button("Sign here", systemImage: "signature") { isSigning = true }
+                Button("Sign here", systemImage: "signature", action: sign)
                     .buttonStyle(.bordered)
                     .frame(minHeight: 44)
             }
         }
         .sheet(isPresented: $isSigning) { pad }
+    }
+
+    /// Otherwise the keyboard of the last answer would come back and cover the rest of the form.
+    private func sign() {
+        Keyboard.hide()
+        isSigning = true
     }
 
     private var pad: some View {

@@ -166,9 +166,10 @@ final class WordUITests: UITestCase {
     /// Korean letters are put together out of several keys, which is hard for every editor in a web page.
     @MainActor
     func testTypesKorean() throws {
-        let app = openReport()
+        let app = openReport([
+            "-AppleKeyboards", "(\"en_US@sw=QWERTY;hw=Automatic\", \"ko_KR@sw=Korean;hw=Automatic\")",
+        ])
         touch("The first point", in: app)
-        // The script test_app.sh has added the Korean keyboard to the simulator.
         let next = app.buttons["Next keyboard"].firstMatch
         if !next.waitForExistence(timeout: 10) { print("AUDIT: no second keyboard in \(app.debugDescription)") }
         try savePicture("word-korean-keyboard")
